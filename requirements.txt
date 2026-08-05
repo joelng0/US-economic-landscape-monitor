@@ -1,0 +1,74 @@
+# Core data stack
+pandas
+numpy
+scipy
+scikit-learn
+statsmodels
+
+# Visualization
+matplotlib
+plotly
+
+# Data handling
+requests
+python-dotenv
+pydantic
+PyYAML
+
+# Macro / market data sources
+fredapi
+yfinance
+
+# Optional lightweight DB (recommended early)
+sqlite-utils
+
+# Dashboard (optional but useful early)
+streamlit
+
+# LLM layer / agent framework (news/interpreters/, stage 3) --
+# model-agnostic; providers pulled in as extras. Anthropic = research/loop tier
+# (Claude Haiku), openai extra drives DeepSeek's OpenAI-compatible endpoint =
+# judgment tier. Install: pip install "pydantic-ai-slim[anthropic,openai]"
+pydantic-ai-slim[anthropic,openai]
+
+# Superseded for stage 3 (see DEVLOG 2026-07-22): google-adk was the original
+# orchestration pick but Pydantic AI carries stages 3-5 with less lock-in; the
+# custom credibility/date-bounded web tool (increment #2) also rules out
+# google-genai's black-box native grounding. Kept commented, not a dependency.
+# google-genai
+# google-adk
+
+# Optional: better web/news ingestion for agent tools
+beautifulsoup4
+lxml
+feedparser
+
+# Full-text article extraction (news/sources/article.py, phase 2a). Heuristic
+# extractors beat neural ones on this task (Bevendorff et al., SIGIR 2023), and a
+# measurement over 105 real snapshot urls put trafilatura alone at 76.2% -- above
+# the threshold for adding a fallback, so newspaper4k/readability are NOT
+# dependencies. See DEVLOG 2026-07-31.
+trafilatura
+
+# NLP / text similarity (news/processing/dedup.py — near-duplicate article
+# clustering via sentence embeddings; scikit-learn above provides DBSCAN)
+sentence-transformers
+
+# NLP / named entity recognition (news/processing/dedup.py — generalizes
+# the entity-mismatch gate beyond a hand-maintained institution list to
+# companies/countries/people). One-time setup step this file alone can't
+# cover: after `pip install -r requirements.txt`, also run
+#   python -m spacy download en_core_web_trf
+# to fetch the actual model weights (~478MB) -- spaCy models aren't plain
+# PyPI packages resolvable by pip install alone.
+spacy[transformers]
+
+# Optional async tooling (only if needed later)
+httpx
+aiohttp
+
+# GDELT retrieval via BigQuery (2026-07-13 pivot, see CLAUDE.md) --
+# requires separate one-time setup: gcloud CLI installed, then
+# `gcloud auth application-default login` for Application Default
+# Credentials. No API key/service-account file needed for local use.
+google-cloud-bigquery

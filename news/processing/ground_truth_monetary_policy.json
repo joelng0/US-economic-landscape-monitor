@@ -1,0 +1,2548 @@
+[
+  {
+    "url": "https://www.hellenicshippingnews.com/bank-of-england-governor-warns-on-iran-conflict-risks-to-stability/",
+    "title": "Bank of England governor warns on Iran conflict risks to stability | Hellenic Shipping News Worldwide",
+    "source": "hellenicshippingnews.com",
+    "tone": -3.65853658536585,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "bailey_iran_oil"
+  },
+  {
+    "url": "https://www.dailypolitical.com/2026/07/14/invesco-qqq-nasdaqqqq-trading-1-1-higher-whats-next.html",
+    "title": "Invesco QQQ (NASDAQ:QQQ) Trading 1.1% Higher   – What's Next?",
+    "source": "dailypolitical.com",
+    "tone": 1.58273381294964,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "invesco_qqq"
+  },
+  {
+    "url": "https://www.tickerreport.com/banking-finance/13503755/invesco-qqq-nasdaqqqq-trading-1-1-higher-whats-next.html",
+    "title": "Invesco QQQ (NASDAQ:QQQ) Trading 1.1% Higher   – What's Next?",
+    "source": "tickerreport.com",
+    "tone": 0.643086816720257,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "invesco_qqq"
+  },
+  {
+    "url": "https://www.techtimes.com/articles/320450/20260714/airpods-4-drop-99-while-mac-prices-rise-every-amazon-deal-worth-buying-now.htm",
+    "title": "AirPods 4 Drop to $99 While Mac Prices Rise: Every Amazon Deal Worth Buying Now",
+    "source": "techtimes.com",
+    "tone": -0.218898212331266,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_3"
+  },
+  {
+    "url": "https://www.mainlinemedianews.com/2026/07/14/mexico-us-ice-death-investigations/",
+    "title": "Mexico asks US state AGs to investigate migrant deaths in ICE custody",
+    "source": "mainlinemedianews.com",
+    "tone": -5.99613152804642,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/news/world/americas/mexico-asks-us-state-attorneys-general-to-investigate-migrant-deaths-in-ice-custody/article_2f404ee9-e1ec-5eae-85a1-a7efb930a7fd.html",
+    "title": "Mexico asks US state attorneys general to investigate migrant deaths in ICE custody",
+    "source": "thepeterboroughexaminer.com",
+    "tone": -5.01730103806228,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.ktiv.com/2026/07/14/us-received-better-than-expected-inflation-report-heres-what-dropped-price/",
+    "title": "US received better than expected inflation report. Here's what dropped in price",
+    "source": "ktiv.com",
+    "tone": -1.01522842639594,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.ky3.com/2026/07/14/us-received-better-than-expected-inflation-report-heres-what-dropped-price/",
+    "title": "US received better than expected inflation report. Here's what dropped in price",
+    "source": "ky3.com",
+    "tone": -1.01522842639594,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.idahostatejournal.com/news/world/us-stocks-rise-after-data-shows-slowing-inflation-even-as-ibm-plunges/article_fb2afb09-f55a-5d11-b9b9-9538a6d573f3.html",
+    "title": "US stocks rise after data shows slowing inflation, even as IBM plunges",
+    "source": "idahostatejournal.com",
+    "tone": -0.762527233115468,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.idahopress.com/ap_news/us/the-latest-justices-testify-about-supreme-court-security-in-rare-appearance-before-congress/article_47ffa965-94fa-5f42-b9f0-6727ac6bf35e.html",
+    "title": "The Latest: Justices testify about Supreme Court security in rare appearance before Congress",
+    "source": "idahopress.com",
+    "tone": -2.907133243607,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "justices_scotus_security"
+  },
+  {
+    "url": "http://www.idahostatejournal.com/news/national/the-latest-justices-testify-about-supreme-court-security-in-rare-appearance-before-congress/article_1009ac7a-0c74-5975-b8b7-94364ed7d709.html",
+    "title": "The Latest: Justices testify about Supreme Court security in rare appearance before Congress",
+    "source": "idahostatejournal.com",
+    "tone": -2.907133243607,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "justices_scotus_security"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/business/bipartisan-group-of-senators-introducing-legislation-to-avert-looming-social-security-shortfall/article_6fa2a2f8-758f-5216-9a09-3b5bb50918c5.html",
+    "title": "Bipartisan group of senators introduces legislation to avert looming Social Security shortfall",
+    "source": "thepeterboroughexaminer.com",
+    "tone": -1.5552099533437,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.mynbc5.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "mynbc5.com",
+    "tone": -1.47308781869688,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wbaltv.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wbaltv.com",
+    "tone": -1.47308781869688,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wvtm13.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wvtm13.com",
+    "tone": -1.47308781869688,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wyff4.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wyff4.com",
+    "tone": -1.47308781869688,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.abc.net.au/news/2026-07-15/one-nation-economic-policies-reserve-bank-gina-rinehart/106909282",
+    "title": "What would Australia's economy look like under One Nation?",
+    "source": "abc.net.au",
+    "tone": 0.0697350069735005,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_16"
+  },
+  {
+    "url": "http://www.newjerseytelegraph.com/news/279187755/loop-industries-reports-first-quarter-fiscal-2027-results-and-provides-update-on-progress-towards-commercialization",
+    "title": "Loop Industries Reports First Quarter Fiscal 2027 Results and Provides Update on Progress Towards Commercialization",
+    "source": "newjerseytelegraph.com",
+    "tone": 0.100908173562059,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "loop_industries"
+  },
+  {
+    "url": "http://www.newjerseytelegraph.com/news/279187877/july-harvard-caps-harris-poll-trump-approval-sees-no-change-at-42-with-inflation-still-top-concern",
+    "title": "July Harvard Caps / Harris Poll: Trump Approval Sees No Change at 42% with Inflation Still Top Concern",
+    "source": "newjerseytelegraph.com",
+    "tone": 2.07780725022104,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "harvard_harris_poll"
+  },
+  {
+    "url": "https://finance.yahoo.com/markets/stocks/articles/macom-lattice-semiconductor-amtech-shares-213511796.html",
+    "title": "MACOM, Lattice Semiconductor, and Amtech Shares Skyrocket, What You Need To Know",
+    "source": "yahoo.com",
+    "tone": 2.46913580246914,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_INTEREST_RATES"
+    ],
+    "true_cluster_id": "s_19"
+  },
+  {
+    "url": "https://kfdm.com/features/smart-cents/when-to-refinance-your-car-commoncents-credit-union-shares-smart-timing-tips",
+    "title": "When to refinance your car: CommonCents Credit Union shares smart timing tips",
+    "source": "kfdm.com",
+    "tone": 2.24948875255624,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_20"
+  },
+  {
+    "url": "https://seekingalpha.com/news/4613787-gold-prices-surge-following-sharp-drop-in-us-inflation",
+    "title": "Gold prices surge following sharp drop in U.S. inflation (GLD:NYSEARCA)",
+    "source": "seekingalpha.com",
+    "tone": 1.61290322580645,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "gold_surge"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "greekherald.com",
+    "tone": -4.84429065743945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "jamaicantimes.com",
+    "tone": -4.84429065743945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.iraqsun.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "iraqsun.com",
+    "tone": -4.84429065743945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.newjerseytelegraph.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "newjerseytelegraph.com",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "jamaicantimes.com",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.pittsburghstar.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "pittsburghstar.com",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "indiagazette.com",
+    "tone": 2.20994475138122,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.cambodiantimes.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "cambodiantimes.com",
+    "tone": 2.20994475138122,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "shanghainews.net",
+    "tone": 2.20994475138122,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "https://seekingalpha.com/article/4922069-top-stocks-for-h2-2026-replay",
+    "title": "Top Stocks For H2 2026!",
+    "source": "seekingalpha.com",
+    "tone": 0.955315870570108,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_31"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187746/u-s-stocks-close-mixed-on-tuesday-techs-shine",
+    "title": "U.S. stocks close mixed on Tuesday, techs shine",
+    "source": "shanghainews.net",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "jamaicantimes.com",
+    "tone": -3.67816091954023,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.cambodiantimes.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "cambodiantimes.com",
+    "tone": -3.67816091954023,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "shanghainews.net",
+    "tone": -3.67816091954023,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.standard.co.uk/business/business-news/andrew-bailey-city-bank-of-england-kemi-badenoch-regulation-b1289995.html",
+    "title": "Bailey: City red tape should 'flush out' excessive bank profits but not cap them",
+    "source": "standard.co.uk",
+    "tone": 0.0,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "bailey_bank_profits"
+  },
+  {
+    "url": "https://www.theepochtimes.com/business/70-percent-of-major-us-metros-are-buyers-markets-in-june-redfin-6061650",
+    "title": "70 Percent of Major US Metros Are Buyer's Markets in June: Redfin",
+    "source": "theepochtimes.com",
+    "tone": -1.16086235489221,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_INTEREST_RATES"
+    ],
+    "true_cluster_id": "s_37"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "shanghainews.net",
+    "tone": 0.0,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "https://www.wisn.com/article/inflation-drops-experts-warn-relief-may-not-last/71935303",
+    "title": "Inflation drops at fastest pace in 6 years, but experts warn it may not last",
+    "source": "wisn.com",
+    "tone": -3.68098159509202,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.winchesterstar.com/associated_press/washington/mexico-asks-us-state-attorneys-general-to-investigate-migrant-deaths-in-ice-custody/article_145a08c8-fe00-5824-88da-a65fcdd8a1a4.html",
+    "title": "Mexico asks US state attorneys general to investigate migrant deaths in ICE custody",
+    "source": "winchesterstar.com",
+    "tone": -6.10997963340122,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.kurv.com/mexico-asks-us-state-attorneys-general-to-investigate-migrant-deaths-in-ice-custody/",
+    "title": "Mexico Asks US State Attorneys General To Investigate Migrant Deaths In ICE Custody – 710am KURV",
+    "source": "kurv.com",
+    "tone": -6.27615062761506,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.kurv.com/trump-touts-tremendous-chemistry-with-new-iraqi-prime-minister-al-zaidi-during-white-house-visit/",
+    "title": "Trump Touts 'Tremendous Chemistry' With New Iraqi Prime Minister Al-Zaidi During White House Visit – 710am KURV",
+    "source": "kurv.com",
+    "tone": -1.20705663881151,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_42"
+  },
+  {
+    "url": "https://fesmag.com/topics/perspectives/this-week-in-foodservice/23769-inflation-eases,-but-foodservice-costs-remain-elevated",
+    "title": "Inflation Eases, but Foodservice Costs Remain Elevated",
+    "source": "fesmag.com",
+    "tone": 0.384615384615385,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.winchesterstar.com/associated_press/washington/bipartisan-group-of-senators-introducing-legislation-to-avert-looming-social-security-shortfall/article_7222dccf-6ea4-5487-a525-c7784428d070.html",
+    "title": "Bipartisan group of senators introducing legislation to avert looming Social Security shortfall",
+    "source": "winchesterstar.com",
+    "tone": -1.60771704180064,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wdsu.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wdsu.com",
+    "tone": -1.47308781869688,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wisn.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wisn.com",
+    "tone": -1.72910662824208,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.theglobeandmail.com/investing/personal-finance/article-is-government-debt-132-of-gdp-or-21-depends-on-which-debt-you-include/",
+    "title": "Is government debt 132% of GDP, or 21%? Depends on which debt you include",
+    "source": "theglobeandmail.com",
+    "tone": -5.6710775047259,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_47"
+  },
+  {
+    "url": "https://www.fox5dc.com/news/best-cities-first-time-home-buyers-revealed",
+    "title": "Best cities for first-time home buyers revealed",
+    "source": "fox5dc.com",
+    "tone": 0.434782608695652,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "best_cities_first_time_buyers"
+  },
+  {
+    "url": "http://www.californiatelegraph.com/news/279187755/loop-industries-reports-first-quarter-fiscal-2027-results-and-provides-update-on-progress-towards-commercialization",
+    "title": "Loop Industries Reports First Quarter Fiscal 2027 Results and Provides Update on Progress Towards Commercialization",
+    "source": "californiatelegraph.com",
+    "tone": 0.100908173562059,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "loop_industries"
+  },
+  {
+    "url": "http://www.hawaiitelegraph.com/news/279187755/loop-industries-reports-first-quarter-fiscal-2027-results-and-provides-update-on-progress-towards-commercialization",
+    "title": "Loop Industries Reports First Quarter Fiscal 2027 Results and Provides Update on Progress Towards Commercialization",
+    "source": "hawaiitelegraph.com",
+    "tone": 0.100908173562059,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "loop_industries"
+  },
+  {
+    "url": "http://www.hawaiitelegraph.com/news/279187877/july-harvard-caps-harris-poll-trump-approval-sees-no-change-at-42-with-inflation-still-top-concern",
+    "title": "July Harvard Caps / Harris Poll: Trump Approval Sees No Change at 42% with Inflation Still Top Concern",
+    "source": "hawaiitelegraph.com",
+    "tone": 2.07780725022104,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "harvard_harris_poll"
+  },
+  {
+    "url": "http://www.californiatelegraph.com/news/279187877/july-harvard-caps-harris-poll-trump-approval-sees-no-change-at-42-with-inflation-still-top-concern",
+    "title": "July Harvard Caps / Harris Poll: Trump Approval Sees No Change at 42% with Inflation Still Top Concern",
+    "source": "californiatelegraph.com",
+    "tone": 2.07780725022104,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "harvard_harris_poll"
+  },
+  {
+    "url": "https://finance.yahoo.com/markets/stocks/articles/applied-materials-kla-corporation-teradyne-223911837.html",
+    "title": "Applied Materials, KLA Corporation, and Teradyne Shares Skyrocket, What You Need To Know",
+    "source": "yahoo.com",
+    "tone": 2.47524752475247,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES"
+    ],
+    "true_cluster_id": "s_53"
+  },
+  {
+    "url": "https://www.businessday.co.za/companies/2026-07-14-why-young-buyers-are-choosing-chinese-cars-over-traditional-brands/",
+    "title": "Why young buyers are choosing Chinese cars over traditional brands",
+    "source": "businessday.co.za",
+    "tone": 1.95195195195195,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_54"
+  },
+  {
+    "url": "https://www.businesstimes.com.sg/companies-markets/capital-markets-currencies/us-stocks-sp-500-and-nasdaq-end-higher-cool-inflation-data-solid-bank-earnings",
+    "title": "US stocks: S&P 500 and Nasdaq end higher on cool inflation data, solid bank earnings",
+    "source": "businesstimes.com.sg",
+    "tone": 0.155038759689923,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "https://www.businesstimes.com.sg/companies-markets/energy-commodities/oil-prices-rise-2-one-month-high-us-iran-attacks-deepen-supply-disruption",
+    "title": "Oil prices rise 2% to one-month high as US-Iran attacks deepen supply disruption",
+    "source": "businesstimes.com.sg",
+    "tone": -3.3625730994152,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "https://www.businesstimes.com.sg/companies-markets/capital-markets-currencies/european-shares-rise-cool-us-inflation-data-curbs-some-rate-hike-fears",
+    "title": "European shares rise as cool US inflation data curbs some rate hike fears",
+    "source": "businesstimes.com.sg",
+    "tone": -1.09090909090909,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "european_shares"
+  },
+  {
+    "url": "https://www.businesstimes.com.sg/companies-markets/banking-finance/top-fed-officials-embrace-cooler-inflation-reading-clamour-more",
+    "title": "Top Fed officials embrace cooler inflation reading, clamour for more",
+    "source": "businesstimes.com.sg",
+    "tone": 0.920245398773006,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_58"
+  },
+  {
+    "url": "https://en.mercopress.com/2026/07/14/argentina-s-inflation-slows-to-1.9-in-june-lowest-monthly-rate-in-10-months",
+    "title": "Argentina's inflation slows to 1.9% in June, lowest monthly rate in 10 months",
+    "source": "mercopress.com",
+    "tone": -1.76470588235294,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "argentina_inflation"
+  },
+  {
+    "url": "http://www.sandiegosun.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "sandiegosun.com",
+    "tone": 0.0,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "indiagazette.com",
+    "tone": 0.0,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.tucsonpost.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "tucsonpost.com",
+    "tone": 0.0,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.chinanationalnews.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "chinanationalnews.com",
+    "tone": 0.0,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.chinanationalnews.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "chinanationalnews.com",
+    "tone": -2.39747634069401,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.tucsonpost.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "tucsonpost.com",
+    "tone": -2.39747634069401,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.sandiegosun.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "sandiegosun.com",
+    "tone": -2.39747634069401,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.californiatelegraph.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "californiatelegraph.com",
+    "tone": -2.39747634069401,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.chinanationalnews.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "chinanationalnews.com",
+    "tone": 2.20994475138122,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.sandiegosun.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "sandiegosun.com",
+    "tone": 2.20994475138122,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "https://www.nbr.co.nz/morning-brew/trump-u-turns-on-strait-fees-ibm-plunges-more-than-20/",
+    "title": "Trump U-turns on Strait fees; IBM plunges more than 20%",
+    "source": "nbr.co.nz",
+    "tone": -3.07017543859649,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_70"
+  },
+  {
+    "url": "http://www.tucsonpost.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "tucsonpost.com",
+    "tone": -3.67816091954023,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "indiagazette.com",
+    "tone": -3.67816091954023,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.chinanationalnews.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "chinanationalnews.com",
+    "tone": -3.67816091954023,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.sandiegosun.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "sandiegosun.com",
+    "tone": -3.67816091954023,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://americanbazaaronline.com/2026/07/14/jpmorgan-posts-record-profit-as-dealmaking-trading-surge-484585/",
+    "title": "JPMorgan posts record profit as dealmaking, trading surge",
+    "source": "americanbazaaronline.com",
+    "tone": 2.28571428571429,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_75"
+  },
+  {
+    "url": "http://www.econotimes.com/FxWirePro-GBP-USD-advance-after-softer-US-inflation-dims-Fed-rate-hike-bets-1746745",
+    "title": "FxWirePro:  GBP/USD advance after softer US inflation dims Fed rate hike bets",
+    "source": "econotimes.com",
+    "tone": 1.0752688172043,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "gbpusd_reaction"
+  },
+  {
+    "url": "https://www.investmentnews.com/equities/americans-back-sharing-ai-wealth-as-debate-over-industrys-economic-benefits-grows/267414",
+    "title": "Americans back sharing AI wealth as debate over industry's economic benefits grows",
+    "source": "investmentnews.com",
+    "tone": 1.25,
+    "date": "20260714231500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_77"
+  },
+  {
+    "url": "https://natlawreview.com/article/personal-guarantees-uk-real-estate-finance-transactions-considerations-lenders",
+    "title": "UK Real Estate Finance Transaction Personal Guranatees",
+    "source": "natlawreview.com",
+    "tone": -1.61172161172161,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_78"
+  },
+  {
+    "url": "https://www.bostonherald.com/2026/07/14/inflation-cools-in-june/",
+    "title": "Inflation cools in June",
+    "source": "bostonherald.com",
+    "tone": -1.64917541229385,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://thenewsnigeria.com.ng/2026/07/14/how-adeniyi-adeyemi-dg-of-fake-pfipc-was-arrested-in-osun/",
+    "title": "How Adeniyi Adeyemi, DG of fake PFIPC was arrested in Osun",
+    "source": "thenewsnigeria.com.ng",
+    "tone": -3.68794326241135,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_80"
+  },
+  {
+    "url": "https://www.krgv.com/news/mexico-asks-us-state-attorneys-general-to-investigate-migrant-deaths-in-ice-custody",
+    "title": "Mexico asks US state attorneys general to investigate migrant deaths in ICE custody",
+    "source": "krgv.com",
+    "tone": -6.10997963340122,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.staradvertiser.com/2026/07/14/breaking-news/gold-gains-over-2-after-soft-u-s-inflation-data/",
+    "title": "Gold gains over 2% after soft U.S. inflation data | Honolulu Star-Advertiser",
+    "source": "staradvertiser.com",
+    "tone": 0.519480519480519,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "gold_surge"
+  },
+  {
+    "url": "https://www.ksat.com/news/politics/2026/07/14/bipartisan-group-of-senators-introduces-legislation-to-avert-looming-social-security-shortfall/",
+    "title": "Bipartisan group of senators introduces legislation to avert looming Social Security shortfall",
+    "source": "ksat.com",
+    "tone": -1.41732283464567,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.kmbc.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "kmbc.com",
+    "tone": -1.47308781869688,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wesh.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wesh.com",
+    "tone": -1.47308781869688,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://finance.yahoo.com/energy/articles/europe-gets-hit-hormuz-oil-142925628.html",
+    "title": "Europe Gets Hit by the Hormuz Oil Squeeze",
+    "source": "yahoo.com",
+    "tone": -6.40394088669951,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_86"
+  },
+  {
+    "url": "https://upnorthlive.com/news/local/sba-offers-low-interest-disaster-loans-for-michigan-storm-victims",
+    "title": "SBA offers low interest disaster loans for Michigan storm victims",
+    "source": "upnorthlive.com",
+    "tone": -2.32558139534884,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_87"
+  },
+  {
+    "url": "https://www.miragenews.com/peru-veto-military-justice-bill-1709999/",
+    "title": "Peru: Veto Military Justice Bill",
+    "source": "miragenews.com",
+    "tone": -6.11961057023644,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_88"
+  },
+  {
+    "url": "https://finance.yahoo.com/markets/stocks/articles/close-good-gets-jamie-dimon-191701053.html",
+    "title": "'Close to as good as it gets': Jamie Dimon just offered another warning on bubbly markets as Wall Street had a monster quarter",
+    "source": "yahoo.com",
+    "tone": -0.521739130434783,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_89"
+  },
+  {
+    "url": "http://www.tennesseedaily.com/news/279187755/loop-industries-reports-first-quarter-fiscal-2027-results-and-provides-update-on-progress-towards-commercialization",
+    "title": "Loop Industries Reports First Quarter Fiscal 2027 Results and Provides Update on Progress Towards Commercialization",
+    "source": "tennesseedaily.com",
+    "tone": 0.100908173562059,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "loop_industries"
+  },
+  {
+    "url": "http://www.tennesseedaily.com/news/279187877/july-harvard-caps-harris-poll-trump-approval-sees-no-change-at-42-with-inflation-still-top-concern",
+    "title": "July Harvard Caps / Harris Poll: Trump Approval Sees No Change at 42% with Inflation Still Top Concern",
+    "source": "tennesseedaily.com",
+    "tone": 2.07780725022104,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "harvard_harris_poll"
+  },
+  {
+    "url": "https://finance.yahoo.com/markets/stocks/articles/lam-research-nova-shares-soaring-221511199.html",
+    "title": "Lam Research and Nova Shares Are Soaring, What You Need To Know",
+    "source": "yahoo.com",
+    "tone": 1.64705882352941,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES"
+    ],
+    "true_cluster_id": "s_92"
+  },
+  {
+    "url": "https://www.ibtimes.com/inflation-dropped-more-expected-us-june-stocks-climbed-result-3805304",
+    "title": "Inflation Dropped More Than Expected In The U.S. In June. Stocks Climbed As a Result",
+    "source": "ibtimes.com",
+    "tone": -2.17391304347826,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.turnto23.com/politics/economy/inflation-slowed-in-june-as-energy-markets-stabilized-temporarily",
+    "title": "Inflation slowed in June as energy markets stabilized temporarily",
+    "source": "turnto23.com",
+    "tone": -3.16205533596838,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://us.cnn.com/2026/07/14/economy/takeaways-kevin-warsh-congressional-testimony",
+    "title": "Takeaways from Fed Chairman Kevin Warsh's first congressional testimony",
+    "source": "cnn.com",
+    "tone": -0.162074554294976,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "https://www.insidermonkey.com/blog/micron-technology-inc-mu-stock-rises-after-entering-bear-market-1801484/",
+    "title": "Micron Technology, Inc. (MU) Stock Rises After Entering Bear Market",
+    "source": "insidermonkey.com",
+    "tone": -1.00671140939597,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_96"
+  },
+  {
+    "url": "http://www.bruneinews.net/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "bruneinews.net",
+    "tone": -4.84429065743945,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.afghanistansun.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "afghanistansun.com",
+    "tone": -4.84429065743945,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.mainemirror.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "mainemirror.com",
+    "tone": -4.84429065743945,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.mainemirror.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "mainemirror.com",
+    "tone": -4.3956043956044,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.afghanistansun.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "afghanistansun.com",
+    "tone": -4.3956043956044,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.bruneinews.net/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "bruneinews.net",
+    "tone": -4.3956043956044,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.mainemirror.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "mainemirror.com",
+    "tone": 0.0,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.bruneinews.net/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "bruneinews.net",
+    "tone": 0.0,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.afghanistansun.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "afghanistansun.com",
+    "tone": 0.0,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.afghanistansun.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "afghanistansun.com",
+    "tone": -2.39747634069401,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.tennesseedaily.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "tennesseedaily.com",
+    "tone": -2.39747634069401,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.sydneysun.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "sydneysun.com",
+    "tone": -2.39747634069401,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.mainemirror.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "mainemirror.com",
+    "tone": -2.39747634069401,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.mainemirror.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "mainemirror.com",
+    "tone": 2.20994475138122,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.bruneinews.net/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "bruneinews.net",
+    "tone": 2.20994475138122,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.afghanistansun.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "afghanistansun.com",
+    "tone": 2.20994475138122,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "https://www.miragenews.com/rachel-reeves-mansion-house-2026-address-1710015/",
+    "title": "Rachel Reeves' Mansion House 2026 Address",
+    "source": "miragenews.com",
+    "tone": 1.87565126780132,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "reeves_mansion_house"
+  },
+  {
+    "url": "http://www.bruneinews.net/news/279187746/u-s-stocks-close-mixed-on-tuesday-techs-shine",
+    "title": "U.S. stocks close mixed on Tuesday, techs shine",
+    "source": "bruneinews.net",
+    "tone": -2.39747634069401,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.australiannews.net/news/279187746/u-s-stocks-close-mixed-on-tuesday-techs-shine",
+    "title": "U.S. stocks close mixed on Tuesday, techs shine",
+    "source": "australiannews.net",
+    "tone": -2.39747634069401,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.bruneinews.net/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "bruneinews.net",
+    "tone": -3.67816091954023,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.afghanistansun.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "afghanistansun.com",
+    "tone": -3.67816091954023,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.mainemirror.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "mainemirror.com",
+    "tone": -3.67816091954023,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://abc11.com/post/nc-retirees-forced-retirement-go-back-work-costs-goods-increase-despite-easing-inflation/19507810/",
+    "title": "NC retirees forced out of retirement, go back to work as costs of goods increase, despite easing inflation",
+    "source": "abc11.com",
+    "tone": -1.73913043478261,
+    "date": "20260714224500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_119"
+  },
+  {
+    "url": "https://www.parkrecord.com/2026/07/14/basin-recreation-proposes-150-million-bond-to-build-new-facilities/",
+    "title": "Basin Recreation proposes $150 million bond to build new facilities",
+    "source": "parkrecord.com",
+    "tone": 0.322061191626409,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_120"
+  },
+  {
+    "url": "https://www.cnbc.com/select/should-you-use-heloc-to-pay-off-debt/",
+    "title": "Should You Use a HELOC to Pay Off High-Interest Debt? 5 Things To Know First",
+    "source": "cnbc.com",
+    "tone": 2.58019525801953,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_121"
+  },
+  {
+    "url": "https://www.currencynews.co.uk/forecast/20260714-46508_gbp-usd-price-forecast-pound-sterling-surges-vs-dollar-after-us-inflation-miss.html",
+    "title": "GBP/USD Price Forecast: Pound Sterling Surges vs Dollar after US Inflation Miss",
+    "source": "currencynews.co.uk",
+    "tone": -1.48698884758364,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "gbpusd_reaction"
+  },
+  {
+    "url": "https://www.cnbc.com/2026/07/14/stock-market-today-live-updates.html",
+    "title": "Stock market today: Live updates",
+    "source": "cnbc.com",
+    "tone": 0.314465408805031,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "https://www.themarketsdaily.com/2026/07/14/navient-co-sr-nt-6-121543-nasdaqjsm-short-interest-update.html",
+    "title": "Navient Co. SR NT 6% 121543 (NASDAQ:JSM) Short Interest Update",
+    "source": "themarketsdaily.com",
+    "tone": -0.237529691211402,
+    "date": "20260714224500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES"
+    ],
+    "true_cluster_id": "s_124"
+  },
+  {
+    "url": "https://www.finanznachrichten.de/nachrichten-2026-07/69026588-stagwell-july-harvard-caps-harris-poll-trump-approval-sees-no-change-at-42-with-inflation-still-top-concern-200.htm",
+    "title": "Stagwell: July Harvard Caps / Harris Poll: Trump Approval Sees No Change at 42% with Inflation Still Top Concern",
+    "source": "finanznachrichten.de",
+    "tone": 1.5531660692951,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "harvard_harris_poll"
+  },
+  {
+    "url": "https://www.finanznachrichten.de/nachrichten-2026-07/69026512-eqs-news-benzinga-large-cap-equity-exposure-with-an-income-twist-how-the-infrastructure-capital-equity-income-etf-icap-gives-investors-that-and-m-023.htm",
+    "title": "EQS-News: Benzinga: Large-Cap Equity Exposure With An Income Twist: How The Infrastructure Capital Equity Income ETF (ICAP) Gives Investors That And More",
+    "source": "finanznachrichten.de",
+    "tone": -0.394011032308905,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_126"
+  },
+  {
+    "url": "https://www.finanznachrichten.de/nachrichten-2026-07/69026474-vizsla-royalties-corp-vizsla-royalties-receives-shareholder-and-court-approval-for-plan-of-arrangement-with-elemental-royalty-296.htm",
+    "title": "Vizsla Royalties Corp.: Vizsla Royalties Receives Shareholder and Court Approval for Plan of Arrangement with Elemental Royalty",
+    "source": "finanznachrichten.de",
+    "tone": 0.978915662650603,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_127"
+  },
+  {
+    "url": "https://dailypost.ng/2026/07/14/dollar-to-naira-exchange-rate-today-july-14-2026-nigerian-naira-continues-depreciation/",
+    "title": "Dollar to Naira Exchange Rate Today, July 14, 2026: Nigerian Naira continues depreciation",
+    "source": "dailypost.ng",
+    "tone": -3.2258064516129,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_128"
+  },
+  {
+    "url": "https://island.lk/implementation-of-the-project-on-grid-based-rooftop-solar-power-and-virtual-net-meter-reading/",
+    "title": "Implementation of the project on \"Grid – Based Rooftop Solar Power and Virtual Net Meter Reading\" – The Island",
+    "source": "island.lk",
+    "tone": 3.92156862745098,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_129"
+  },
+  {
+    "url": "https://island.lk/partnership-program-for-energy-efficient-buildings/",
+    "title": "Partnership Program for Energy Efficient Buildings",
+    "source": "island.lk",
+    "tone": -9.48275862068966,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_130"
+  },
+  {
+    "url": "https://island.lk/sri-lankas-national-policy-on-preventing-money-laundering-countering-the-financing-of-terrorism-and-combating-the-financing-of-the-proliferation-of-weapons-of-mass-destruction-for-2026-2030/",
+    "title": "Sri Lanka's National Policy on Preventing Money Laundering, Countering the Financing of Terrorism and Combating the Financing of the Proliferation of Weapons of Mass Destruction for 2026-2030 – The Island",
+    "source": "island.lk",
+    "tone": -9.48275862068966,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_131"
+  },
+  {
+    "url": "https://en.dailypakistan.com.pk/14-Jul-2026/1-crore-iranian-rials-being-sold-for-rs7000-in-pakistan-amid-fresh-us-iran-tensions",
+    "title": "1 Crore Iranian Rials being sold for Rs7,000 in Pakistan amid fresh US-Iran Tensions",
+    "source": "dailypakistan.com.pk",
+    "tone": -3.11526479750779,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_132"
+  },
+  {
+    "url": "https://www.hellenicshippingnews.com/1h-2026-shipping-market-trends-highlights/",
+    "title": "1H 2026 Shipping Market Trends & Highlights | Hellenic Shipping News Worldwide",
+    "source": "hellenicshippingnews.com",
+    "tone": -1.03448275862069,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES"
+    ],
+    "true_cluster_id": "s_133"
+  },
+  {
+    "url": "https://www.hellenicshippingnews.com/g10-fx-talking-dollar-upside-looks-limited/",
+    "title": "G10 FX Talking: Dollar upside looks limited | Hellenic Shipping News Worldwide",
+    "source": "hellenicshippingnews.com",
+    "tone": -1.70670037926675,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_134"
+  },
+  {
+    "url": "https://www.pressdemocrat.com/2026/07/14/mexico-us-ice-death-investigations/",
+    "title": "Mexico asks US state AGs to investigate migrant deaths in ICE custody",
+    "source": "pressdemocrat.com",
+    "tone": -5.99613152804642,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://tvnewscheck.com/business/article/dow-adds-10-nasdaq-climbs-234-sp-500-rises-28/",
+    "title": "Dow Adds 10, Nasdaq Climbs 234, S&P 500 Rises 28",
+    "source": "tvnewscheck.com",
+    "tone": -0.75512405609493,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.reflector.com/news/national/us-stocks-rise-after-data-shows-slowing-inflation-even-as-ibm-plunges/article_3e938817-2964-534d-82aa-3d1acaafa310.html",
+    "title": "US stocks rise after data shows slowing inflation, even as IBM plunges",
+    "source": "reflector.com",
+    "tone": -0.762527233115468,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "https://www.koco.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "koco.com",
+    "tone": -1.47308781869688,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wjcl.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wjcl.com",
+    "tone": -1.72910662824208,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.ktvu.com/news/best-cities-first-time-home-buyers-revealed",
+    "title": "Best cities for first-time home buyers revealed",
+    "source": "ktvu.com",
+    "tone": 0.434782608695652,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "best_cities_first_time_buyers"
+  },
+  {
+    "url": "https://www.abc.net.au/news/2026-07-15/housing-market-brisbane-regional-queensland-budget-impact/106888686",
+    "title": "Buyers 'back in the driver's seat as property market slows in south-east Queensland",
+    "source": "abc.net.au",
+    "tone": -1.23034859876965,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_141"
+  },
+  {
+    "url": "https://www.morningstar.com/economy/june-cpi-signals-cooling-inflation-fed-expected-hold-steady",
+    "title": "June CPI Signals Cooling Inflation, but Fed Expected to Hold Steady",
+    "source": "morningstar.com",
+    "tone": -2.10711150131694,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.eldoradonews.com/news/2026/jul/14/inflation-cools-more-than-expected-in-june-as-gas/",
+    "title": "Inflation cools more than expected in June as gas costs fall, underlying prices ease",
+    "source": "eldoradonews.com",
+    "tone": -1.01729399796541,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.weeklytimes.com.au/banks-cut-home-loan-rates-despite-rba-hold/",
+    "title": "Banks cut home loan rates despite RBA hold",
+    "source": "weeklytimes.com.au",
+    "tone": -2.35756385068762,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_144"
+  },
+  {
+    "url": "http://www.texasguardian.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "texasguardian.com",
+    "tone": -4.84429065743945,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.neworleanssun.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "neworleanssun.com",
+    "tone": -4.84429065743945,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.asiabulletin.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "asiabulletin.com",
+    "tone": -4.84429065743945,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.neworleanssun.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "neworleanssun.com",
+    "tone": -4.3956043956044,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.asiabulletin.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "asiabulletin.com",
+    "tone": -4.3956043956044,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.texasguardian.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "texasguardian.com",
+    "tone": -4.3956043956044,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "https://www.theyeshivaworld.com/news/general/2574570/inflation-cools-more-than-expected-in-june-as-gas-costs-fall-underlying-prices-ease.html",
+    "title": "Inflation Cools More Than Expected In June As Gas Costs Fall, Underlying Prices Ease",
+    "source": "theyeshivaworld.com",
+    "tone": -1.01729399796541,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.texasguardian.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "texasguardian.com",
+    "tone": -2.39747634069401,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.neworleanssun.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "neworleanssun.com",
+    "tone": -2.39747634069401,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.albuquerqueexpress.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "albuquerqueexpress.com",
+    "tone": -2.39747634069401,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.vietnamtribune.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "vietnamtribune.com",
+    "tone": -2.39747634069401,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "http://www.texasguardian.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "texasguardian.com",
+    "tone": 2.20994475138122,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.neworleanssun.com/news/279187665/rbi-governor-urges-banks-to-harness-ai-strengthen-cybersecurity-and-customer-service",
+    "title": "RBI Governor urges banks to harness AI, strengthen cybersecurity and customer service",
+    "source": "neworleanssun.com",
+    "tone": 2.20994475138122,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_governor_ai"
+  },
+  {
+    "url": "http://www.texasguardian.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "texasguardian.com",
+    "tone": -3.67816091954023,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.neworleanssun.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "neworleanssun.com",
+    "tone": -3.67816091954023,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.theyeshivaworld.com/news/general/2574568/warsh-says-fed-has-no-tolerance-for-high-inflation-but-provides-no-hints-on-next-move.html",
+    "title": "Warsh Says Fed Has 'No Tolerance' For High Inflation But Provides No Hints On Next Move – The Yeshiva World",
+    "source": "theyeshivaworld.com",
+    "tone": -2.37691001697793,
+    "date": "20260714214500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "https://www.zerohedge.com/markets/offload-risks-bottom-90-and-immiseration-follows",
+    "title": "Offload Risks Onto The Bottom 90% And Immiseration Follows",
+    "source": "zerohedge.com",
+    "tone": -4.09836065573771,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_161"
+  },
+  {
+    "url": "https://www.morningstar.com/company-reports/1487947-bnp-paribas-diversity-reduces-volatility",
+    "title": "BNP Paribas' Diversity Reduces Volatility",
+    "source": "morningstar.com",
+    "tone": 4.9645390070922,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_162"
+  },
+  {
+    "url": "http://www.texasguardian.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "texasguardian.com",
+    "tone": 0.0,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.neworleanssun.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "neworleanssun.com",
+    "tone": 0.0,
+    "date": "20260714214500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "https://www.mankatofreepress.com/news/business/ap-business-summarybrief-at-5-42-p-m-edt/article_05f2d058-30b7-51e6-97eb-71db31243931.html",
+    "title": "AP Business SummaryBrief at 5:42 p.m. EDT",
+    "source": "mankatofreepress.com",
+    "tone": -2.46913580246914,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_165"
+  },
+  {
+    "url": "https://mynorthwest.com/world/mexico-asks-us-state-attorneys-general-to-investigate-migrant-deaths-in-ice-custody/4256900",
+    "title": "Mexico asks US state attorneys general to investigate migrant deaths in ICE custody",
+    "source": "mynorthwest.com",
+    "tone": -6.09756097560976,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.dailymail.com/money/markets/article-15977229/AI-traders-learn-lie-cheat-Bailey-warns-technology-wreak-havoc-financial-markets.html",
+    "title": "AI traders 'learn to lie and cheat': Bailey warns technology could wreak havoc in financial markets",
+    "source": "dailymail.com",
+    "tone": -4.83870967741935,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "bailey_ai_trading"
+  },
+  {
+    "url": "https://www.yahoo.com/news/us/articles/mexico-asks-us-state-attorneys-200744731.html",
+    "title": "Mexico asks US state attorneys general to investigate migrant deaths in ICE custody",
+    "source": "yahoo.com",
+    "tone": -6.03621730382294,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.sandiegouniontribune.com/2026/07/14/mexico-us-ice-death-investigations/",
+    "title": "Mexico asks US state AGs to investigate migrant deaths in ICE custody",
+    "source": "sandiegouniontribune.com",
+    "tone": -5.99613152804642,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "https://www.greeleytribune.com/2026/07/14/mexico-us-ice-death-investigations/",
+    "title": "Mexico asks US state AGs to investigate migrant deaths in ICE custody",
+    "source": "greeleytribune.com",
+    "tone": -5.99613152804642,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "mexico_ice_deaths"
+  },
+  {
+    "url": "http://www.postregister.com/businessreport/healthcare/us-stocks-rise-after-data-shows-slowing-inflation-even-as-ibm-plunges/article_0c5cd872-0708-5067-8ed5-197f6e82c3a3.html",
+    "title": "US stocks rise after data shows slowing inflation, even as IBM plunges",
+    "source": "postregister.com",
+    "tone": -0.567536889897843,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "https://www.greeleytribune.com/2026/07/14/congress-social-security-legislation/",
+    "title": "Senators introducing legislation to avert Social Security shortfall",
+    "source": "greeleytribune.com",
+    "tone": -1.59235668789809,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wgal.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wgal.com",
+    "tone": -1.47308781869688,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wlky.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wlky.com",
+    "tone": -1.47308781869688,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://www.wtae.com/article/senate-bipartisan-social-security-shortfall-bill/71934881",
+    "title": "Senators introduce bipartisan Social Security solvency bill",
+    "source": "wtae.com",
+    "tone": -1.47308781869688,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "social_security_bill"
+  },
+  {
+    "url": "https://obj.ca/feds-eye-more-office-space/",
+    "title": "Feds looking to potentially lease or buy more office space in Ottawa-Gatineau, PSPC says",
+    "source": "obj.ca",
+    "tone": 0.328407224958949,
+    "date": "20260714221500",
+    "matched_themes": [
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_176"
+  },
+  {
+    "url": "https://thebull.com.au/news/qbe-insurance-surges-30-year-to-date-as-underwriting-excellence-and-capital-returns-drive-multi-year-high/",
+    "title": "QBE Insurance Shares At Highest Level in 18 Years: What Has Been Driving Sentiment?",
+    "source": "thebull.com.au",
+    "tone": 0.196335078534031,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_177"
+  },
+  {
+    "url": "https://www.worthynews.com/115954-u-s-inflation-drops-sharply-as-energy-prices-retreat-but-iran-war-threatens-renewed-pressure",
+    "title": "U.S. Inflation Drops Sharply As Energy Prices Retreat, But Iran War Threatens Renewed Pressure",
+    "source": "worthynews.com",
+    "tone": -1.95439739413681,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "https://www.irishtimes.com/politics/2026/07/14/minister-to-seek-legal-advice-on-publishing-potentially-sensitive-aughinish-alumina-report/",
+    "title": "Minister to seek legal advice on publishing potentially 'sensitive' Aughinish Alumina report   – The Irish Times",
+    "source": "irishtimes.com",
+    "tone": -1.3869625520111,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "s_179"
+  },
+  {
+    "url": "https://www.manilatimes.net/2026/07/15/tmt-newswire/globenewswire/willis-lease-finance-corporation-signs-definitive-agreement-to-acquire-commercial-aircraft-and-aircraft-engine-portfolio/2384602",
+    "title": "Willis Lease Finance Corporation Signs Definitive Agreement to Acquire Commercial Aircraft and Aircraft Engine Portfolio",
+    "source": "manilatimes.net",
+    "tone": -0.442477876106195,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_180"
+  },
+  {
+    "url": "https://www.dailymail.com/money/markets/article-15977031/Reeves-reckons-shes-boosted-economy-pull-one-says-MAGGIE-PAGANO.html",
+    "title": "Reeves reckons she's boosted the economy - pull the other one! says MAGGIE PAGANO",
+    "source": "dailymail.com",
+    "tone": -4.52261306532663,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "reeves_mansion_house"
+  },
+  {
+    "url": "https://www.dailymail.com/money/markets/article-15977311/Soaring-oil-price-fuels-rate-rise-fears-Bailey-warns-instability-foreseeable-future.html",
+    "title": "Soaring oil price fuels interest rate rise fears: Bailey warns of instability 'for the foreseeable future'",
+    "source": "dailymail.com",
+    "tone": -5.420054200542,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "bailey_iran_oil"
+  },
+  {
+    "url": "https://www.watoday.com.au/business/markets/asx-set-to-rise-wall-street-steady-after-inflation-data-ibm-plunges-20260715-p60fcn.html",
+    "title": "Markets today: Wall Street steady after inflation data, IBM plunges, ASX set to rise",
+    "source": "watoday.com.au",
+    "tone": -0.497017892644136,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "us_stock_wrap"
+  },
+  {
+    "url": "https://www.watoday.com.au/property/news/how-far-property-prices-fell-in-the-past-and-how-this-year-compares-20260714-p60f2h.html",
+    "title": "Australia property prices: How far home values fell in past property downturns and how far they've fallen",
+    "source": "watoday.com.au",
+    "tone": -3.68663594470046,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY"
+    ],
+    "true_cluster_id": "s_184"
+  },
+  {
+    "url": "http://www.thailandnews.net/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "thailandnews.net",
+    "tone": -4.84429065743945,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.orlandoecho.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "orlandoecho.com",
+    "tone": -4.84429065743945,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.oklahomastar.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "oklahomastar.com",
+    "tone": -4.84429065743945,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.zimbabwestar.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "zimbabwestar.com",
+    "tone": -4.84429065743945,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.middleeaststar.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "middleeaststar.com",
+    "tone": -4.84429065743945,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "rbi_hold_rates"
+  },
+  {
+    "url": "http://www.oklahomastar.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "oklahomastar.com",
+    "tone": -4.3956043956044,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.thailandnews.net/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "thailandnews.net",
+    "tone": -4.3956043956044,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.zimbabwestar.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "zimbabwestar.com",
+    "tone": -4.3956043956044,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "http://www.orlandoecho.com/news/279187396/global-crude-oil-prices-reach-highest-in-a-month-as-west-asia-simmers",
+    "title": "Global crude oil prices reach highest in a month as West Asia simmers",
+    "source": "orlandoecho.com",
+    "tone": -4.3956043956044,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "crude_oil_high"
+  },
+  {
+    "url": "https://www.wshu.org/npr-news/2026-07-14/inflation-slowed-sharply-but-it-may-not-last",
+    "title": "Inflation slowed sharply -- but it may not last",
+    "source": "wshu.org",
+    "tone": -1.68539325842697,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "ECON_INTEREST_RATES",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "cpi_print"
+  },
+  {
+    "url": "http://www.oklahomastar.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "oklahomastar.com",
+    "tone": 0.0,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.middleeaststar.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "middleeaststar.com",
+    "tone": 0.0,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.zimbabwestar.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "zimbabwestar.com",
+    "tone": 0.0,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.thailandnews.net/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "thailandnews.net",
+    "tone": 0.0,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  },
+  {
+    "url": "http://www.orlandoecho.com/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "orlandoecho.com",
+    "tone": 0.0,
+    "date": "20260714221500",
+    "matched_themes": [
+      "ECON_CENTRALBANK",
+      "EPU_CATS_MONETARY_POLICY",
+      "EPU_POLICY_CENTRAL_BANK",
+      "WB_1235_CENTRAL_BANKS"
+    ],
+    "true_cluster_id": "warsh_testimony"
+  }
+]

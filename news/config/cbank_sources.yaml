@@ -1,0 +1,42 @@
+# cbank_sources.yaml — central-bank primary-source RSS feeds for cbank_rss.py.
+#
+# TIER-1 PRIMARY SOURCE (see CLAUDE.md data-source tiers): ground-truth policy
+# text straight from the central bank, unfiltered by media interpretation.
+# Always included in the report regardless of ranking -- never goes through
+# dedup/scoring (that is for the noisy tier-2 news discovery, not this).
+#
+# Feeds are public RSS -- no API key, no auth. Two quirks worth knowing
+# (documented in cbank_rss.py + CLAUDE.md gotchas):
+#   - ECB serves RSS at `.html` URLs, not `.xml` (counterintuitive but real).
+#   - Fed feeds carry a UTF-8 BOM; feedparser handles it, but a raw decode
+#     needs utf-8-sig.
+#
+# `category` lets a downstream reader prioritise (an FOMC `monetary_policy`
+# statement outranks a routine `speech`). `bank` groups the output.
+#
+# Scope: Fed + ECB (the two dominant global-macro banks). BoE/BoJ/PBoC are
+# natural later additions -- add rows here, no code change needed.
+
+feeds:
+  # --- Federal Reserve (US) — federalreserve.gov/feeds ---
+  - bank: fed
+    feed: press_monetary
+    category: monetary_policy      # FOMC statements + minutes — the crown jewel
+    url: "https://www.federalreserve.gov/feeds/press_monetary.xml"
+  - bank: fed
+    feed: speeches_and_testimony
+    category: speech               # policy leanings between meetings
+    url: "https://www.federalreserve.gov/feeds/speeches_and_testimony.xml"
+
+  # --- European Central Bank (euro area) — ecb.europa.eu/rss ---
+  # The single press feed bundles monetary-policy decisions, press releases,
+  # speeches and interviews; category is refined per-item in cbank_rss.py where
+  # the feed exposes it, else left as the feed default below.
+  - bank: ecb
+    feed: press
+    category: press                # decisions + releases + speeches (mixed)
+    url: "https://www.ecb.europa.eu/rss/press.html"
+  - bank: ecb
+    feed: blog
+    category: blog                 # officials explaining thinking at length
+    url: "https://www.ecb.europa.eu/rss/blog.html"

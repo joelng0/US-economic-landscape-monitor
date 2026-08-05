@@ -1,0 +1,52 @@
+# market_instruments.yaml — curated cross-asset instruments for market.py
+# (yfinance). Tradable RISK-ASSET PRICES only. Constructed series live in
+# fred.py: the rates curve (DGS2/5/10/30 — yfinance has no clean 2y), credit
+# spreads (ICE BofA OAS), and financial-conditions indices (Chicago Fed NFCI).
+#
+# The set is chosen to span the cross-asset macro monitor a desk actually
+# watches, cross-checked against the components of the major Financial
+# Conditions Indices (Goldman FCI, Fed FCI-G, Chicago Fed NFCI): equities +
+# breadth, the broad vol complex (equity + bond vol), the real-economy growth
+# barometers (oil, Brent, Dr. Copper), and FX spanning G4 + China + a
+# commodity/risk cross. See DEVLOG 2026-07-19.
+#
+# `ticker` is the yfinance symbol. `asset_class` groups the snapshot.
+#
+# `buckets` (optional LIST) is a theory-grounded PRE-SORT, not hard routing:
+# tag each instrument into EVERY taxonomy bucket it is a legitimate
+# market-reaction proxy for (overlaps welcome — crude is both a
+# `commodities_energy` and a `geopolitical_conflict` story), so the per-bucket
+# interpreter sub-agents (stage 3) start from a generous set and make the final
+# call. Comments give the economic rationale per tag (auditable). Not used by
+# market.py itself — the join reads it via news.processing.join._market_price_refs.
+# UNIVERSAL risk gauges that inform every bucket (VIX, MOVE) are left UNTAGGED
+# on purpose: they are whole-market context every sub-agent receives, not one
+# bucket's signal — same global-context convention as fred_series.yaml's NFCI.
+
+instruments:
+  # --- FX: G4 + China + a commodity/risk cross ---
+  - {ticker: "DX-Y.NYB", label: "US Dollar Index (DXY)", asset_class: fx, buckets: [monetary_policy, trade_policy]}  # rate-differential + trade-weighted reaction
+  - {ticker: "EURUSD=X",  label: "EUR/USD", asset_class: fx, buckets: [monetary_policy]}  # Fed-vs-ECB differential
+  - {ticker: "USDJPY=X",  label: "USD/JPY", asset_class: fx, buckets: [monetary_policy]}  # most rate-sensitive G4 cross (carry)
+  - {ticker: "GBPUSD=X",  label: "GBP/USD", asset_class: fx, buckets: [monetary_policy]}  # Fed-vs-BoE differential
+  - {ticker: "USDCNY=X",  label: "USD/CNY (Chinese yuan)", asset_class: fx, buckets: [trade_policy, geopolitical_conflict]}  # trade-war + China-risk barometer
+  - {ticker: "AUDUSD=X",  label: "AUD/USD (commodity/China risk proxy)", asset_class: fx, buckets: [growth_and_labor, trade_policy]}  # global-growth/China-demand proxy
+
+  # --- Equities: US large/small + Europe/Japan/EM ---
+  - {ticker: "^GSPC",     label: "S&P 500", asset_class: equity, buckets: [growth_and_labor]}  # broad risk/growth barometer
+  - {ticker: "^IXIC",     label: "Nasdaq Composite", asset_class: equity, buckets: [growth_and_labor, monetary_policy]}  # long-duration = most rate-sensitive equity
+  - {ticker: "^RUT",      label: "Russell 2000 (small-cap breadth)", asset_class: equity, buckets: [growth_and_labor]}  # domestic small-cap breadth
+  - {ticker: "^STOXX50E", label: "Euro Stoxx 50", asset_class: equity, buckets: [growth_and_labor]}  # European growth leg
+  - {ticker: "^N225",     label: "Nikkei 225", asset_class: equity, buckets: [growth_and_labor]}  # Japan growth leg
+  - {ticker: "EEM",       label: "MSCI Emerging Markets (ETF)", asset_class: equity, buckets: [trade_policy, growth_and_labor]}  # EM = trade/global-growth sensitive
+
+  # --- Volatility complex: equity + rates vol (UNTAGGED = global context) ---
+  - {ticker: "^VIX",  label: "VIX (equity volatility)", asset_class: vol}
+  - {ticker: "^MOVE", label: "MOVE (Treasury/bond volatility)", asset_class: vol}
+
+  # --- Commodities: energy + growth barometer + haven ---
+  - {ticker: "CL=F", label: "WTI Crude Oil", asset_class: commodity, buckets: [commodities_energy, geopolitical_conflict]}
+  - {ticker: "BZ=F", label: "Brent Crude Oil", asset_class: commodity, buckets: [commodities_energy, geopolitical_conflict]}
+  - {ticker: "NG=F", label: "Natural Gas", asset_class: commodity, buckets: [commodities_energy]}
+  - {ticker: "GC=F", label: "Gold", asset_class: commodity, buckets: [geopolitical_conflict, inflation, monetary_policy]}  # haven + inflation hedge + real-rates sensitive
+  - {ticker: "HG=F", label: "Copper (Dr. Copper, growth barometer)", asset_class: commodity, buckets: [growth_and_labor]}

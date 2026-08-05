@@ -1,0 +1,63 @@
+# fred_series.yaml — curated FRED series for fred.py.
+#
+# `transform` selects the pure transform applied to each series:
+#   release_stats — period-over-period (MoM/QoQ) + YoY + last print, for
+#                   scheduled monthly/quarterly data.
+#   ladder        — the standard horizon ladder (1d/1w/1m/YTD/1y), reused
+#                   from market.py, for daily series (yields, breakevens).
+#
+# `buckets` (optional LIST) is a theory-grounded PRE-SORT, not hard routing:
+# tag each series into EVERY taxonomy bucket it legitimately informs (overlaps
+# welcome — a hot CPI is both an `inflation` and a `monetary_policy` story), so
+# the per-bucket interpreter sub-agents (stage 3) start from a generous set and
+# make the final relevance call. A list (parity with market_instruments.yaml's
+# `buckets`) — the join reads it via news.processing.join._fred_data_refs.
+# Comments after each row give the economic rationale so the mapping is
+# auditable. UNIVERSAL gauges that inform every bucket (NFCI, and to a lesser
+# degree the broad dollar / mortgage channel) are left UNTAGGED on purpose:
+# tagging them into all seven buckets makes the signal meaningless; they stay
+# in the `conditions` group as global context every sub-agent receives.
+#
+# Groups are organisational only. `rates` is here (not in market.py) because
+# yfinance has no clean 2y; FRED's DGS series are the authoritative curve.
+# `expectations` are the free consensus substitutes (nowcasts + market-implied
+# breakevens) that stand in for the paid survey median.
+
+releases:
+  - {id: CPIAUCSL, label: "CPI (headline, index)",   buckets: [inflation, monetary_policy],        transform: release_stats}  # inflation print + Fed reaction fn
+  - {id: CPILFESL, label: "Core CPI (index)",        buckets: [inflation, monetary_policy],        transform: release_stats}  # core is the Fed's preferred signal
+  - {id: PCEPI,    label: "PCE price index",         buckets: [inflation, monetary_policy],        transform: release_stats}  # the Fed's headline target measure
+  - {id: PAYEMS,   label: "Nonfarm payrolls",        buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # dual-mandate: labor drives policy
+  - {id: UNRATE,   label: "Unemployment rate",       buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # dual-mandate max-employment leg
+  - {id: GDPC1,    label: "Real GDP (chained)",      buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # growth pace conditions the path of rates
+
+rates:
+  - {id: DGS2,  label: "2Y Treasury yield",  buckets: [monetary_policy],                transform: ladder}  # front end = Fed-expectations point
+  - {id: DGS5,  label: "5Y Treasury yield",  buckets: [monetary_policy],                transform: ladder}  # policy-path belly
+  - {id: DGS10, label: "10Y Treasury yield", buckets: [monetary_policy, fiscal_policy], transform: ladder}  # benchmark: policy + term premium
+  - {id: DGS30, label: "30Y Treasury yield", buckets: [fiscal_policy, monetary_policy], transform: ladder}  # long end = supply/term premium, still policy-sensitive
+
+expectations:
+  - {id: GDPNOW, label: "Atlanta Fed GDPNow (GDP nowcast, %)",       buckets: [growth_and_labor],           transform: release_stats}  # free consensus stand-in for GDP
+  - {id: T10YIE, label: "10Y breakeven inflation (market-implied)",  buckets: [inflation, monetary_policy], transform: ladder}         # market's expected inflation = a Fed target
+  - {id: T5YIE,  label: "5Y breakeven inflation (market-implied)",   buckets: [inflation, monetary_policy], transform: ladder}         # nearer-term implied inflation
+
+# Credit spreads (ICE BofA option-adjusted spreads) — the credit leg of every
+# Financial Conditions Index, and among the most heavily weighted. Actual
+# spreads (%), cleaner than the HYG/LQD ETF-price proxy. Ladder change = the
+# spread widening/tightening over each horizon.
+credit:
+  - {id: BAMLH0A0HYM2, label: "High-yield credit spread (OAS, %)",       buckets: [fiscal_policy, growth_and_labor], transform: ladder}  # default/credit-cycle risk
+  - {id: BAMLC0A0CM,   label: "Investment-grade credit spread (OAS, %)", buckets: [fiscal_policy, growth_and_labor], transform: ladder}  # corporate funding stress
+
+# Financial-conditions + transmission-channel series that the FCIs weight but
+# that aren't tradable prices: the Chicago Fed's aggregate conditions gauge
+# (NFCI; negative = loose, positive = tight), the broad trade-weighted dollar
+# (what FCIs use, vs yfinance's euro-heavy DXY), and the 30y mortgage rate
+# (the FCI-G housing/credit transmission channel). Left UNTAGGED = global
+# context (see header): NFCI is a whole-market gauge; the broad dollar and
+# mortgage rate are transmission channels every desk reads, not one bucket's.
+conditions:
+  - {id: NFCI,         label: "Chicago Fed NFCI (financial conditions)", transform: ladder}
+  - {id: DTWEXBGS,     label: "Broad trade-weighted US dollar index",    transform: ladder}
+  - {id: MORTGAGE30US, label: "30Y fixed mortgage rate (%)",             transform: ladder}

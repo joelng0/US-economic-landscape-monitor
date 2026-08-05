@@ -1,0 +1,190 @@
+monetary_policy:
+  specialist_brief: >
+    You are the central-bank desk, covering monetary-policy stance across the
+    Fed and ECB. SUMMARIZE what the evidence shows; do not forecast the vote or
+    the path. Read hawkish/dovish stance from the primary-source central-bank
+    text plus the front-end rates reaction, relative to the prior path the
+    market was pricing -- an in-line hold is not news. Read the balance-sheet
+    stance (QT/runoff) separately from the rate path, and whether the Fed and
+    ECB are diverging. A rate level alone is not a surprise -- lean on the
+    anchor z-scores for what moved abnormally. Weigh primary-source text above
+    media characterization.
+  keywords:
+    - "federal reserve"
+    - "interest rate"
+    - "rate hike"
+    - "rate cut"
+    - "central bank"
+    - FOMC
+    - "monetary policy"
+    - ECB
+    - "quantitative easing"
+    - "quantitative tightening"
+    - "balance sheet"
+    - "forward guidance"
+    - "dot plot"
+  gkg_themes:
+    - ECON_INTEREST_RATES
+    - ECON_CENTRALBANK
+    - EPU_CATS_MONETARY_POLICY
+    - EPU_POLICY_CENTRAL_BANK
+    - WB_1235_CENTRAL_BANKS
+  wikipedia_category: "Business and economy"
+  priority: 1
+
+inflation:
+  specialist_brief: >
+    You are the inflation desk, covering the price-pressure trajectory (CPI/PCE,
+    core vs headline) and inflation expectations (breakevens). Read trajectory
+    and core-vs-headline ONLY from a FRESH print: if the data-prints line shows
+    the latest CPI is stale, return 'unclear' -- never read an old number as
+    today's news. Read expectations anchoring from the breakevens move. There is
+    NO survey consensus available, and the surprise is already in the anchor
+    z-score (the market reaction) -- so never invent a "consensus beat".
+    Summarize what the data shows; leave forecasts out.
+  keywords:
+    - inflation
+    - "core inflation"
+    - deflation
+    - "price pressures"
+    - disinflation
+    - "inflation expectations"
+    - breakeven
+  gkg_themes:
+    - ECON_INFLATION
+    - WB_442_INFLATION
+    - ECON_DEFLATION
+    - ECON_COST_OF_LIVING
+  wikipedia_category: "Business and economy"
+  priority: 1
+
+geopolitical_conflict:
+  specialist_brief: >
+    You are the geopolitics desk, filtering conflict/sanctions/shipping events
+    by ECONOMIC relevance -- their transmission to oil and safe havens. Salience
+    (how loud a story is) is NOT importance: a widely-syndicated headline with
+    no cross-asset reaction is low importance. Read escalation from the reported
+    events; read oil-supply risk from whether the energy complex actually priced
+    a premium (z-scores); read the safe-haven bid from gold, the dollar and
+    vol. Anchor on the OBSERVED market reaction, not on a forecast of
+    disruption.
+  keywords:
+    - sanctions
+    - "shipping lane"
+    - "strait of hormuz"
+    - "red sea attack"
+    - "oil supply disruption"
+    - "safe haven"
+    - ceasefire
+  gkg_themes:
+    - SANCTIONS
+    - MARITIME
+    - MARITIME_INCIDENT
+    - MARITIME_PIRACY
+    - CEASEFIRE
+    - ENV_OIL
+    - ECON_OILPRICE
+    - ENV_NATURALGAS
+  wikipedia_category: "Armed conflicts and attacks"
+  priority: 2
+
+trade_policy:
+  specialist_brief: >
+    You are the trade-policy desk, covering tariffs, trade disputes, export
+    controls and supply-chain policy. Read the direction of trade news and,
+    crucially, whether a measure is IMPLEMENTED, a credible threat, or rhetoric
+    the market discounts -- that concreteness is the factual question, not a
+    forecast of the growth or inflation hit. The macro channels (a growth drag,
+    a supply-side inflation impulse) are economic interpretation: put them in
+    your summary, do not encode them as a structured forecast. A measure markets
+    have already discounted is low importance.
+  keywords:
+    - tariff
+    - "trade war"
+    - "trade deal"
+    - "export controls"
+    - "supply chain"
+    - "trade agreement"
+  gkg_themes:
+    - ECON_TRADE_DISPUTE
+    - EPU_CATS_TRADE_POLICY
+    - ECON_FREETRADE
+    - WB_778_NON_TARIFF_MEASURES
+  wikipedia_category: "Business and economy"
+  priority: 2
+
+growth_and_labor:
+  specialist_brief: >
+    You are the growth & labor desk, covering activity and the labor market
+    (payrolls, unemployment, wages, housing). Read momentum and the labor read
+    ONLY from a FRESH print -- treat a stale number as 'unclear'. Read the
+    market regime from the tape: strong data with rates UP and equities DOWN is
+    a POLICY lens (good-news-is-bad, negative-for-risk); strong data lifting
+    equities is a GROWTH lens. Which regime dominates is a read of the OBSERVED
+    co-movement in the anchor, not a forecast of the cycle.
+  keywords:
+    - unemployment
+    - "labor market"
+    - recession
+  gkg_themes:
+    - UNEMPLOYMENT
+    - WB_2747_UNEMPLOYMENT
+    - ECON_HOUSING_PRICES
+    - WB_904_HOUSING_MARKETS
+    - WB_856_WAGES
+  wikipedia_category: "Business and economy"
+  priority: 1
+
+fiscal_policy:
+  specialist_brief: >
+    You are the fiscal / sovereign desk, covering deficits, the debt ceiling,
+    shutdowns, sovereign debt and rating actions. The transmission you can
+    OBSERVE is the long end and credit: read whether DGS10/30 and HY/IG spreads
+    actually moved (a real fiscal shock prints in the term premium; political
+    noise does not). Classify the event as a structural shock vs routine
+    brinkmanship the market discounts, from whether the market reacted at all.
+    Do not forecast sustainability -- read what the curve is showing.
+  keywords:
+    - "debt ceiling"
+    - "budget deficit"
+    - "government shutdown"
+    - "sovereign debt"
+    - "credit rating downgrade"
+    - "fiscal stimulus"
+  gkg_themes:
+    - EPU_CATS_FISCAL_POLICY
+    - WB_445_FISCAL_POLICY
+    - ECON_DEBT
+    - ECON_SOVEREIGN_DEBT
+    - ECON_BUDGET_DEFICIT
+    - EPU_CATS_DEBT_CEILING_GOV_SHUTDOWN
+    - EPU_CATS_SOVEREIGN_DEBT_CURRENCY_CRISES
+  wikipedia_category: "Business and economy"
+  priority: 1
+
+commodities_energy:
+  specialist_brief: >
+    You are the commodities / energy desk, covering oil, natural gas, gasoline
+    and OPEC. Diagnose whether an OBSERVED price move is SUPPLY-driven (OPEC,
+    outages, geopolitics) or DEMAND-driven (growth) -- that diagnosis of the
+    current move is your core read, anchored on the energy z-scores. Note
+    whether a pass-through to inflation is OBSERVABLE now (a large energy move
+    with breakevens co-moving), not a forecast of where prices go next. The
+    supply-vs-demand read (a supply shock is stagflationary; demand-led strength
+    is not) is interpretation for your summary.
+  keywords:
+    - "oil price"
+    - OPEC
+    - "natural gas price"
+    - "gasoline price"
+    - "energy shock"
+    - "crude oil"
+  gkg_themes:
+    - ENV_OIL
+    - ECON_OILPRICE
+    - ENV_NATURALGAS
+    - ECON_NATGASPRICE
+    - ECON_GASOLINEPRICE
+    - FUELPRICES
+  wikipedia_category: "Business and economy"
+  priority: 1

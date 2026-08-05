@@ -1,0 +1,141 @@
+# source_tiers.yaml — hand-maintained source credibility tiers.
+#
+# Two consumers: gdelt.py's credible-source ALLOWLIST (union of the tiers
+# listed in `allowlist_tiers`; tier_low is a denylist, deliberately excluded)
+# and scoring.py's future credibility WEIGHT (the `weight:` per tier).
+#
+# CREDIBILITY filter, not RELEVANCE: removes untrustworthy sources, not
+# off-topic articles -- an off-topic article from a credible outlet is kept
+# here and down-ranked later by scoring.py.
+#
+# Keys are domains as GDELT reports them in SourceCommonName. The filter
+# normalizes via news.sources.gdelt._normalize_domain (lowercase + strip a
+# leading "www." prefix) -- match that form here.
+#
+# Prestige wires/paywalled majors (reuters/bloomberg/ft/wsj/nyt/economist)
+# are kept in tier_1 even though GDELT doesn't index them under their own
+# domain (paywalled/robots-blocked) -- documented intent, not dead weight;
+# see DEVLOG.md 2026-07-21.
+
+default_weight: 0.45          # scoring fallback for any unlisted domain (only
+                              # relevant in a hypothetical soft/no-filter mode;
+                              # under the allowlist filter, unlisted = dropped)
+
+# Which tiers form the credible-source allowlist. tier_low is excluded on
+# purpose (it is a denylist of known junk, kept for documentation + scoring).
+allowlist_tiers:
+  - tier_primary
+  - tier_1
+  - tier_2
+  - tier_3
+
+tiers:
+  tier_primary:   # PRIMARY SOURCE — central-bank / government domains. Added
+                  # 2026-07-22 with the cbank_rss leg. These are the ground-
+                  # truth issuers (the Fed/ECB statement itself), not reporters
+                  # of it. GDELT almost never carries them under their own
+                  # domain (gov sites aren't news-crawled), so on the allowlist
+                  # this is a near-no-op; its real consumer is scoring.py's
+                  # future "primary-source origin" signal (the top credibility
+                  # rung) and the always-included cbank_rss items. Extend with
+                  # bankofengland.co.uk / boj.or.jp / bls.gov / bea.gov /
+                  # treasury.gov as those legs get built.
+    weight: 1.0
+    domains:
+      - federalreserve.gov
+      - ecb.europa.eu
+  tier_1:      # wire services + global papers of record. Several below
+               # (reuters..economist) don't appear in GDELT under their own
+               # domain -- kept anyway, see header note.
+    weight: 1.0
+    domains:
+      - reuters.com
+      - apnews.com
+      - bloomberg.com
+      - ft.com
+      - wsj.com
+      - nytimes.com
+      - washingtonpost.com
+      - economist.com
+      - bbc.com
+      - bbc.co.uk
+      - theguardian.com
+
+  tier_2:      # established national / financial press (appear in GDELT)
+    weight: 0.70
+    domains:
+      - cnbc.com
+      - marketwatch.com
+      - businessinsider.com
+      - forbes.com
+      - businesstimes.com.sg
+      - morningstar.com
+      - theglobeandmail.com
+      - irishtimes.com
+      - independent.co.uk
+      - straitstimes.com
+      - scmp.com
+      - nikkei.com
+      - afr.com                 # Australian Financial Review
+      - dw.com                  # Deutsche Welle
+      - arabnews.com
+      - aljazeera.com
+      - cnn.com
+      - npr.org
+      - politico.com
+      - axios.com
+      - thehill.com
+      - abc.net.au
+      - standard.co.uk
+      - seekingalpha.com
+
+  tier_3:      # sector / regional financial desks + primary-source PR wires.
+               # India is curated to its two strongest financial desks only
+               # (general-news portals excluded -- see DEVLOG.md 2026-07-21).
+    weight: 0.55
+    domains:
+      - livemint.com
+      - thehindubusinessline.com
+      - bnnbloomberg.ca             # licensed Bloomberg affiliate (Canada)
+      - finanznachrichten.de        # German financial wire
+      - finanzen.ch
+      - rttnews.com
+      - benzinga.com
+      - investinglive.com
+      - investegate.co.uk           # UK regulatory / company announcements
+      - prnewswire.com              # primary-source corporate press releases
+
+  tier_low:    # known syndication / content-farm network -- a DENYLIST,
+               # deliberately excluded from allowlist_tiers. Kept for
+               # documentation + a future scoring de-weight signal.
+    weight: 0.20
+    domains:
+      - shanghainews.net
+      - jamaicantimes.com
+      - cambodiantimes.com
+      - tucsonpost.com
+      - sandiegosun.com
+      - californiatelegraph.com
+      - hawaiitelegraph.com
+      - tennesseedaily.com
+      - mainemirror.com
+      - neworleanssun.com
+      - texasguardian.com
+      - bruneinews.net
+      - afghanistansun.com
+      - indiagazette.com
+      - greekherald.com
+      - iraqsun.com
+      - thailandnews.net
+      - orlandoecho.com
+      - oklahomastar.com
+      - zimbabwestar.com
+      - middleeaststar.com
+      - asiabulletin.com
+      - pittsburghstar.com
+      - sydneysun.com
+      - australiannews.net
+      - vietnamtribune.com
+      - albuquerqueexpress.com
+      - chinanationalnews.com
+      - newjerseytelegraph.com

@@ -1,0 +1,2475 @@
+[
+  {
+    "url": "https://www.vanguardngr.com/2026/07/trust-naf-not-rumours-air-force-spokesman-tells-nigerians/",
+    "title": "Trust NAF, not rumours, air force spokesman tells Nigerians",
+    "source": "vanguardngr.com",
+    "tone": -1.23203285420945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_0"
+  },
+  {
+    "url": "https://www.niagarafallsreview.ca/business/canada-wide-arrest-warrant-issued-for-man-exposed-in-panama-papers/article_a288fe5e-4737-5399-98c9-95710715aa55.html",
+    "title": "Canada-wide arrest warrant issued for man exposed in Panama Papers",
+    "source": "niagarafallsreview.ca",
+    "tone": -6.63265306122449,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "U_panama_papers_warrant"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/business/canada-wide-arrest-warrant-issued-for-man-exposed-in-panama-papers/article_3cb5dab5-a5ef-58f2-9b37-39c37bd0adeb.html",
+    "title": "Canada-wide arrest warrant issued for man exposed in Panama Papers",
+    "source": "thepeterboroughexaminer.com",
+    "tone": -6.63265306122449,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "U_panama_papers_warrant"
+  },
+  {
+    "url": "https://www.kmbc.com/article/i-70-closure-kansas-city-2027-construction-what-to-know/71934088",
+    "title": "I-70 closure in Kansas City: Everything drivers need to know",
+    "source": "kmbc.com",
+    "tone": -0.218340611353712,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_3"
+  },
+  {
+    "url": "https://www.twincities.com/2026/07/14/three-killed-in-saturday-lake-pepin-boat-crash-identified/",
+    "title": "Three killed in Saturday Lake Pepin boat crash identified",
+    "source": "twincities.com",
+    "tone": -4.32432432432432,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_4"
+  },
+  {
+    "url": "https://www.wbaltv.com/article/boat-fire-grasonville-marina-black-smoke/71935127",
+    "title": "60-foot boat fire sends black smoke over Grasonville marina",
+    "source": "wbaltv.com",
+    "tone": 0.0,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_5"
+  },
+  {
+    "url": "https://1065thebuzz.com/2026/07/14/ihra-cancels-sheboygan-offshore-powerboat-racing-activities-scheduled-for-august-8th-and-9th/",
+    "title": "IHRA Cancels Sheboygan Offshore Powerboat Racing Activities Scheduled for August 8th and 9th",
+    "source": "1065thebuzz.com",
+    "tone": 0.0,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_6"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/entertainment/tom-cruises-love-for-amores-perros-led-him-to-digger/article_6d2d842b-7a8b-5e66-921f-477add791185.html",
+    "title": "Tom Cruise's love for 'Amores Perros' led him to 'Digger'",
+    "source": "thepeterboroughexaminer.com",
+    "tone": 3.41880341880342,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AC_tom_cruise"
+  },
+  {
+    "url": "https://www.brookings.edu/articles/a-fractured-front-inside-the-ankara-nato-summit/",
+    "title": "A fractured front? Inside the Ankara NATO summit",
+    "source": "brookings.edu",
+    "tone": -1.51079136690647,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "singleton_8"
+  },
+  {
+    "url": "https://www.twincities.com/2026/07/14/mary-ellen-klas-lindsey-grahams-death-deprives-the-gop-of-its-whisperer-in-chief/",
+    "title": "Mary Ellen Klas: Lindsey Graham's death deprives the GOP of its whisperer-in-chief – Twin Cities",
+    "source": "twincities.com",
+    "tone": 0.294406280667321,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_9"
+  },
+  {
+    "url": "https://www.applevalleynewsnow.com/news/ntsb-releases-preliminary-report-on-plane-crash-into-columbia-river-that-killed-2/article_464abab3-c6b1-4ffb-a170-378aed2be50a.html",
+    "title": "NTSB releases preliminary report on plane crash into Columbia River that killed 2",
+    "source": "applevalleynewsnow.com",
+    "tone": -2.05223880597015,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_10"
+  },
+  {
+    "url": "https://weeklyblitz.net/2026/07/15/american-iranian-memorandum-a-fragile-truce-on-the-brink-of-collapse/",
+    "title": "American-Iranian memorandum: A fragile truce on the brink of collapse",
+    "source": "weeklyblitz.net",
+    "tone": -4.2921686746988,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_11"
+  },
+  {
+    "url": "https://www.algemeiner.com/2026/07/14/marco-rubio-vows-to-dismantle-icc-blasting-controversial-court-for-waging-war-against-us/",
+    "title": "Marco Rubio Vows to 'Dismantle' ICC, Blasting Controversial Court for 'Waging War' Against US",
+    "source": "algemeiner.com",
+    "tone": -9.19811320754717,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/business/arc-resources-shareholders-approve-shells-22b-acquisition-proposal/article_43df7fc7-664e-5ba4-a6c1-e8349edec3d1.html",
+    "title": "ARC Resources shareholders approve Shell's $22B acquisition proposal",
+    "source": "thepeterboroughexaminer.com",
+    "tone": 3.52941176470588,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_13"
+  },
+  {
+    "url": "https://www.hellenicshippingnews.com/bank-of-england-governor-warns-on-iran-conflict-risks-to-stability/",
+    "title": "Bank of England governor warns on Iran conflict risks to stability | Hellenic Shipping News Worldwide",
+    "source": "hellenicshippingnews.com",
+    "tone": -3.65853658536585,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_14"
+  },
+  {
+    "url": "https://www.hellenicshippingnews.com/boluda-inaugurates-rotterdam-headquarters-consolidating-northern-europe-as-a-key-strategic-hub-for-its-international-growth/",
+    "title": "Boluda inaugurates Rotterdam headquarters, consolidating Northern Europe as a key strategic hub for its international growth",
+    "source": "hellenicshippingnews.com",
+    "tone": 3.31125827814569,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_15"
+  },
+  {
+    "url": "https://www.hellenicshippingnews.com/military-escalation-widens-across-gulf-as-iran-targets-us-assets-and-shipping/",
+    "title": "Military escalation widens across Gulf as Iran targets US assets and shipping | Hellenic Shipping News Worldwide",
+    "source": "hellenicshippingnews.com",
+    "tone": -4.07124681933842,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_16"
+  },
+  {
+    "url": "https://timesofindia.indiatimes.com/blogs/bluesky-thinking/from-tripura-to-budapest-how-priyanka-singha-roy-built-a-global-finance-career/",
+    "title": "From Tripura to Budapest: How Priyanka Singha Roy built a global finance career",
+    "source": "indiatimes.com",
+    "tone": 3.99568034557235,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_17"
+  },
+  {
+    "url": "http://www.idahostatejournal.com/news/local/nighttime-lane-closures-expected-on-i-15-for-demolition-of-abandoned-railroad-bridge/article_c6bb630b-5e12-4406-9caf-aea06dcf5962.html",
+    "title": "Nighttime lane closures expected on I-15 for demolition of abandoned railroad bridge",
+    "source": "idahostatejournal.com",
+    "tone": -1.69491525423729,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_18"
+  },
+  {
+    "url": "https://www.insideottawavalley.com/news/ottawa-renfrew-arnprior-thunderstorm/article_7b81dec4-45c2-5e37-9d68-5f3a112136b7.html",
+    "title": "Severe thunderstorm watch for: Ottawa, Renfrew, and Arnprior",
+    "source": "insideottawavalley.com",
+    "tone": -4.03755868544601,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_19"
+  },
+  {
+    "url": "https://www.insideottawavalley.com/news/netflix-series-filming-ontario/article_2e080e7b-c246-55e6-8785-660f8841eac6.html",
+    "title": "Netflix's new series 'Camped Out' has begun filming in Ontario",
+    "source": "insideottawavalley.com",
+    "tone": 1.3355592654424,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_20"
+  },
+  {
+    "url": "https://www.insideottawavalley.com/news/ontario-gas-price-prediciton-for-july-15-16/article_aab06c89-64ec-5bf1-8676-84dbe2b81543.html",
+    "title": "Ontario gas prices: 10 cent jump predicted in GTA",
+    "source": "insideottawavalley.com",
+    "tone": -1.09289617486339,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_21"
+  },
+  {
+    "url": "https://www.akron.com/articles/richfield-trustees-approve-general-contractor-for-project/",
+    "title": "Richfield trustees approve general contractor for project",
+    "source": "akron.com",
+    "tone": 2.2680412371134,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_22"
+  },
+  {
+    "url": "https://925maxima.com/2026/07/14/rippers-brings-casual-american-eats-to-historic-clearwater-location/",
+    "title": "Rippers Brings Casual American Eats to Historic Clearwater Location",
+    "source": "925maxima.com",
+    "tone": 3.14465408805031,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_23"
+  },
+  {
+    "url": "https://newsradio1170.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://woc1420.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://whp580.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://kfbk.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://wsyr.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://1360kktx.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.redriverradio.org/2026-07-14/medicaid-coverage-delayed-again-for-doula-services-in-arkansas",
+    "title": "Medicaid Coverage Delayed Again for Doula Services in Arkansas",
+    "source": "redriverradio.org",
+    "tone": 1.8421052631579,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_30"
+  },
+  {
+    "url": "https://www.ky3.com/2026/07/14/buffett-omits-gift-bill-gates-foundation-after-microsoft-cofounders-epstein-ties-disclosed/",
+    "title": "Buffett omits gift to Bill Gates' foundation after Microsoft cofounder's Epstein ties disclosed",
+    "source": "ky3.com",
+    "tone": 0.275482093663912,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_31"
+  },
+  {
+    "url": "http://www.idahostatejournal.com/news/world/us-stocks-rise-after-data-shows-slowing-inflation-even-as-ibm-plunges/article_fb2afb09-f55a-5d11-b9b9-9538a6d573f3.html",
+    "title": "US stocks rise after data shows slowing inflation, even as IBM plunges",
+    "source": "idahostatejournal.com",
+    "tone": -0.762527233115468,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_32"
+  },
+  {
+    "url": "http://www.idahopress.com/ap_news/us/the-latest-justices-testify-about-supreme-court-security-in-rare-appearance-before-congress/article_47ffa965-94fa-5f42-b9f0-6727ac6bf35e.html",
+    "title": "The Latest: Justices testify about Supreme Court security in rare appearance before Congress",
+    "source": "idahopress.com",
+    "tone": -2.907133243607,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "AK_scotus_justices_testify"
+  },
+  {
+    "url": "http://www.idahostatejournal.com/news/national/the-latest-justices-testify-about-supreme-court-security-in-rare-appearance-before-congress/article_1009ac7a-0c74-5975-b8b7-94364ed7d709.html",
+    "title": "The Latest: Justices testify about Supreme Court security in rare appearance before Congress",
+    "source": "idahostatejournal.com",
+    "tone": -2.907133243607,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "AK_scotus_justices_testify"
+  },
+  {
+    "url": "http://www.idahopress.com/news/world/us-restores-blockade-on-iran-after-its-attacks-on-ships-in-the-strait-of-hormuz/article_1d28fed3-2766-5427-8f5d-1280f9774e52.html",
+    "title": "US restores blockade on Iran after its attacks on ships in the Strait of Hormuz",
+    "source": "idahopress.com",
+    "tone": -4.27553444180523,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://kdhnews.com/news/world/us-restores-blockade-on-iran-after-its-attacks-on-ships-in-the-strait-of-hormuz/article_29247753-3774-5fdb-a9ac-57bb6018e70d.html",
+    "title": "US restores blockade on Iran after its attacks on ships in the Strait of Hormuz",
+    "source": "kdhnews.com",
+    "tone": -4.27553444180523,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.courant.com/2026/07/14/senate-defense-bill/",
+    "title": "Senate Democrats block $1 trillion defense bill in protest over Iran war",
+    "source": "courant.com",
+    "tone": -4.15549597855228,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "I_senate_dems_block_defense_bill"
+  },
+  {
+    "url": "https://www.niagarafallsreview.ca/news/world/united-states/senate-democrats-block-1-trillion-defense-bill-in-protest-over-iran-war/article_f12bf902-0aa5-5844-92af-7c2bdfb9c41e.html",
+    "title": "Senate Democrats block $1 trillion defense bill in protest over Iran war",
+    "source": "niagarafallsreview.ca",
+    "tone": -3.69913686806412,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "I_senate_dems_block_defense_bill"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/news/world/united-states/senate-democrats-block-1-trillion-defense-bill-in-protest-over-iran-war/article_38085b10-caf3-573d-ac09-206d85f6fadc.html",
+    "title": "Senate Democrats block $1 trillion defense bill in protest over Iran war",
+    "source": "thepeterboroughexaminer.com",
+    "tone": -3.69913686806412,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "I_senate_dems_block_defense_bill"
+  },
+  {
+    "url": "https://www.ky3.com/2026/07/14/us-military-death-toll-iran-war-rises-14-after-navy-pilot-death-this-month/",
+    "title": "US military death toll in Iran war rises to 14 after Navy pilot death this month",
+    "source": "ky3.com",
+    "tone": -11.7948717948718,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "K_us_military_death_toll"
+  },
+  {
+    "url": "https://www.courant.com/2026/07/14/congress-russia-sanctions-graham-tribute/",
+    "title": "Senators rally to Russia sanctions bill, one of Graham's top priorities",
+    "source": "courant.com",
+    "tone": 1.27272727272727,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "J_russia_sanctions_bill_graham"
+  },
+  {
+    "url": "https://www.austinchronicle.com/news/taxpayers-on-the-hook-for-bridge-to-tesla-gigafactory-in-proposed-plan-for-dogs-head-development/",
+    "title": "Taxpayers on the Hook for Bridge to Tesla Gigafactory in Proposed Plan for Dog's Head Development • The Austin Chronicle",
+    "source": "austinchronicle.com",
+    "tone": -0.437062937062937,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_42"
+  },
+  {
+    "url": "http://www.idahopress.com/news/local/vaccine-skeptic-dr-ryan-cole-to-stay-on-board-of-idaho-s-largest-public-health/article_233c21d0-0c82-4927-a3a7-f54f5335ca66.html",
+    "title": "Vaccine skeptic Dr. Ryan Cole to stay on board of Idaho's largest public health district | Local News",
+    "source": "idahopress.com",
+    "tone": -0.367647058823529,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_43"
+  },
+  {
+    "url": "https://www.wcpo.com/news/local-news/in-your-community/butler-county/middletown-burger-week-returns-with-14-8-specialty-burgers-across-the-city",
+    "title": "Middletown Burger Week returns with 14 $8 specialty burgers across the city",
+    "source": "wcpo.com",
+    "tone": 2.28187919463087,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_44"
+  },
+  {
+    "url": "https://www.ancient-origins.net/comment/48616",
+    "title": "Rutland Mosaic Reveals Lost Trojan War Story Hidden for Centuries",
+    "source": "ancient-origins.net",
+    "tone": 1.51273885350318,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "AB_rutland_mosaic"
+  },
+  {
+    "url": "https://www.ancient-origins.net/news-history-archaeology/rutland-mosaic-00102360",
+    "title": "Rutland Mosaic Reveals Lost Trojan War Story Hidden for Centuries",
+    "source": "ancient-origins.net",
+    "tone": 1.51273885350318,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "AB_rutland_mosaic"
+  },
+  {
+    "url": "https://www.techtimes.com/articles/320413/20260714/us-restarts-iran-blockade-claims-hormuz-toll-that-experts-say-defies-maritime-law.htm",
+    "title": "US Restarts Iran Blockade and Claims Hormuz Toll That Experts Say Defies Maritime Law",
+    "source": "techtimes.com",
+    "tone": -5.21491782553729,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.techtimes.com/articles/320441/20260714/korea-plans-bar-cartel-executives-personal-liability-replaces-fine-deterrence.htm",
+    "title": "Korea Plans to Bar Cartel Executives: Personal Liability Replaces Fine Deterrence",
+    "source": "techtimes.com",
+    "tone": -4.62555066079295,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_48"
+  },
+  {
+    "url": "https://foreignpolicy.com/2026/07/14/iran-gulf-attacks-kuwait-bahrain-saudi-arabia-uae-trump/",
+    "title": "Iran Escalates Its Attacks on Bahrain and Kuwait",
+    "source": "foreignpolicy.com",
+    "tone": -5.51675977653631,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "D_bahrain_kuwait_attacks"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187384/scaler-launches-forward-deployed-engineer-specialization-commits-25-crore-to-build-india-enterprise-ai-talent-pipeline",
+    "title": "Scaler Launches Forward Deployed Engineer Specialization, Commits 25 Crore to Build India's Enterprise AI Talent Pipeline",
+    "source": "greekherald.com",
+    "tone": 1.18063754427391,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_50"
+  },
+  {
+    "url": "http://www.pittsburghstar.com/news/279187432/garage-floor-coating-of-boston-transforms-concrete-surfaces-with-professional-epoxy-systems-across-greater-boston",
+    "title": "Garage Floor Coating of Boston Transforms Concrete Surfaces with Professional Epoxy Systems Across Greater Boston",
+    "source": "pittsburghstar.com",
+    "tone": 3.31050228310502,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_51"
+  },
+  {
+    "url": "https://globalnews.ca/news/11965727/2-people-missing-presumed-drowned-bc-interior-lakes/",
+    "title": "2 people missing, presumed drowned in separate B.C. Interior lakes",
+    "source": "globalnews.ca",
+    "tone": 0.47846889952153,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_52"
+  },
+  {
+    "url": "https://gothamist.com/news/nyc-lawmakers-set-to-give-themselves-18-pay-hike-their-first-raise-in-a-decade",
+    "title": "NYC lawmakers set to give themselves 18% pay hike, their first raise in a decade",
+    "source": "gothamist.com",
+    "tone": -0.66577896138482,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "singleton_53"
+  },
+  {
+    "url": "https://creators.yahoo.com/lifestyle/story/palm-springs-just-got-hotter-a-luxury-travel-guide-to-the-deserts-best-stays-eats-and-activities-212913860.html",
+    "title": "Palm Springs Just Got Hotter: A Luxury Travel Guide to the Desert's Best Stays, Eats, and Activities",
+    "source": "yahoo.com",
+    "tone": 2.875,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_54"
+  },
+  {
+    "url": "https://www.kedm.org/npr-news/2026-07-14/the-u-s-puts-a-blockade-back-on-iran-as-the-strait-of-hormuz-standoff-escalates",
+    "title": "The U.S. puts a blockade back on Iran as the Strait of Hormuz standoff escalates",
+    "source": "kedm.org",
+    "tone": -2.99931833674165,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.aspenpublicradio.org/2026-07-14/the-u-s-puts-a-blockade-back-on-iran-as-the-strait-of-hormuz-standoff-escalates",
+    "title": "The U.S. puts a blockade back on Iran as the Strait of Hormuz standoff escalates",
+    "source": "aspenpublicradio.org",
+    "tone": -2.9790115098172,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://katu.com/news/local/boeing-reports-171-commercial-aircraft-deliveries-in-second-quarter-boeing-737s-new-boeing-factory-commercial-planes-military-planes-airline-jet-travel-industry",
+    "title": "Boeing 737 commercial jet leads second quarter delivery count, earnings pending",
+    "source": "katu.com",
+    "tone": -1.96078431372549,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_57"
+  },
+  {
+    "url": "https://www.narrominenewsonline.com.au/story/9305152/w-hotel-prague-1872-grand-europa-revived-with-1920s-style/",
+    "title": "W Hotel Prague: 1872 Grand Europa revived with 1920s style | Narromine News",
+    "source": "narrominenewsonline.com.au",
+    "tone": 3.41463414634146,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_58"
+  },
+  {
+    "url": "https://www.thepeterboroughexaminer.com/news/canada/up-close-images-show-ghostly-terra-nova-wreck-ship-of-doomed-falcon-scott-voyage/article_d602b4f5-d1fa-5597-8443-9de7d0f5ac3c.html",
+    "title": "Up-close images show ghostly Terra Nova wreck, ship of doomed Robert F. Scott voyage",
+    "source": "thepeterboroughexaminer.com",
+    "tone": -1.46862483311081,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_59"
+  },
+  {
+    "url": "https://news.az/news/five-first-nations-could-invest-c1-billion-in-lng-canada-s-phase-2-project",
+    "title": "Five First Nations could invest C$1 billion in LNG Canada's Phase 2 project",
+    "source": "news.az",
+    "tone": 1.57728706624606,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS"
+    ],
+    "true_cluster_id": "AF_lng_canada_first_nations"
+  },
+  {
+    "url": "https://nationalpost.com/news/canada/canada-post-handed-out-30-8m-in-bonuses-despite-1-57b-deficit",
+    "title": "Canadian Taxpayers Federation fuming over $30.8M in Canada Post bonuses",
+    "source": "nationalpost.com",
+    "tone": 1.41271442986882,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_61"
+  },
+  {
+    "url": "http://www.newjerseytelegraph.com/news/279187877/july-harvard-caps-harris-poll-trump-approval-sees-no-change-at-42-with-inflation-still-top-concern",
+    "title": "July Harvard Caps / Harris Poll: Trump Approval Sees No Change at 42% with Inflation Still Top Concern",
+    "source": "newjerseytelegraph.com",
+    "tone": 2.07780725022104,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_62"
+  },
+  {
+    "url": "https://www.popularmechanics.com/space/rockets/a71857563/space-balls-australia/",
+    "title": "Residents Found Mysterious 'Space Balls' Washed Up on Their Local Beach",
+    "source": "popularmechanics.com",
+    "tone": -1.58227848101266,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_63"
+  },
+  {
+    "url": "https://kfdm.com/news/nation-world/senators-reveal-revised-russia-sanctions-bill-urge-passing-in-honor-of-lindsey-graham-gas-oil-exports-white-house-trump-tariffs-china-india-blumenthal-cruz-britt-blackburn-schumer-thune-policy-ukraine-war",
+    "title": "Senators reveal revised Russia sanctions bill, urge passing in honor of Lindsey Graham",
+    "source": "kfdm.com",
+    "tone": -0.619195046439629,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "J_russia_sanctions_bill_graham"
+  },
+  {
+    "url": "https://katu.com/news/nation-world/senators-reveal-revised-russia-sanctions-bill-urge-passing-in-honor-of-lindsey-graham-gas-oil-exports-white-house-trump-tariffs-china-india-blumenthal-cruz-britt-blackburn-schumer-thune-policy-ukraine-war",
+    "title": "Senators reveal revised Russia sanctions bill, urge passing in honor of Lindsey Graham",
+    "source": "katu.com",
+    "tone": -0.619195046439629,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "J_russia_sanctions_bill_graham"
+  },
+  {
+    "url": "https://www.abc.net.au/news/2026-07-15/china-japan-defence-spending/106912686",
+    "title": "Japan ramps up defences amid concerns about China's 'military activities'",
+    "source": "abc.net.au",
+    "tone": -2.40295748613678,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_66"
+  },
+  {
+    "url": "https://www.artforum.com/news/robert-rauschenberg-sculptures-donated-to-artist-rooms-1234754495/",
+    "title": "Three Rauschenbergs Donated To Tate And National Galleries Of Scotland",
+    "source": "artforum.com",
+    "tone": 0.9375,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_67"
+  },
+  {
+    "url": "https://aldergrovestar.com/2026/07/14/medical-emergency-turns-bc-ferries-vessel-back-to-victoria-delays-sailings/",
+    "title": "Medical emergency turns BC Ferries vessel back to Victoria, delays sailings",
+    "source": "aldergrovestar.com",
+    "tone": -1.17647058823529,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_68"
+  },
+  {
+    "url": "https://www.themountainmail.com/news/chaffee-arts-open-awards-seeks-submissions-by-july-22/article_bf297507-f622-4be0-a6ad-2ac14b67b0c8.html",
+    "title": "Chaffee Arts Open Awards seeks submissions by July 22",
+    "source": "themountainmail.com",
+    "tone": 7.40740740740741,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_69"
+  },
+  {
+    "url": "https://www.channelstv.com/2026/07/14/nigerian-navy-to-establish-base-in-taraba/",
+    "title": "Nigerian Navy To Establish Base In Taraba",
+    "source": "channelstv.com",
+    "tone": 0.26246719160105,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "singleton_70"
+  },
+  {
+    "url": "https://www.sgvtribune.com/2026/07/14/la-county-approves-new-contract-for-water-dropping-super-scoopers-returning-for-fall-fire-season/",
+    "title": "LA County approves new contract for water-dropping Super Scoopers, returning for fall fire season",
+    "source": "sgvtribune.com",
+    "tone": -0.138504155124654,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_71"
+  },
+  {
+    "url": "https://www.dailypolitical.com/2026/07/14/salesforce-nysecrm-stock-price-down-2-1-heres-why.html",
+    "title": "Salesforce (NYSE:CRM) Stock Price Down 2.1%  – Here's Why",
+    "source": "dailypolitical.com",
+    "tone": 1.67410714285714,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "Z_salesforce_down"
+  },
+  {
+    "url": "https://www.dailypolitical.com/2026/07/14/pine-cliff-energy-tsepne-sets-new-1-year-low-should-you-sell.html",
+    "title": "Pine Cliff Energy (TSE:PNE) Sets New 1-Year Low  – Should You Sell?",
+    "source": "dailypolitical.com",
+    "tone": 0.37037037037037,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AA_pine_cliff_energy"
+  },
+  {
+    "url": "http://www.pittsburghstar.com/news/279187352/quality-pressure-washing-and-cleaning-services-expands-commercial-pressure-washing-across-eastern-north-carolina-including-greenville-and-raleigh-durham",
+    "title": "Quality Pressure Washing and Cleaning Services Expands Commercial Pressure Washing Across Eastern North Carolina, Including Greenville and Raleigh-Durham",
+    "source": "pittsburghstar.com",
+    "tone": 1.17773019271949,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_74"
+  },
+  {
+    "url": "https://www.houstonpublicmedia.org/articles/galveston-county/2026/07/14/557086/galveston-pelican-island-lng/",
+    "title": "LNG company one step closer to building on Galveston's Pelican Island – Houston Public Media",
+    "source": "houstonpublicmedia.org",
+    "tone": 1.79282868525896,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_75"
+  },
+  {
+    "url": "https://www.tickerreport.com/banking-finance/13503753/salesforce-nysecrm-trading-down-2-1-heres-why.html",
+    "title": "Salesforce (NYSE:CRM) Trading Down 2.1%  – Here's Why",
+    "source": "tickerreport.com",
+    "tone": 2.04778156996587,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "Z_salesforce_down"
+  },
+  {
+    "url": "https://www.tickerreport.com/banking-finance/13503764/short-interest-in-subsea-7-sa-otcmktssubcy-increases-by-184-5.html",
+    "title": "Short Interest in Subsea 7 SA (OTCMKTS:SUBCY) Increases By 184.5%",
+    "source": "tickerreport.com",
+    "tone": 1.1090573012939,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_77"
+  },
+  {
+    "url": "https://www.tickerreport.com/banking-finance/13503759/pine-cliff-energy-tsepne-sets-new-1-year-low-should-you-sell.html",
+    "title": "Pine Cliff Energy (TSE:PNE) Sets New 1-Year Low  – Should You Sell?",
+    "source": "tickerreport.com",
+    "tone": 0.37593984962406,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AA_pine_cliff_energy"
+  },
+  {
+    "url": "https://www.newindianexpress.com/world/2026/Jul/14/us-launches-new-iran-strikes-reimposes-naval-blockade-amid-widening-conflict",
+    "title": "US launches new Iran strikes, reimposes naval blockade amid widening conflict",
+    "source": "newindianexpress.com",
+    "tone": -4.48275862068965,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://politicaldog101.com/2026/07/irantrumpconflict-warmidday7-14-2026trump-backs-off-us-strait-of-hormuz-protection-money/",
+    "title": "Iran…Trump…Conflict/War…Midday…7/14/2026…Trump Back's Off US Strait of Hormuz 'Protection Money'….",
+    "source": "politicaldog101.com",
+    "tone": -5.83468395461912,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "B_trump_hormuz_fee"
+  },
+  {
+    "url": "https://ktvl.com/features/oregon-outdoors/oregon-forest-relies-on-11-guzzlers-to-provide-water-for-wildlife-in-dry-summers-gilchrist-national-forest-klamath-county",
+    "title": "Oregon forest relies on 11 guzzlers to provide water for wildlife in dry summers",
+    "source": "ktvl.com",
+    "tone": 1.75131348511384,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_81"
+  },
+  {
+    "url": "http://www.newjerseytelegraph.com/news/279185825/marco-rubio-announces-plans-for-u-s-dismantling-of-icc",
+    "title": "Marco Rubio announces plans for U.S. dismantling of ICC",
+    "source": "newjerseytelegraph.com",
+    "tone": -7.44500846023689,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "http://www.iraqsun.com/news/279185825/marco-rubio-announces-plans-for-u-s-dismantling-of-icc",
+    "title": "Marco Rubio announces plans for U.S. dismantling of ICC",
+    "source": "iraqsun.com",
+    "tone": -7.44500846023689,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279185825/marco-rubio-announces-plans-for-u-s-dismantling-of-icc",
+    "title": "Marco Rubio announces plans for U.S. dismantling of ICC",
+    "source": "greekherald.com",
+    "tone": -7.44500846023689,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "http://www.cambodiantimes.com/news/279185825/marco-rubio-announces-plans-for-u-s-dismantling-of-icc",
+    "title": "Marco Rubio announces plans for U.S. dismantling of ICC",
+    "source": "cambodiantimes.com",
+    "tone": -7.44500846023689,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279185825/u-s-launches-campaign-to-dismantle-international-criminal-court",
+    "title": "U.S. launches campaign to dismantle International Criminal Court",
+    "source": "shanghainews.net",
+    "tone": -7.44500846023689,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "https://www.theglobeandmail.com/canada/article-panama-papers-bc-wentao-yang/",
+    "title": "Warrant issued for B.C. man exposed in Panama Papers",
+    "source": "theglobeandmail.com",
+    "tone": -6.31578947368421,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "U_panama_papers_warrant"
+  },
+  {
+    "url": "https://kfdm.com/news/nation-world/trump-backs-off-fee-threat-for-hormuz-says-gulf-countries-will-invest-in-us-china-united-states-potus-mike-johnson-tolls-waterway-drones-central-command-strike-drone-ships-ceasefire-oil-prices-blockade",
+    "title": "Trump backs off fee threat for Hormuz as blockade resume, says Gulf countries will invest",
+    "source": "kfdm.com",
+    "tone": -0.909090909090909,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "B_trump_hormuz_fee"
+  },
+  {
+    "url": "https://katu.com/news/nation-world/trump-backs-off-fee-threat-for-hormuz-says-gulf-countries-will-invest-in-us-china-united-states-potus-mike-johnson-tolls-waterway-drones-central-command-strike-drone-ships-ceasefire-oil-prices-blockade",
+    "title": "Trump backs off fee threat for Hormuz as blockade resume, says Gulf countries will invest",
+    "source": "katu.com",
+    "tone": -0.909090909090909,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "B_trump_hormuz_fee"
+  },
+  {
+    "url": "https://www.algemeiner.com/2026/07/14/saar-slams-kallas-over-obsessive-campaign-against-israel-after-eu-trade-sanctions-fail/",
+    "title": "Saar Slams Kallas Over 'Obsessive Campaign Against Israel' After EU Trade Sanctions Fail",
+    "source": "algemeiner.com",
+    "tone": -4.04463040446304,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_90"
+  },
+  {
+    "url": "https://www.iomtoday.co.im/news/entertainment/cancer-survivor-release-poetry-book-with-proceeds-going-to-charity-925176",
+    "title": "Cancer survivor release poetry book with proceeds going to charity",
+    "source": "iomtoday.co.im",
+    "tone": -1.92307692307692,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_91"
+  },
+  {
+    "url": "https://www.aei.org/articles/korean-peninsula-update-july-14-2026/",
+    "title": "Korean Peninsula Update, July 14, 2026",
+    "source": "aei.org",
+    "tone": 0.581861958266453,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_92"
+  },
+  {
+    "url": "https://www.arabnews.com/node/2650915/middle-east",
+    "title": "Will Hamas concessions amount to a genuine transfer of power in Gaza?",
+    "source": "arabnews.com",
+    "tone": -4.51653944020356,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "singleton_93"
+  },
+  {
+    "url": "https://www.arabnews.com/node/2650919/middle-east",
+    "title": "Bahrain urges 'firm' UN Security Council response to Houthi and Iranian 'blackmail' attacks",
+    "source": "arabnews.com",
+    "tone": -4.76190476190476,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "D_bahrain_kuwait_attacks"
+  },
+  {
+    "url": "https://www.perthnow.com.au/news/middle-east/middle-east-latest-us-launches-strikes-as-trump-backflips-on-20-per-cent-hormuz-fee-as-strait-blockade-starts-c-22578587",
+    "title": "Middle East latest: Trump back flips on 20 per cent Hormuz fee as Strait blockade starts, US strikes Iran",
+    "source": "perthnow.com.au",
+    "tone": -4.02144772117962,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "B_trump_hormuz_fee"
+  },
+  {
+    "url": "https://www.wilsontimes.com/columns/opinion-rubios-anti-icc-campaign-is-an-anti-sovereignty-project-20c381c2",
+    "title": "Opinion: Rubio's anti-ICC campaign is an anti-\"sovereignty\" ...",
+    "source": "wilsontimes.com",
+    "tone": -7.99086757990868,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "C_rubio_icc"
+  },
+  {
+    "url": "https://www.winnipegfreepress.com/business/2026/07/14/lng-canada-equity-option-agreement-with-five-first-nations",
+    "title": "LNG Canada equity option agreement with five First Nations – Winnipeg Free Press",
+    "source": "winnipegfreepress.com",
+    "tone": 2.44897959183673,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "MARITIME"
+    ],
+    "true_cluster_id": "AF_lng_canada_first_nations"
+  },
+  {
+    "url": "https://www.milfordmercury.co.uk/news/national/26280752.us-russian-crew-arrives-international-space-station-eight-month-mission/",
+    "title": "US-Russian crew arrives at International Space Station for eight-month mission",
+    "source": "milfordmercury.co.uk",
+    "tone": -0.234741784037559,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "V_iss_crew"
+  },
+  {
+    "url": "https://www.bournemouthecho.co.uk/news/national/26280752.us-russian-crew-arrives-international-space-station-eight-month-mission/",
+    "title": "US-Russian crew arrives at International Space Station for eight-month mission",
+    "source": "bournemouthecho.co.uk",
+    "tone": -0.234741784037559,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "V_iss_crew"
+  },
+  {
+    "url": "https://www.freepressseries.co.uk/news/national/26280752.us-russian-crew-arrives-international-space-station-eight-month-mission/",
+    "title": "US-Russian crew arrives at International Space Station for eight-month mission",
+    "source": "freepressseries.co.uk",
+    "tone": -0.234741784037559,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "V_iss_crew"
+  },
+  {
+    "url": "https://www.thetelegraphandargus.co.uk/news/national/26280752.us-russian-crew-arrives-international-space-station-eight-month-mission/",
+    "title": "US-Russian crew arrives at International Space Station for eight-month mission",
+    "source": "thetelegraphandargus.co.uk",
+    "tone": -0.234741784037559,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "V_iss_crew"
+  },
+  {
+    "url": "https://www.bridportnews.co.uk/news/national/26280752.us-russian-crew-arrives-international-space-station-eight-month-mission/",
+    "title": "US-Russian crew arrives at International Space Station for eight-month mission",
+    "source": "bridportnews.co.uk",
+    "tone": -0.234741784037559,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "V_iss_crew"
+  },
+  {
+    "url": "https://www.asianimage.co.uk/news/national/26280752.us-russian-crew-arrives-international-space-station-eight-month-mission/",
+    "title": "US-Russian crew arrives at International Space Station for eight-month mission",
+    "source": "asianimage.co.uk",
+    "tone": -0.234741784037559,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "V_iss_crew"
+  },
+  {
+    "url": "https://www.bridportnews.co.uk/news/national/26280365.us-restores-blockade-response-irans-attacks-ships-strait-hormuz/",
+    "title": "US restores blockade in response to Iran's attacks on ships in Strait of Hormuz",
+    "source": "bridportnews.co.uk",
+    "tone": -4.38247011952191,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.milfordmercury.co.uk/news/national/26280365.us-restores-blockade-response-irans-attacks-ships-strait-hormuz/",
+    "title": "US restores blockade in response to Iran's attacks on ships in Strait of Hormuz",
+    "source": "milfordmercury.co.uk",
+    "tone": -4.38247011952191,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.asianimage.co.uk/news/national/26280365.us-restores-blockade-response-irans-attacks-ships-strait-hormuz/",
+    "title": "US restores blockade in response to Iran's attacks on ships in Strait of Hormuz",
+    "source": "asianimage.co.uk",
+    "tone": -4.38247011952191,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.thetelegraphandargus.co.uk/news/national/26280365.us-restores-blockade-response-irans-attacks-ships-strait-hormuz/",
+    "title": "US restores blockade in response to Iran's attacks on ships in Strait of Hormuz",
+    "source": "thetelegraphandargus.co.uk",
+    "tone": -4.38247011952191,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.bournemouthecho.co.uk/news/national/26280365.us-restores-blockade-response-irans-attacks-ships-strait-hormuz/",
+    "title": "US restores blockade in response to Iran's attacks on ships in Strait of Hormuz",
+    "source": "bournemouthecho.co.uk",
+    "tone": -4.38247011952191,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.freepressseries.co.uk/news/national/26280365.us-restores-blockade-response-irans-attacks-ships-strait-hormuz/",
+    "title": "US restores blockade in response to Iran's attacks on ships in Strait of Hormuz",
+    "source": "freepressseries.co.uk",
+    "tone": -4.38247011952191,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "http://www.cambodiantimes.com/news/279187471/only-those-near-exits-survived-vietnam-boat-tragedy-eyewitness-recounts-horror",
+    "title": "\"Only those near exits survived\": Vietnam boat tragedy eyewitness recounts horror",
+    "source": "cambodiantimes.com",
+    "tone": -1.0989010989011,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_110"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187654/13-indian-nationals-killed-three-missing-in-gulf-region-since-outbreak-of-west-asia-conflict",
+    "title": "13 Indian nationals killed, three missing in Gulf region since outbreak of West Asia conflict",
+    "source": "indiagazette.com",
+    "tone": -3.6979969183359,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "N_indian_nationals_killed"
+  },
+  {
+    "url": "http://www.bignewsnetwork.com/news/279187866/1st-ld-writethru-us-military-resumes-naval-blockade-in-strait-of-hormuz",
+    "title": "1st LD Writethru: U.S. military resumes naval blockade in Strait of Hormuz",
+    "source": "bignewsnetwork.com",
+    "tone": -2.73224043715847,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://calgaryherald.com:443/opinion/columnists/braid-big-projects-lock-danielle-smith-mark-carney-pact-neither-can-break",
+    "title": "Braid: Big projects lock Smith and Carney in a pact neither can break",
+    "source": "calgaryherald.com",
+    "tone": 2.26155358898722,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_113"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187374/brazil-completes-first-bioethanol-bunkering-for-container-ship-towards-green-shipping",
+    "title": "Brazil completes first bioethanol bunkering for container ship, towards green shipping",
+    "source": "jamaicantimes.com",
+    "tone": 0.849256900212314,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "AL_brazil_bioethanol"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187374/brazil-completes-first-bioethanol-bunkering-for-container-ship-towards-green-shipping",
+    "title": "Brazil completes first bioethanol bunkering for container ship, towards green shipping",
+    "source": "greekherald.com",
+    "tone": 0.849256900212314,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "AL_brazil_bioethanol"
+  },
+  {
+    "url": "https://www.unitaid.eu/salary-per-year-2024-2025-56po.html",
+    "title": "Comprehensive Guide To US Marine Salary Per Year: 2024-2025 Pay Scales, Allowances, And Total Compensation",
+    "source": "unitaid.eu",
+    "tone": 1.10843373493976,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "singleton_116"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "greekherald.com",
+    "tone": -4.84429065743945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "Y_rbi_hold_rates"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "jamaicantimes.com",
+    "tone": -4.84429065743945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "Y_rbi_hold_rates"
+  },
+  {
+    "url": "http://www.iraqsun.com/news/279187397/economists-expect-rbi-to-hold-rates-steady-rule-out-near-term-policy-hike",
+    "title": "Economists expect RBI to hold rates steady, rule out near-term policy hike",
+    "source": "iraqsun.com",
+    "tone": -4.84429065743945,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "Y_rbi_hold_rates"
+  },
+  {
+    "url": "https://www.dailyheraldtribune.com:443/business/energy/alberta-oilsands-jobs-mou-pathways-project-fort-mcmurray/wcm/15a87039-c0bd-45db-9ba1-ea32cac34cc7",
+    "title": "Fort McMurray oilsands at the heart of new west coast pipeline, but more workers needed",
+    "source": "dailyheraldtribune.com",
+    "tone": 2.77777777777778,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_120"
+  },
+  {
+    "url": "https://canadiangeographic.ca/podcasts/hmcs-canada-the-forgotten-ship-that-built-a-navy-with-joseph-frey/",
+    "title": "HMCS Canada: The forgotten ship that built a navy with Joseph Frey",
+    "source": "canadiangeographic.ca",
+    "tone": -2.41935483870968,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_121"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187417/india-calls-for-safe-unimpeded-navigation-through-hormuz-says-attacks-on-vessels-must-stop-at-the-earliest",
+    "title": "India calls for safe, unimpeded navigation through Hormuz, says attacks on vessels must stop at the earliest",
+    "source": "indiagazette.com",
+    "tone": -3.36538461538461,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "O_india_hormuz_navigation"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187457/india-says-its-position-concerning-south-china-sea-clear-disputes-should-be-resolved-in-accordance-with-unclos",
+    "title": "India says its position concerning South China Sea clear, disputes should be resolved in accordance with UNCLOS",
+    "source": "shanghainews.net",
+    "tone": -0.464396284829721,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "P_india_south_china_sea"
+  },
+  {
+    "url": "http://www.iraqsun.com/news/279187835/iran-irgc-attacks-on-us-military-assets-in-bahrain-kuwait-in-operation-nasr-2",
+    "title": "Iran's IRGC attacks on US military assets in Bahrain, Kuwait in 'Operation Nasr 2'",
+    "source": "iraqsun.com",
+    "tone": -5.17560073937153,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "D_bahrain_kuwait_attacks"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187439/iranian-media-report-explosions-on-qeshm-island-and-in-andimeshk",
+    "title": "Iranian Media Report Explosions On Qeshm Island And In Andimeshk",
+    "source": "jamaicantimes.com",
+    "tone": -3.79241516966068,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "E_qeshm_andimeshk_explosions"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187439/iranian-media-report-explosions-on-qeshm-island-and-in-andimeshk",
+    "title": "Iranian Media Report Explosions On Qeshm Island And In Andimeshk",
+    "source": "greekherald.com",
+    "tone": -3.79241516966068,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "E_qeshm_andimeshk_explosions"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187439/iranian-media-report-explosions-on-qeshm-island-and-in-andimeshk",
+    "title": "Iranian Media Report Explosions On Qeshm Island And In Andimeshk",
+    "source": "shanghainews.net",
+    "tone": -3.79241516966068,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "E_qeshm_andimeshk_explosions"
+  },
+  {
+    "url": "https://nationalpost.com/opinion/michael-higgins-mark-carney-caves-to-trump-over-gordie-howe-bridge",
+    "title": "Michael Higgins: Mark Carney caves to Trump over Gordie Howe Bridge",
+    "source": "nationalpost.com",
+    "tone": 0.922131147540984,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_128"
+  },
+  {
+    "url": "http://www.newjerseytelegraph.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "newjerseytelegraph.com",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "W_nasdaq_surges"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "jamaicantimes.com",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "W_nasdaq_surges"
+  },
+  {
+    "url": "http://www.pittsburghstar.com/news/279187746/nasdaq-surges-0-9-tuesday-as-technology-leads-dow-flatlines",
+    "title": "Nasdaq surges 0.9% Tuesday as technology leads; Dow flatlines",
+    "source": "pittsburghstar.com",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "W_nasdaq_surges"
+  },
+  {
+    "url": "https://calgaryherald.com:443/news/local-news/no-concerns-significant-impact-provincial-wetlands-priddis-slough-train-derailment",
+    "title": "No concerns for significant impact to wetlands after train derailment",
+    "source": "calgaryherald.com",
+    "tone": -0.928505106778087,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_132"
+  },
+  {
+    "url": "http://www.japanherald.com/news/279187219/roundup-intl-law-experts-denounce-south-china-sea-arbitration-award-as-politically-manipulated-legally-void",
+    "title": "Roundup: Int'l law experts denounce",
+    "source": "japanherald.com",
+    "tone": -1.87793427230047,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "AM_roundup_intl_law_experts"
+  },
+  {
+    "url": "http://www.iraqsun.com/news/279187391/sensex-falls-over-560-points-nifty-slips-to-24052-us-iran-conflict-weigh-on-dalal-street",
+    "title": "Sensex falls over 560 points, Nifty slips to 24,052; US-Iran conflict weigh on Dalal Street",
+    "source": "iraqsun.com",
+    "tone": -0.388349514563106,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AI_sensex_falls"
+  },
+  {
+    "url": "https://www.unitaid.eu/funeral-home-obituaries-complete-guide-2s4l.html",
+    "title": "Snyder Funeral Home Obituaries: A Complete Guide To Honoring Loved Ones And Finding Recent Services",
+    "source": "unitaid.eu",
+    "tone": -1.5311510031679,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_135"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187576/strait-of-hormuz-crisis-what-is-the-current-state-of-the-waterway",
+    "title": "Strait of Hormuz crisis: What is the current state of the waterway",
+    "source": "shanghainews.net",
+    "tone": -4.85981308411215,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "Q1_hormuz_crisis_state"
+  },
+  {
+    "url": "https://www.knac.com/news/news/theafterburnfestival-inaugural-twodayevent/",
+    "title": "THE AFTERBURN MUSIC FESTIVAL ANNOUNCES INAUGURAL TWO-DAY EVENT",
+    "source": "knac.com",
+    "tone": 8.19209039548022,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_137"
+  },
+  {
+    "url": "https://calgaryherald.com:443/news/local-news/threat-of-more-rockslides-delays-opening-of-hwy-742-above-canmore",
+    "title": "Threat of more rockslides delays opening of Hwy. 742 above Canmore",
+    "source": "calgaryherald.com",
+    "tone": -0.294985250737463,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_138"
+  },
+  {
+    "url": "https://seekingalpha.com/article/4922069-top-stocks-for-h2-2026-replay",
+    "title": "Top Stocks For H2 2026!",
+    "source": "seekingalpha.com",
+    "tone": 0.955315870570108,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_139"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187652/trump-backs-graham-russia-sanctions-bill-setting-up-fresh-tariff-threat-for-india",
+    "title": "Trump backs Graham's Russia Sanctions Bill, setting up fresh tariff threat for India",
+    "source": "indiagazette.com",
+    "tone": -3.62903225806452,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "J_russia_sanctions_bill_graham"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187652/trump-backs-graham-russia-sanctions-bill-setting-up-fresh-tariff-threat-for-india",
+    "title": "Trump backs Graham's Russia Sanctions Bill, setting up fresh tariff threat for India",
+    "source": "shanghainews.net",
+    "tone": -3.62903225806452,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "J_russia_sanctions_bill_graham"
+  },
+  {
+    "url": "https://www.al-monitor.com/originals/2026/07/trump-drops-hormuz-fee-plan-favour-gulf-investment-deals",
+    "title": "Trump drops Hormuz fee plan in favour of Gulf investment deals",
+    "source": "al-monitor.com",
+    "tone": -4.51388888888889,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "B_trump_hormuz_fee"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187711/trump-says-us-ready-to-protect-iraq-if-need-be-highlights-rising-oil-partnerships",
+    "title": "Trump says US ready to protect Iraq",
+    "source": "greekherald.com",
+    "tone": -1.87617260787993,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "L_trump_protect_iraq"
+  },
+  {
+    "url": "http://www.cambodiantimes.com/news/279187711/trump-says-us-ready-to-protect-iraq-if-need-be-highlights-rising-oil-partnerships",
+    "title": "Trump says US ready to protect Iraq",
+    "source": "cambodiantimes.com",
+    "tone": -1.87617260787993,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "L_trump_protect_iraq"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187711/trump-says-us-ready-to-protect-iraq-if-need-be-highlights-rising-oil-partnerships",
+    "title": "Trump says US ready to protect Iraq",
+    "source": "shanghainews.net",
+    "tone": -1.87617260787993,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "L_trump_protect_iraq"
+  },
+  {
+    "url": "http://www.bignewsnetwork.com/news/279187903/us-military-resumes-naval-blockade-of-iranian-ports",
+    "title": "U.S. military resumes naval blockade of Iranian ports",
+    "source": "bignewsnetwork.com",
+    "tone": -2.5,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187746/u-s-stocks-close-mixed-on-tuesday-techs-shine",
+    "title": "U.S. stocks close mixed on Tuesday, techs shine",
+    "source": "shanghainews.net",
+    "tone": -2.39747634069401,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "X_us_stocks_mixed"
+  },
+  {
+    "url": "http://www.bgnes.com/politics/u-s-the-first-day-of-negotiations-between-lebanon-and-israel-in-rome-ended-on-a-constructive-note",
+    "title": "U.S.: The first day of negotiations between Lebanon and Israel in Rome ended on a constructive note",
+    "source": "bgnes.com",
+    "tone": -3.62903225806452,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "T_lebanon_israel_rome_talks"
+  },
+  {
+    "url": "http://www.jamaicantimes.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "jamaicantimes.com",
+    "tone": -3.67816091954023,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "F_cpi_cools"
+  },
+  {
+    "url": "http://www.cambodiantimes.com/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "cambodiantimes.com",
+    "tone": -3.67816091954023,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "F_cpi_cools"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187616/us-cpi-inflation-cools-to-35-in-june-as-energy-prices-see-a-big-drop",
+    "title": "US CPI inflation cools to 3.5% in June as energy prices see a big drop",
+    "source": "shanghainews.net",
+    "tone": -3.67816091954023,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "F_cpi_cools"
+  },
+  {
+    "url": "http://www.iraqsun.com/news/279187871/us-ratchets-up-pressure-on-iran-with-new-sanctions",
+    "title": "US Ratchets Up Pressure On Iran With New Sanctions",
+    "source": "iraqsun.com",
+    "tone": -5.14541387024608,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "H_us_sanctions_iran"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187871/us-ratchets-up-pressure-on-iran-with-new-sanctions",
+    "title": "US Ratchets Up Pressure On Iran With New Sanctions",
+    "source": "shanghainews.net",
+    "tone": -5.14541387024608,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "H_us_sanctions_iran"
+  },
+  {
+    "url": "http://www.greekherald.com/news/279187871/us-ratchets-up-pressure-on-iran-with-new-sanctions",
+    "title": "US Ratchets Up Pressure On Iran With New Sanctions",
+    "source": "greekherald.com",
+    "tone": -5.14541387024608,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "H_us_sanctions_iran"
+  },
+  {
+    "url": "http://www.bignewsnetwork.com/news/279187902/us-iraq-discuss-expanding-economic-energy-cooperation",
+    "title": "US, Iraq discuss expanding economic, energy cooperation",
+    "source": "bignewsnetwork.com",
+    "tone": 4.24028268551237,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "M_us_iraq_economic_coop"
+  },
+  {
+    "url": "https://thegrio.com/2026/07/14/black-tears-are-just-as-painful-ben-crump-on-why-nolan-wells-family-deserves-answers/",
+    "title": "'Black tears are just as painful': Ben Crump on why Nolan Wells' family deserves answers",
+    "source": "thegrio.com",
+    "tone": -0.592885375494071,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_156"
+  },
+  {
+    "url": "https://www.indiablooms.com/news/modi-influenced-putin-helped-avert-russian-nuclear-strike-in-ukraine-polish-minister/details",
+    "title": "'Modi influenced Putin, helped avert Russian nuclear strike in Ukraine': Polish Minister | Indiablooms",
+    "source": "indiablooms.com",
+    "tone": -2.81329923273657,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_157"
+  },
+  {
+    "url": "https://www.hellenicshippingnews.com/india-wholesale-inflation-hits-highest-since-2022/",
+    "title": "India Wholesale Inflation Hits Highest Since 2022 | Hellenic Shipping News Worldwide",
+    "source": "hellenicshippingnews.com",
+    "tone": 1.92307692307692,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AJ_india_wholesale_inflation"
+  },
+  {
+    "url": "https://katu.com/news/local/multnomah-county-jail-implemented-less-than-half-of-reccomendations-made-in-2022-audit-portland-repairs-fixes-not-done-local-review-",
+    "title": "Multnomah County Jail implemented less than half of recommendations made in 2022 audit",
+    "source": "katu.com",
+    "tone": -4.6831955922865,
+    "date": "20260714220000",
+    "matched_themes": [
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_159"
+  },
+  {
+    "url": "http://www.indiagazette.com/news/279187610/mumbai-based-tusk-oral-care-wins-5-design-awards-secures-4-patents-and-raises-80000-through-global-kickstarter-campaign",
+    "title": "Mumbai-Based TUSK Oral Care Wins 5 Design Awards, Secures 4 Patents, and Raises $80,000+ Through Global Kickstarter Campaign",
+    "source": "indiagazette.com",
+    "tone": 3.42465753424658,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_160"
+  },
+  {
+    "url": "https://seekingalpha.com/news/4613728-3-things-to-look-out-for-on-wednesday",
+    "title": "3 things to look out for on Wednesday",
+    "source": "seekingalpha.com",
+    "tone": 1.58730158730159,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_161"
+  },
+  {
+    "url": "https://seekingalpha.com/news/4613734-stocks-to-watch-on-tuesday-after-hours-goog-aehr-and-pxed",
+    "title": "Stocks to watch on Tuesday after hours: GOOG, AEHR, and PXED",
+    "source": "seekingalpha.com",
+    "tone": 1.75438596491228,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_162"
+  },
+  {
+    "url": "https://www.ancient-origins.net/comment/48617",
+    "title": "Miners in Iberia 5,300 years ago had high social status and rich burials",
+    "source": "ancient-origins.net",
+    "tone": -1.47058823529412,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "AD_miners_iberia"
+  },
+  {
+    "url": "https://www.ancient-origins.net/news-history-archaeology/miners-iberia-5300-years-ago-had-high-social-status-and-rich-burials-002769",
+    "title": "Miners in Iberia 5,300 years ago had high social status and rich burials",
+    "source": "ancient-origins.net",
+    "tone": -1.47058823529412,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "AD_miners_iberia"
+  },
+  {
+    "url": "https://www.narrominenewsonline.com.au/story/9309754/everything-you-need-to-know-about-christopher-nolans-the-odyssey/",
+    "title": "Everything you need to know about Christopher Nolan's The Odyssey | Narromine News",
+    "source": "narrominenewsonline.com.au",
+    "tone": 0.161117078410312,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_165"
+  },
+  {
+    "url": "https://www.scmp.com/opinion/asia-opinion/article/3359857/cambodia-aspires-shed-its-dependencies-while-staying-connected",
+    "title": "Opinion | Cambodia aspires to shed its dependencies while staying connected",
+    "source": "scmp.com",
+    "tone": -1.03448275862069,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_166"
+  },
+  {
+    "url": "https://www.perthnow.com.au/news/conflict/israeli-fire-kills-10-in-gaza-including-a-10-year-old-c-22578586",
+    "title": "Israeli fire kills 10 in Gaza, including a 10-year-old",
+    "source": "perthnow.com.au",
+    "tone": -8.09716599190283,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "R1_israeli_fire_gaza"
+  },
+  {
+    "url": "https://www.pikecountycourier.com/news/police-fire/delaware-township-ems-to-host-blood-drive-on-aug-1-FB6030025",
+    "title": "Delaware Township EMS to host blood drive on Aug. 1",
+    "source": "pikecountycourier.com",
+    "tone": 5.64971751412429,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_168"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187517/europes-military-future-is-starting-to-take-shape",
+    "title": "Europes military future is starting to take shape",
+    "source": "shanghainews.net",
+    "tone": -0.824587706146927,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "singleton_169"
+  },
+  {
+    "url": "https://english.wafa.ps/Pages/Details/172641",
+    "title": "Israel forces seal off major checkpoint near Ramallah",
+    "source": "english.wafa.ps",
+    "tone": -8.44155844155844,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "S1_israel_checkpoint_ramallah"
+  },
+  {
+    "url": "https://english.wafa.ps/Pages/Details/172646",
+    "title": "Israeli forces tighten closure of town near Hebron",
+    "source": "english.wafa.ps",
+    "tone": -8.09716599190283,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "S2_israel_closure_hebron"
+  },
+  {
+    "url": "http://www.shanghainews.net/news/279187631/kevin-warsh-says-inflation-fight-fed-biggest-challenge",
+    "title": "Kevin Warsh says inflation fight Fed's biggest challenge",
+    "source": "shanghainews.net",
+    "tone": 0.0,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "G_kevin_warsh"
+  },
+  {
+    "url": "https://www.gdnonline.com:443/Details/1400652/Kuwait-says-Iranian-attacks-hit-navy-vessel,-injuring-four-troops",
+    "title": "Kuwait: Kuwait says Iranian attacks hit navy vessel, injuring four troops",
+    "source": "gdnonline.com",
+    "tone": -7.40740740740741,
+    "date": "20260714220000",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "D_bahrain_kuwait_attacks"
+  },
+  {
+    "url": "https://english.wafa.ps/Pages/Details/172645",
+    "title": "Palestinian killed, several others injured in Israeli strike in southern Gaza City",
+    "source": "english.wafa.ps",
+    "tone": -9.16334661354582,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "R2_palestinian_killed_gaza"
+  },
+  {
+    "url": "https://www.arabnews.com/node/2650891",
+    "title": "How to end the Strait of Hormuz crisis",
+    "source": "arabnews.com",
+    "tone": -5.78571428571429,
+    "date": "20260714220000",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "Q2_how_to_end_hormuz"
+  },
+  {
+    "url": "https://weeklyblitz.net/2026/07/15/washington-appears-more-comfortable-with-socialist-acting-president-delcy-rodriguez-than-with-its-former-favorite/",
+    "title": "Washington appears more comfortable with socialist acting President Delcy Rodríguez than with its former favorite",
+    "source": "weeklyblitz.net",
+    "tone": -4.82625482625483,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "SANCTIONS"
+    ],
+    "true_cluster_id": "singleton_176"
+  },
+  {
+    "url": "https://www.indiablooms.com/world/trump-drops-20-hormuz-cargo-fee-plan-bets-on-gulf-investment-deals-instead/details",
+    "title": "Trump drops 20% Hormuz cargo fee plan, bets on Gulf investment deals instead | Indiablooms - First Portal on Digital News Management",
+    "source": "indiablooms.com",
+    "tone": -0.24330900243309,
+    "date": "20260714220000",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT",
+      "MARITIME_PIRACY"
+    ],
+    "true_cluster_id": "B_trump_hormuz_fee"
+  },
+  {
+    "url": "https://6abc.com/post/us-attacks-iran-tehran-retaliates-middle-east-threatening-return-war/19505227/",
+    "title": "US-Iran war news: US restores blockade on Iran after its attacks on ships in the Strait of Hormuz",
+    "source": "6abc.com",
+    "tone": -4.35483870967742,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_NATURALGAS",
+      "ENV_OIL",
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://www.stcatharinesstandard.ca/business/canada-wide-arrest-warrant-issued-for-man-exposed-in-panama-papers/article_c176f757-b81c-517a-90df-a7b6f278286d.html",
+    "title": "Canada-wide arrest warrant issued for man exposed in Panama Papers",
+    "source": "stcatharinesstandard.ca",
+    "tone": -6.63265306122449,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ENV_NATURALGAS",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "U_panama_papers_warrant"
+  },
+  {
+    "url": "https://kyma.com/dsw-living/health/2026/07/14/three-mosquito-pools-test-positive-for-west-nile-virus-in-imperial-county/",
+    "title": "Three mosquito pools test positive for West Nile virus in Imperial County",
+    "source": "kyma.com",
+    "tone": -6.426735218509,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "singleton_180"
+  },
+  {
+    "url": "https://www.ghanamma.com/2026/07/14/empowering-nigerias-smes-for-global-export-growth-standard-chartereds-vision-for-2026/",
+    "title": "Empowering Nigeria's SMEs for Global Export Growth: Standard Chartered's Vision for 2026 – Ghanamma.com",
+    "source": "ghanamma.com",
+    "tone": 1.875,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_181"
+  },
+  {
+    "url": "https://www.ghanamma.com/2026/07/14/how-technology-is-revolutionizing-waste-collection-in-ghana-the-role-of-afrinovas-wastle-platform-3/",
+    "title": "How Technology Is Revolutionizing Waste Collection in Ghana: The Role of AfriNova's Wastle Platform – Ghanamma.com",
+    "source": "ghanamma.com",
+    "tone": -4.69208211143695,
+    "date": "20260714231500",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_182"
+  },
+  {
+    "url": "https://www.stcatharinesstandard.ca/entertainment/tom-cruises-love-for-amores-perros-led-him-to-digger/article_a3976ac3-0db2-5157-9f6f-be799b636241.html",
+    "title": "Tom Cruise's love for 'Amores Perros' led him to 'Digger'",
+    "source": "stcatharinesstandard.ca",
+    "tone": 3.41880341880342,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AC_tom_cruise"
+  },
+  {
+    "url": "https://www.wisn.com/article/inflation-drops-experts-warn-relief-may-not-last/71935303",
+    "title": "Inflation drops at fastest pace in 6 years, but experts warn it may not last",
+    "source": "wisn.com",
+    "tone": -3.68098159509202,
+    "date": "20260714231500",
+    "matched_themes": [
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AH_inflation_drops_6yr"
+  },
+  {
+    "url": "https://eastbayexpress.com/free-will-astrology-week-of-july-8/",
+    "title": "Free Will Astrology: Week of July 8",
+    "source": "eastbayexpress.com",
+    "tone": 3.8432554634514,
+    "date": "20260714231500",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "singleton_185"
+  },
+  {
+    "url": "https://www.forbes.com/sites/steveforbes/2026/07/14/iran-overplayed-its-hand-now-trump-must-finish-the-job/",
+    "title": "Iran Overplayed Its Hand. Now Trump Must Finish The Job",
+    "source": "forbes.com",
+    "tone": -1.63934426229508,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE"
+    ],
+    "true_cluster_id": "singleton_186"
+  },
+  {
+    "url": "https://brooklyneagle.com/401793/why-bay-ridge-celebrates/",
+    "title": "Why Bay Ridge is the go-to destination for community celebrations",
+    "source": "brooklyneagle.com",
+    "tone": 0.984251968503937,
+    "date": "20260714231500",
+    "matched_themes": [
+      "MARITIME"
+    ],
+    "true_cluster_id": "singleton_187"
+  },
+  {
+    "url": "http://www.californiatelegraph.com/news/279187849/blind-logic-the-ralph-r-teetor-story-special-screening-at-the-pickwick-theatre",
+    "title": "\"Blind Logic - The Ralph R. Teetor Story\" Special Screening at the Pickwick Theatre",
+    "source": "californiatelegraph.com",
+    "tone": 3.5036496350365,
+    "date": "20260714231500",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "AE_blind_logic_screening"
+  },
+  {
+    "url": "http://www.hawaiitelegraph.com/news/279187849/blind-logic-the-ralph-r-teetor-story-special-screening-at-the-pickwick-theatre",
+    "title": "\"Blind Logic - The Ralph R. Teetor Story\" Special Screening at the Pickwick Theatre",
+    "source": "hawaiitelegraph.com",
+    "tone": 3.5036496350365,
+    "date": "20260714231500",
+    "matched_themes": [
+      "MARITIME",
+      "MARITIME_INCIDENT"
+    ],
+    "true_cluster_id": "AE_blind_logic_screening"
+  },
+  {
+    "url": "https://6abc.com/post/rising-tensions-iran-mean-gas-prices-home/19507710/",
+    "title": "Rising tensions in Iran mean rising gas prices at home",
+    "source": "6abc.com",
+    "tone": -4.93827160493827,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL"
+    ],
+    "true_cluster_id": "AG_iran_gas_prices"
+  },
+  {
+    "url": "https://1019bigwaax.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes | News Radio 101.9 Big WAAX",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://1450wkip.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes | NewsRadio 1450/1370 WKIP",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://woodradio.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes | Newsradio WOOD 1300 and 106.9 FM",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://knrs.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes | Talk Radio 105.9",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://wmrn.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://wilm.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://newsradio1470.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://kwhn.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  },
+  {
+    "url": "https://wrno.iheart.com/content/2026-07-14-us-reimposes-naval-blockade-carries-out-more-strikes/",
+    "title": "U.S. Reimposes Naval Blockade, Carries Out More Strikes",
+    "source": "iheart.com",
+    "tone": -6.36704119850187,
+    "date": "20260714231500",
+    "matched_themes": [
+      "CEASEFIRE",
+      "ECON_OILPRICE",
+      "ENV_OIL",
+      "MARITIME"
+    ],
+    "true_cluster_id": "A_blockade_resumed"
+  }
+]
