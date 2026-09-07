@@ -2,24 +2,32 @@
 
 ## What this project is
 
-An agentic macroeconomic tracker. One shared retrieval + interpretation pipeline
-(stages 1-3) feeding **two products** that diverge only at the consumer end:
+An agentic macroeconomic tracker. One shared Retrieve → Measure → Interpret
+pipeline feeding **two products** that diverge only at the consumer end:
 
-- **Product 1 — the economic landscape monitor. THE ACTIVE PRODUCT.** An
-  economist's read of what the economy is doing: data releases in context,
-  central-bank tracking, economically-filtered geopolitics, sector breadth, and
-  a rolling record of how the picture changed. Unfalsifiable by design — value
-  is explanatory, so evaluation grades honesty and consistency, not accuracy.
+- **Product 1 — the economic landscape monitor. THE ACTIVE PRODUCT.** A weekly
+  read of what the economy is doing: every tracked measure against its own
+  history and an explicit benchmark, plus what no indicator has registered yet.
+  **Auditable, not accurate** — the narrative is not scoreable, but the levels
+  and transitions are, and what was claimed and when is a matter of record.
 - **Product 2 — the shadow book. DEFERRED** until Product 1 ships. A market
   participant's scored prediction journal against a priced baseline. Do not
   build toward it; see `TODO.md` Parked and `DEVLOG.md` 2026-08-03.
 
-**Economist, NOT market participant** (Product 1's governing rule). It reads
-market prices as *information about the economy* — breakevens for anchoring, the
-curve for the expected path, spreads for financing conditions — and never hunts
-mispricings. "What's priced" is Product 2's question.
+**The object of analysis is the ECONOMY; prices are instruments for measuring
+it** (Product 1's governing rule). Prices enter in two roles only: as
+measurements of expectations (breakevens, the curve, spreads), and as a fast,
+noisy proxy for what others learned from a release. "What's priced" is Product
+2's question and belongs in no Product 1 field, prompt or brief.
 
-**Design principle: run only when triggered. No background polling.**
+**SURPRISE FILTERS THE INBOX; IT DOES NOT JUDGE THE ECONOMY.** Surprise is
+finance's definition of importance — only the unexpected moves prices — and it is
+wrong here. **Economic importance is level, persistence and breadth.**
+
+**Design principle: run only when triggered. No background polling.** Cadence is
+**weekly, Friday** — daily brings nothing but prices, the one input this design
+demotes, and latency is cheap once surprise is demoted. Full philosophy and the
+reasoning behind every choice: `docs/product-1-landscape-monitor.md`.
 
 ## Environment
 
@@ -29,51 +37,89 @@ mispricings. "What's priced" is Product 2's question.
 - **BigQuery Sandbox** (no billing account; 1TB/month free, permanent). Auth via
   `gcloud auth application-default login`. **Always filter on the partition/date
   column** — unfiltered queries against GDELT's multi-TB tables are the only
-  realistic way to blow the free tier. No API gives a monthly running total; sum
-  per-job `total_bytes_processed`, or check Cloud Console → Quotas.
+  realistic way to blow the free tier. No API gives a monthly running total, so
+  `bq_ledger.py` keeps a local one: every real query appends its REPORTED
+  `total_bytes_billed` and `run.py` prints the rolling 30-day total.
 
 ## Target architecture
 
-**Stages 1-3 are SHARED by both products; the split happens after stage 3.**
+**FOUR stages. A stage boundary exists only where output PERSISTS or crosses a
+cost boundary.** Anything failing that test is a function call, not a stage.
 
-1. Orchestrator — **not built**
-2. Retrieval + processing — **complete**
-3. Interpreter sub-agents — **complete**, live-verified end-to-end 2026-08-02
-4. Synthesis/editor → the landscape assessment — **not built, next up**
-5. Persistent state (rolling themes) — **not built. THE ACTUAL PRODUCT**, not an
-   enhancement: any single day's note is mostly noise, and the value is the
-   accumulated record of what we believed, when it changed, and what changed it.
-   Design stage 4's output as the state-update record stage 5 consumes, or
-   stage 5 becomes a rewrite instead of a diff.
+1. **Retrieve** — sources → the raw legs. *Complete: five legs, incl. published
+   third-party estimates.*
+2. **Measure** — levels against benchmarks, triage signals, theme routing → the
+   snapshot. *Complete: 66 measures placed, every theme's routing consumed by
+   `processing/themes.py`.*
+3. **Interpret** — theme agents, base → derived → synthesis. *Complete and RUN
+   (2026-08-12): eleven briefs, eleven generated schemas, three tiers with
+   reserved budgets; 11/11 themes on a real model.* **The paid stage.**
+4. **Record** — the durable register. *Not built. The only irregenerable artifact
+   in the project, and therefore the only genuinely new stage.*
+
+**Render is a VIEW over Interpret and the Record, not a stage** — the Friday
+summary regenerates from the interpretations plus the record, so nothing is lost
+by deleting it. The old "orchestrator" is **struck**: the trigger is a person or
+a cron line.
+
+**The record is the AUDIT TRAIL, not the product.** Levels history backfills
+cleanly; read history does not (asking a model what it would have concluded in
+2024 measures recall). So the product ships in week one on backfilled levels
+while the read record accumulates. Record from week one; build no features on it.
+
+**Retrieve, Measure, and Interpret's RESEARCH pass are SHARED by both products;
+the fork is INSIDE Interpret, at the judgment pass.** Gathering evidence is
+product-neutral; an economist's read and a priced-vs-mispriced read are different
+judgments over the same evidence.
 
 **Fork the CONSUMER, never the repo.** One `sources/`, one `processing/`, one
-snapshot, one article cache, one security boundary, one paid stage-3 run feeding
-both products. Only schemas, prompts, stage 4/5 and evals may diverge — and
-those are mostly config and prompt strings, not code. The deciding test for any
-file: *would you want to fix this once and have both products benefit?* Two
-copies of `article.py`/`sanitize.py`/`tools.py` means two security boundaries to
-audit and a patch applied to one and forgotten in the other.
+snapshot, one article cache, one security boundary. Only judgment schemas,
+prompts, the record/render and evals may diverge — mostly config and prompt, not
+code. The deciding test: *would you want to fix this once and have both products
+benefit?* Two copies of `sanitize.py` means two security boundaries to audit and
+a patch applied to one and forgotten in the other.
 
-**Three legs, not one: data, price, news.** News measures *salience*, a weak
-proxy for *importance*. For Product 1, importance is whether something changes
-the **economic picture** — and the test of that is *surprise*: the gap between
-what printed and what was already expected. Market reaction is the broadest free
-proxy for that gap (the market computed actual-minus-consensus and printed it),
-which is why `scoring.py` z-scores every move. But it is a PROXY: for scheduled
-releases a nowcast-surprise is the sharper measure, and daily close-to-close
-cannot isolate an announcement at all — see `.claude/rules/economist-data.md`.
-Either way `scoring.py` computes signals and *judgment* is deferred to stage 3.
-(`DEVLOG.md` 2026-07-19, 2026-08-03.)
+**LEVELS, NOT JUST CHANGES.** The present is not observable (GDP a month stale
+and revised twice, payrolls a week, CPI two weeks), so the current state must be
+INFERRED — that is nowcasting, and the mechanism by which the central claim gets
+made, not an optional layer. **Every level needs a benchmark OR a stated reason
+it cannot have one** — economic reference first (2% PCE target, published r\*, a
+definitional threshold), percentile only as fallback with the window stated, and
+`none` where no benchmark survives a regime change, saying what to read instead.
+Nearly half the measures now decline to place themselves, and that is the honest
+answer, not a gap. **Use published instruments; build almost nothing.** See
+`.claude/rules/economist-data.md`.
 
-**Buckets are a generous pre-sort, not routing.** Each item is tagged into
-*every* bucket it legitimately informs (a hot CPI is both `inflation` and
-`monetary_policy`), with a rationale per tag in config. Stage 3 makes the final
-relevance call — optimize for not missing, not for precision. Universal gauges
-(NFCI, VIX, MOVE) stay **untagged** and travel as global context to every desk.
+**Four measured legs, not one: data, price, news, and PUBLISHED ESTIMATES**
+(`sources/published.py` — nowcasts, r\*, recession probabilities, the
+supply/demand decomposition, customs duties: somebody else's model output,
+consumed and attributed, never re-fitted). News measures *salience* (~55%
+key-field accuracy); prices measure expectations; hard data is slowest and most
+trustworthy — and carries the most weight because triangulation only pays when
+errors are INDEPENDENT, while news salience and market reaction are driven by the
+same events read through the same model prior.
 
-Data sources are tiered by *epistemic role* — tier 1 hard/primary (FRED,
-yfinance, central-bank RSS), tier 2 noisy discovery (GDELT), tier 3 cross-check
-(Wikipedia). Detail and the rejected-approaches list: `.claude/rules/retrieval.md`.
+**TWO STRUCTURES, not one taxonomy doing two jobs.** **Buckets file the news** —
+a routing problem, so tag each item into *every* bucket it informs and optimise
+for not missing. **Themes carry the judgment** — economic questions tracked over
+time, connected to buckets many-to-many by a routing table. Collapsing them is
+why the filing system kept becoming the economic framework. Universal gauges
+(NFCI, VIX, MOVE) stay **untagged** as global context.
+
+**THREE TIERS: 8 base → 2 derived → 1 synthesis.** Base themes run independently
+on evidence; derived themes (supply-vs-demand, the soft–hard gap) read the base
+themes' *reads*; the synthesiser restates the picture in the themes' own
+vocabulary and adds no claim a theme did not make. Thinness is the discipline.
+Admission tests and the full spec: `.claude/rules/interpreters.md`.
+
+**THREE WINDOWS, never one constant** — news crawl (retrieval), print freshness
+(the run interval), and event co-occurrence (~3 days, market mechanics) are
+unrelated questions. `DAYS_BACK` once answered all three, making abstention
+behaviour depend silently on a BigQuery cost decision.
+
+Sources are tiered by *epistemic role* — tier 1 hard/primary (FRED, yfinance,
+central-bank RSS, published estimates), tier 2 noisy discovery (GDELT), tier 3
+cross-check (Wikipedia). Detail: `.claude/rules/retrieval.md`.
 
 ## Non-negotiables — these must never be forgotten mid-session
 
@@ -85,28 +131,49 @@ These are cross-cutting and safety-critical, so they live here.
   a free-form url/path/host/command parameter. Widening it must be deliberate.
 - **The model may choose WHICH of N pre-authorized destinations, never WHAT the
   destination is.** N is fixed before the model runs, from data it didn't
-  produce. This is what keeps two legs of the "lethal trifecta" structurally
-  absent rather than filtered.
+  produce. This keeps two legs of the "lethal trifecta" structurally absent
+  rather than filtered.
 - **FLAG, NEVER DROP.** Suspicious untrusted content is still shown to the model;
   the flag rides `tools_used[].result` and surfaces in `run.py` + Check A. A
   silently cleaned page looks identical to a genuinely clean one.
-- **Stage 4's report must load NO remote resources.** A remote image or link in a
-  rendered report is an exfiltration channel that fires when the *human* opens
-  it — the standard way injected content escapes an agent pipeline.
+- **The rendered summary must load NO remote resources.** A remote image or link
+  in a rendered report is an exfiltration channel that fires when the *human*
+  opens it — the standard way injected content escapes an agent pipeline.
+- **The RECORD migrates; everything else invalidates.** Saved runs and caches are
+  disposable frozen dumps, so a version mismatch regenerates them. The record
+  accumulates judgments that cannot be, so a shape change must MIGRATE it. This
+  is the one place `disposable-runs.md`'s rule inverts, and why the theme set
+  must be fixed before the record ships — a renamed theme orphans its history.
 - **Credential separation is structural.** `client.py` reads ONLY the two model
   keys; `article.py` must never import `gdelt.py`. Both would put every project
   secret into the paid process.
 - **Caps and spend limits live in code, never in the prompt**, and spend is
   bounded on REPORTED tokens, never an estimate.
-- **Buckets are a filing system, not an economic framework.** No aggregate
-  demand/supply split, no flow-of-funds, no reaction function as an object. Never
-  let them start being treated as a model of the economy.
-- **LLMs have MEMORISED pre-cutoff macro data.** Instructing them to respect
-  historical boundaries does not work, and masking does not work. So evaluating
-  interpreter *judgment* on historical snapshots is non-identified. Restrict eval
-  checks C/D to POST-CUTOFF snapshots and treat any pre-cutoff score as a
-  ceiling. Live runs are safe by construction — "run only when triggered" means
-  fresh data — so this bounds evaluation, not operation.
+- **Buckets file news; THEMES carry judgment. Never let buckets become the
+  economic framework.** If a theme starts being defined by which bucket feeds it,
+  the news taxonomy has quietly become the model of the economy again — which is
+  exactly what the two-structure split exists to prevent.
+- **READ, DON'T FORECAST.** Every structured field is a read of supplied
+  evidence; transmission logic goes in free text. A recession *probability* is a
+  forecast — report a published model's output as a fact about that model, never
+  form our own. Abstention is first-class, and in three distinct flavours:
+  "unchanged" (a finding), "too thin to tell" (an admission), "conflicting" (a
+  finding about the evidence). **Only two of the three are the model's**:
+  `unchanged` compares against a stored prior, so the Record sets it and the
+  desk never sees last week's read — that would anchor this week's.
+- **A STRUCTURED JUDGMENT MUST CITE A NUMBER, ON THE AXIS IT JUDGES**
+  (`benchmarks.yaml`'s per-measure `axis`) — the only control that bites on
+  memorised macro data, since no instruction prevents recall. Otherwise "tariffs
+  are inflationary" arrives from theory wearing a citation. **`importance` stays
+  the model's call**: level/persistence/breadth are its ingredients, not its
+  formula. Its grounds are checked, never its value.
+- **LLMs have MEMORISED pre-cutoff macro data**, and neither instructions nor
+  masking prevent recall — so evaluating *judgment* on historical snapshots is
+  non-identified. Restrict eval checks C/D to POST-CUTOFF snapshots; treat any
+  pre-cutoff score as a ceiling. Live runs are safe from lookahead on the DATA,
+  but NOT from memorised priors colouring a thin-evidence read — the quiet-week
+  case, and therefore the common one. Check C's placebo half tests exactly that,
+  so it bounds operation, not only evaluation.
 
 ## Where the rest lives
 
@@ -116,28 +183,58 @@ for every rule is in `DEVLOG.md`; only the rule lives in the file.
 | Rule file | Loads when working on |
 |---|---|
 | `retrieval.md` | `news/sources/**`, dedup, join — plus the data-source tiering |
-| `scoring.md` | `scoring.py` — z-score kinds, co-occurrence-never-causation |
-| `interpreters.md` | `news/interpreters/**` — two-pass design, caps, the stage-4 seam |
+| `scoring.md` | `scoring.py` — triage signals, co-occurrence-never-causation |
+| `interpreters.md` | `news/interpreters/**` — the three tiers, two-pass design, caps |
 | `untrusted-text.md` | `sanitize.py`, `article.py`, `tools.py`, `prompt.py` |
 | `disposable-runs.md` | `paths.py`, `join.py`, run entry points — version gates |
 | `economist-data.md` | `fred.py`, `news/config/**` — vintages, ragged edge, series ids |
 
+**THE THEME SET IS FROZEN** in `news/config/themes.yaml` (v3): eight base, two
+derived, one synthesis, each with a brief, frozen `state_slots` and its
+many-to-many bucket routing. `processing/themes.py` validates every id, scans
+every brief for market-participant framing, and assembles each theme's evidence.
+**The ids AND the state slots are the one-way doors** — the record keys history
+on both — and routing edges are not.
+
+**A STATE IS A LEVEL. Breadth is `measure_breadth`, direction is the impulse
+pair.** v2 encoded breadth into the growth and inflation state enums while the
+schema already carried a breadth field, so two mechanisms held one fact and
+nothing compared them — the deleted `invert` flag again. Where a published
+breadth measure exists it is routed and cited (`CFNAIDIFF`, the BLS employment
+diffusion, the NFCI subindexes, MCT's common-vs-sector-specific split).
+
+**`extra_states` gives ONE theme a SECOND frozen enum**, for states only
+meaningful as a pair: `trade_restriction` carries realised restriction beside
+announced policy, and `policy_stance` carries whether its call survives a
+different r\*. Splitting a pair across two themes would put it in two base desks
+that cannot see each other, so nobody could state the gap — which is the only
+reason to carry both. Same one-way door; every enum needs its own `cant_tell`,
+and `fixtures.judgment_abstains` must list every one or `run.py --self-test`
+fails.
+
+**ROUTE MEASURES GENEROUSLY — the test is "does this ANSWER the theme's
+question", not "is it related".** v1 made numbers exclusive and headlines shared,
+which is backwards, and left `expectations` holding four expectation series and
+no realised inflation. Sharing evidence does not break base-tier independence:
+that rule is about seeing another theme's READ. The real cost is false
+corroboration, so make the overlap VISIBLE (`shared_measures`; the synthesis must
+say when two agreeing reads cite one source), never hide the evidence.
+
 ## Documentation conventions
 
 Five jobs, and putting content in the wrong one is how docs rot. `CLAUDE.md` —
-durable facts + gotchas needed *every* session; keep under ~200 lines.
-`TODO.md` — what to do next; two lists only (`Next steps`, `Parked`).
-`DEVLOG.md` — append-only history; length is free. `OVERVIEW.md` —
-plain-language guide for a human. **`docs/` — the design specs**: what each
-product is, its flow, its data inventory, the tools to build, and the citations
-defending it. Living documents, updated as the design changes — unlike `DEVLOG`,
-which records what we decided and when. Each file states its own rules in its
-header; follow those.
-
-- `docs/product-1-landscape-monitor.md` — the ACTIVE product, in full
-- `docs/product-2-shadow-book.md` — DEFERRED; design preserved so it survives
-- `docs/evidence-base.md` — sources organised by the decision each defends,
-  including §E, evidence that cuts AGAINST the design
+durable facts + gotchas needed *every* session; keep under ~200 lines, so
+philosophy goes to `docs/` and only the operative rule stays here. `TODO.md` —
+what to do next, and where things stand; two lists only. `DEVLOG.md` —
+append-only history; length is free. `OVERVIEW.md` — plain-language guide for a
+human. **`docs/` — the design specs**, living documents updated as the design
+changes, unlike `DEVLOG` which records what we decided and when:
+`product-1-landscape-monitor.md` (ACTIVE product in full, philosophy §1),
+`product-2-shadow-book.md` (DEFERRED, preserved), `evidence-base.md` (sources by
+the decision each defends, §E = evidence AGAINST the design),
+`measure-calibration.md` (how every level, benchmark and change band was
+constructed — dated and versioned, so re-read the version before trusting a
+number). Each file states its own rules; follow those.
 
 Code documentation:
 - **Module docstring = what the file does and why it's shaped that way.** Modules
@@ -155,16 +252,9 @@ Code documentation:
 ## Process conventions
 
 - Build processing modules against small hand-built fixtures with known ground
-  truth first, then validate against real saved runs.
-- **Picking between two working algorithms needs real human-verified ground
-  truth**, not fixtures + eyeballing (`evaluate_dedup.py`). An LLM proposing
-  groupings for a human to *verify* is a legitimate shortcut. Metrics from the
-  same family the algorithms optimize (e.g. silhouette vs centroid distance) are
-  biased and don't count as independent validation.
+  truth first, then validate against real saved runs. **Choosing between two
+  working algorithms needs human-verified ground truth**, not fixtures +
+  eyeballing (`.claude/rules/scoring.md`).
 - The interpreter package must stay **independently importable** — no stage-2
   stack (spacy/bigquery/yfinance). `run.py --self-test` asserts this;
   `interpreters/fixtures.py` is the one deliberate, test-only exception.
-
-## Where things stand
-
-See `TODO.md`.

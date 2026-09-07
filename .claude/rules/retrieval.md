@@ -21,14 +21,67 @@ item is in `DEVLOG.md`; only the rule lives here.
 - **The prestige wires are absent from GDELT** (reuters/bloomberg/ft/wsj/nyt = 0
   rows; paywalled). The allowlist captures credible *republishers*. Watch
   geographic balance when adding sources — it skews to whatever GDELT crawls.
-- **`dedup.py`'s cost is spaCy `en_core_web_trf` NER**, not the merge loop. No
-  GPU path exists (Thinc has no Intel/XPU device).
+- **`dedup.py`'s cost was spaCy `en_core_web_trf` NER, not the merge loop —
+  measured at n≈225 and NOT re-verified since.** The phases scale differently:
+  NER is O(n), the leader loop is O(n × clusters), so at a 7-day window (n≈1800)
+  the ranking may have flipped. `leader_cluster_articles` records a phase profile
+  (`phase_profile()`, printed by `run.py`) — read it before optimising either.
+  No GPU path exists (Thinc has no Intel/XPU device).
 - **Rates live in FRED, not yfinance** — yfinance has no clean 2y, the most
   Fed-sensitive point.
+- **EVERY LEG IS TIMED AND EVERY LEG IS BOUNDED.** `run.py` prints each leg's
+  wall clock AS IT COMPLETES plus a sorted profile; a summary printed at the end
+  never arrives if you kill the run at minute thirty. The point is not speed —
+  this is weekly and triggered — it is that a slow run must be distinguishable
+  from a hung one. Leg timings stay on STDOUT, never in the snapshot: operational
+  data, not evidence.
+- **`fredapi` calls `urlopen(url)` — no timeout, no retry, no backoff**, and the
+  FRED legs are ~83 of a run's ~110 requests. Two COMPLEMENTARY controls, neither
+  sufficient alone: `_socket_timeout` bounds one HUNG request (process-global, so
+  it is installed and restored around the FRED calls only), and a wall-clock
+  deadline checked BETWEEN series bounds N SLOW ones. A read timeout resets per
+  operation and cannot bound a slow trickle — same distinction `published.py`
+  draws. Budgets are sized with headroom over a healthy leg, never to the last
+  measurement; a guard pinned to a good day aborts the Friday run.
+- **A BUDGET-TRUNCATED LEG RETURNS PARTIAL DATA THAT SAYS SO.** A skipped series
+  stays an entry carrying `SKIPPED_MARKER` on the same `error` key a real failure
+  uses, and `run.py` writes `partial: N series skipped` into `errors["fred"]`.
+  Failing the whole leg would discard the two-thirds that arrived; dropping the
+  rest silently is the FLAG-NEVER-DROP failure — a level that vanishes looks
+  identical to a measure that never had one.
+- **DO NOT RUN `benchmarks --refresh` IMMEDIATELY BEFORE `news.run`.** They share
+  one FRED key and one 120 req/min limit, and the refresh is the heavier of the
+  two (deep history for every percentile measure). Back to back, the snapshot's
+  FRED leg slows enough to hit its wall-clock budget and returns PARTIAL — a
+  correct outcome, loudly flagged, but a wasted run. Refresh well ahead of a
+  snapshot, or expect to repeat one.
+- **DO NOT PARALLELISE THE FRED FETCHES.** FRED allows 120 req/min per key, so
+  concurrency trades a latency problem for a rate-limit one, which is harder to
+  diagnose. It also bounds nothing — eight concurrent hung requests are still
+  hung — and at a weekly cadence the speedup buys nothing. Sequential-and-bounded.
+- **The release calendar is CACHED, and the two halves have different
+  lifetimes.** The series→release map never expires (CPI belongs to the CPI
+  release permanently — 18 of the leg's 29 requests existed to re-learn a
+  constant). Release DATES take a 30-day TTL: FRED publishes them ~12 months
+  ahead and the cache holds the whole future list, so `next_date` advances out of
+  cache with no request. An exhausted future list forces a refetch regardless of
+  TTL, or a long TTL empties the calendar instead of showing a stale date. The
+  TTL is only acceptable because the calendar is a watchlist hint — **do not
+  reuse it for anything a judgment rests on.**
 - **Fix the retrieval window, not the analysis window.** Fetch ~2y + a standard
-  ladder; keep raw `history` so any custom window/z-score is computable later.
+  ladder; keep raw `history` so any custom window is computable later.
   Which horizon is "the story" is stage 3's call, never retrieval's.
-- Shared price math (`compute_horizon_ladder`, `_as_of`, `compute_move_zscore`)
+- **`compute_move_zscore` and `_ewma_vol` ARE DORMANT — no production caller, on
+  purpose.** They measure a move against the instrument's own recent volatility,
+  i.e. its distance from what was already PRICED. That is Product 2's question;
+  Product 1 judges on level, persistence and breadth, so stage 2 stopped calling
+  them and prices now reach the desk only as benchmarked levels. **Re-wiring them
+  into `scoring.py` is a decision, not a fix** — read `.claude/rules/scoring.md`
+  first. They stay because Product 2 will want them and because a |z| near 8 is a
+  plausible future data-QC check (a garbled or stale series, not news);
+  `market.py`'s own `__main__` is their only caller and keeps them honest.
+  See DEVLOG 2026-08-18.
+- Shared price math (`compute_horizon_ladder`, `_as_of`)
   lives in `market.py` and is reused by `fred.py`. **Scope limit: stage 2 only** —
   `interpreters/tools.py` redoes it pandas-free on purpose, because importing
   `market.py` would drag pandas+yfinance into the paid process.

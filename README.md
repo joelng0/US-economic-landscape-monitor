@@ -3,29 +3,47 @@
 An agentic macroeconomic tracker. One shared retrieval and interpretation
 pipeline feeds two products that diverge only at the consumer end.
 
-**Product 1 — the economic landscape monitor.** *Active.* An economist's read of
-what the economy is doing: data releases in context, central-bank tracking,
-economically-filtered geopolitics, and a rolling record of how the picture
-changed. It reads market prices as *information about the economy* — breakevens
-for expectations anchoring, the curve for the expected policy path, spreads for
-financing conditions — and never hunts mispricings.
+**Product 1 — the economic landscape monitor.** *Active.* A weekly read of what
+the economy is doing: every tracked measure against its own history and an
+explicit benchmark, plus what no indicator has registered yet. The object of
+analysis is the economy — market prices are instruments for measuring it
+(breakevens for expectations anchoring, the curve for the expected policy path,
+spreads for financing conditions), never a definition of importance.
+**Auditable, not accurate**: the narrative is not scoreable, but the levels and
+transitions are, and what was claimed and when is a matter of record.
 
 **Product 2 — the shadow book.** *Deferred* until Product 1 ships. A market
 participant's scored prediction journal against a priced baseline.
 
-**Design principle: run only when triggered. No background polling.**
+**Design principle: run only when triggered. No background polling.** Cadence is
+weekly, Friday.
 
 ## Status
 
+Four stages. A stage boundary exists only where output *persists* or crosses a
+cost boundary.
+
 | Stage | What it does | State |
 |---|---|---|
-| 1. Orchestrator | decide what matters today | not built |
-| 2. Retrieval + processing | fetch, cluster, join, score → one snapshot | **complete** |
-| 3. Interpreter sub-agents | one specialist LLM per bucket → structured judgment | **complete**, live-verified |
-| 4. Synthesis | fuse the seven reads into a landscape assessment | next |
-| 5. Persistent state | rolling themes: what changed, when, and why | next — *this is the actual product* |
+| 1. Retrieve | sources → the raw legs | **complete**; extending |
+| 2. Measure | levels against benchmarks, triage, theme routing → one snapshot | clustering and join **complete**; the levels layer is the central gap |
+| 3. Interpret | 8 base themes → 2 derived → 1 synthesis, each a structured judgment | **complete** as buckets, live-verified; being re-pointed to themes |
+| 4. Record | the durable register: each read, its date, its evidence | not built — the only irregenerable artifact here |
 
-Stages 1–3 are shared by both products; the split happens after stage 3.
+**Render is a view over Interpret and the Record, not a stage** — the Friday
+summary regenerates from the interpretations plus the record. The trigger is a
+person or
+a cron line, not an orchestrator.
+
+Stages 1–2 and stage 3's *research* pass are shared by both products. The fork is
+**inside stage 3**, at the judgment pass: gathering evidence is product-neutral,
+but an economist's read and a priced-vs-mispriced read are different judgments
+over the same evidence.
+
+**Two structures, not one.** *Buckets* file the news — a retrieval routing
+problem. *Themes* carry the judgment — the economic questions tracked over time,
+connected to buckets many-to-many. Collapsing them is how a news taxonomy quietly
+becomes a model of the economy.
 
 ## Quickstart
 
@@ -61,9 +79,9 @@ python -m news.interpreters.run --self-test
 ## Costs
 
 Step 3 is free. **Step 4 spends money** — it calls two paid model providers, so
-it lives behind its own command with a y/N gate, per-pass and per-run token
-ceilings, and a per-bucket tool-call cap. A typical run is well under 100k
-tokens across seven buckets. Caps live in code, never in the prompt.
+it lives behind its own command with a y/N gate, per-pass, per-tier and per-run
+token ceilings, and a per-theme tool-call cap. A full run over the eleven themes
+is ~250k tokens and ~13 minutes. Caps live in code, never in the prompt.
 
 Stage 2 queries GDELT's multi-terabyte BigQuery mirror under the free Sandbox
 tier. Queries always filter on the partition column; a run reports its bytes
@@ -92,6 +110,9 @@ older file working. Both directories are gitignored.
 | File | Job |
 |---|---|
 | `OVERVIEW.md` | **Start here.** Plain-language guide to the pipeline, for a person |
+| `docs/product-1-landscape-monitor.md` | The active product in full — philosophy, themes, data inventory |
+| `docs/product-2-shadow-book.md` | Deferred; design preserved so it survives |
+| `docs/evidence-base.md` | Sources by the decision each defends, including §E — evidence *against* the design |
 | `CLAUDE.md` | Durable facts and gotchas an LLM needs every session |
 | `TODO.md` | What to do next — `Next steps` and `Parked`, nothing else |
 | `DEVLOG.md` | Append-only history: debugging journeys, evidence, decisions |

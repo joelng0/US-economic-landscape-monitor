@@ -9,13 +9,12 @@
 # here and down-ranked later by scoring.py.
 #
 # Keys are domains as GDELT reports them in SourceCommonName. The filter
-# normalizes via news.sources.gdelt._normalize_domain (lowercase + strip a
-# leading "www." prefix) -- match that form here.
+# normalizes via source_tiers._normalize_domain (lowercase, strip a leading
+# "www.") -- match that form here.
 #
-# Prestige wires/paywalled majors (reuters/bloomberg/ft/wsj/nyt/economist)
-# are kept in tier_1 even though GDELT doesn't index them under their own
-# domain (paywalled/robots-blocked) -- documented intent, not dead weight;
-# see DEVLOG.md 2026-07-21.
+# Prestige wires and paywalled majors (reuters/bloomberg/ft/wsj/nyt/economist)
+# stay in tier_1 even though GDELT does not index them under their own domain.
+# Documented intent, not dead weight -- do not prune them.
 
 default_weight: 0.45          # scoring fallback for any unlisted domain (only
                               # relevant in a hypothetical soft/no-filter mode;
@@ -30,16 +29,13 @@ allowlist_tiers:
   - tier_3
 
 tiers:
-  tier_primary:   # PRIMARY SOURCE — central-bank / government domains. Added
-                  # 2026-07-22 with the cbank_rss leg. These are the ground-
-                  # truth issuers (the Fed/ECB statement itself), not reporters
-                  # of it. GDELT almost never carries them under their own
-                  # domain (gov sites aren't news-crawled), so on the allowlist
+  tier_primary:   # PRIMARY SOURCE — central-bank / government domains: the
+                  # ground-truth issuers, not reporters of them. GDELT rarely
+                  # carries gov sites under their own domain, so on the allowlist
                   # this is a near-no-op; its real consumer is scoring.py's
-                  # future "primary-source origin" signal (the top credibility
-                  # rung) and the always-included cbank_rss items. Extend with
-                  # bankofengland.co.uk / boj.or.jp / bls.gov / bea.gov /
-                  # treasury.gov as those legs get built.
+                  # primary-source signal and the always-included cbank_rss items.
+                  # Extend with bankofengland.co.uk / bls.gov / bea.gov as legs
+                  # get built.
     weight: 1.0
     domains:
       - federalreserve.gov
@@ -90,8 +86,7 @@ tiers:
       - seekingalpha.com
 
   tier_3:      # sector / regional financial desks + primary-source PR wires.
-               # India is curated to its two strongest financial desks only
-               # (general-news portals excluded -- see DEVLOG.md 2026-07-21).
+               # India curated to its two strongest financial desks only.
     weight: 0.55
     domains:
       - livemint.com

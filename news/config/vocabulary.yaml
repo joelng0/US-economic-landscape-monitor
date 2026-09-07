@@ -1,0 +1,1076 @@
+# vocabulary.yaml — the controlled words, and the arithmetic that picks them.
+#
+# DETERMINISTIC ON PURPOSE. The word is computed here, not chosen by the model,
+# so "moderate" means one thing across editions. NEVER A Z-BAND: conditional vol
+# is regime-varying, so a z-band would make "moderate" a different absolute
+# magnitude in calm and turbulent months. Bands are in the measure's OWN units.
+#
+# BANDS ARE PER MEASURE (`measures:` below), on that measure's own |change| at
+# the horizon it reads. There are no unit-family bands: a family is a SCALE, not
+# a concept, and one can hold several scales and several horizons at once, so a
+# shared ladder silently gives one measure another's yardstick. The comparability
+# that matters is ACROSS TIME FOR ONE MEASURE, not across measures in one edition.
+#
+# Unit families survive only for `position.by_distance`, where they are the right
+# key: a signed distance from a benchmark is read in the level's own points.
+#
+# TWO QUESTIONS, NEVER ONE LADDER. *Can we tell it moved?* is the deadband,
+# sourced from the publisher's own uncertainty where stated — a change inside a
+# confidence interval is not small but unsignable, and gets its own word. *Is it
+# a big move?* is the magnitude ladder, against the measure's own history.
+#
+# ONE-WAY DOOR. Changing a band edge rewrites past editions. Bump `version` and
+# record the reason in DEVLOG.
+
+version: 10
+
+# --- Shared CHANGE words: how it moved -----------------------------------
+# Direction and magnitude are shared across every theme, so a word means one
+# thing everywhere. Only the STATE words below are per-theme.
+
+direction:
+  # `indistinguishable` is NOT a synonym for flat. Flat is a FINDING: it did not
+  # move. Indistinguishable is an ADMISSION: the publisher's interval covers
+  # zero, so we cannot say. Merging them asserts a fact we lack.
+  words:
+    up: rising
+    down: falling
+    flat: flat
+    indistinguishable: "not distinguishable from zero"
+
+# --- PER-MEASURE change bands --------------------------------------------
+# One entry per measure that renders a change line. THERE IS NO FALLBACK: a
+# measure with a `change_from` and no entry here has no bands, and a levels.py
+# self-test fails rather than letting it inherit somebody else's scale.
+#
+#   horizon    the `change_from` path this calibration describes. MUST match
+#              benchmarks.yaml — an interval or a percentile is only valid
+#              against a change over the same span. A self-test asserts it;
+#              nothing else would catch the mismatch.
+#   deadband   below this |change| the word is `flat`, or `indistinguishable`
+#              when `uncertainty.kind` is a published one.
+#   magnitude  [upper_edge, word], last edge null.
+#
+# METHOD. Deadband: the publisher's uncertainty where published, else p10 of
+# |change| (keeping "flat" a ~10% finding), floored at half the reporting
+# increment so a minimum observable move is never called flat. Edges: p50/p75/p90
+# at that horizon. 2020-21 excluded — the pandemic tail otherwise sets the top
+# edge for every series that lived through it.
+
+measures:
+
+  # CFNAI reads a ONE-month change and the NFCI series a TWELVE-month one, so
+  # their edges cannot be shared despite identical units.
+
+  CFNAI:
+    horizon: change.abs
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.05
+    magnitude:
+      - [0.31, slight]
+      - [0.50, modest]
+      - [0.77, moderate]
+      - [null, substantial]
+
+  NFCI:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.03
+    magnitude:
+      - [0.17, slight]
+      - [0.32, modest]
+      - [0.60, moderate]
+      - [null, substantial]
+
+  ANFCI:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.03
+    magnitude:
+      - [0.22, slight]
+      - [0.43, modest]
+      - [0.82, moderate]
+      - [null, substantial]
+
+  NFCICREDIT:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.025
+    magnitude:
+      - [0.18, slight]
+      - [0.35, modest]
+      - [0.62, moderate]
+      - [null, substantial]
+
+  # Far wider than its siblings, so the subindexes cannot share a ladder either.
+  NFCILEVERAGE:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.10
+    magnitude:
+      - [0.49, slight]
+      - [0.80, modest]
+      - [1.48, moderate]
+      - [null, substantial]
+
+  NFCIRISK:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.02
+    magnitude:
+      - [0.15, slight]
+      - [0.31, modest]
+      - [0.61, moderate]
+      - [null, substantial]
+
+  # --- the `pp` group: three horizons, and scales an order of magnitude apart ---
+
+  CORESTICKM159SFRBATL:
+    horizon: changes.3m.abs
+    window: "1990-2026 ex 2020-21, 3-month change"
+    deadband: 0.025
+    magnitude:
+      - [0.15, slight]
+      - [0.28, modest]
+      - [0.44, moderate]
+      - [null, substantial]
+
+  # A 1-month ANNUALISED rate, and by far the widest of the inflation measures.
+  MEDCPIM158SFRBCLE:
+    horizon: changes.3m.abs
+    window: "1990-2026 ex 2020-21, 3-month change"
+    deadband: 0.12
+    magnitude:
+      - [0.62, slight]
+      - [1.11, modest]
+      - [1.60, moderate]
+      - [null, substantial]
+
+  PCETRIM12M159SFRBDAL:
+    horizon: changes.3m.abs
+    window: "1990-2026 ex 2020-21, 3-month change"
+    deadband: 0.02
+    magnitude:
+      - [0.11, slight]
+      - [0.19, modest]
+      - [0.32, moderate]
+      - [null, substantial]
+
+  A822RY2Q224SBEA:
+    horizon: changes.12m.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.09
+    magnitude:
+      - [0.47, slight]
+      - [0.77, modest]
+      - [1.14, moderate]
+      - [null, substantial]
+
+  A823RY2Q224SBEA:
+    horizon: changes.12m.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.06
+    magnitude:
+      - [0.32, slight]
+      - [0.62, modest]
+      - [0.89, moderate]
+      - [null, substantial]
+
+  A829RY2Q224SBEA:
+    horizon: changes.12m.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.05
+    magnitude:
+      - [0.24, slight]
+      - [0.37, modest]
+      - [0.54, moderate]
+      - [null, substantial]
+
+  # Reported to a tenth, so the deadband is half an increment: an exactly-flat
+  # reading reads flat while a minimum observable move still gets a direction.
+  # Edges sit BETWEEN representable values for the same reason.
+  JTSQUR:
+    horizon: yoy.abs
+    window: "2001-2026 ex 2020-21, 12-month change"
+    deadband: 0.05
+    magnitude:
+      - [0.15, slight]
+      - [0.25, modest]
+      - [0.45, moderate]
+      - [null, substantial]
+
+  LNS12300060:
+    horizon: yoy.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.05
+    magnitude:
+      - [0.55, slight]
+      - [0.85, modest]
+      - [1.25, moderate]
+      - [null, substantial]
+
+  MICH:
+    horizon: yoy.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.05
+    magnitude:
+      - [0.35, slight]
+      - [0.75, modest]
+      - [1.55, moderate]
+      - [null, substantial]
+
+  SAHMREALTIME:
+    horizon: yoy.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.03
+    magnitude:
+      - [0.14, slight]
+      - [0.44, modest]
+      - [1.24, moderate]
+      - [null, substantial]
+
+  TCU:
+    horizon: yoy.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.20
+    magnitude:
+      - [1.35, slight]
+      - [2.30, modest]
+      - [3.85, moderate]
+      - [null, substantial]
+
+  # NO PUBLISHED CI APPLIES HERE, a statement about the HORIZON: BLS's interval
+  # covers the MONTHLY change and this measure reads the 12-month one.
+  UNRATE:
+    horizon: yoy.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 0.05
+    uncertainty:
+      kind: none_published
+      note: >-
+        BLS publishes a 90% confidence interval of about +/-0.2pp for the
+        one-month change in the unemployment rate; it does not cover the
+        12-month change read here. Read the level against u* first.
+    magnitude:
+      - [0.55, slight]
+      - [0.85, modest]
+      - [1.35, moderate]
+      - [null, substantial]
+
+  WEI:
+    horizon: yoy.abs
+    window: "2009-2026 ex 2020-21, 12-month change"
+    deadband: 0.12
+    magnitude:
+      - [0.73, slight]
+      - [1.79, modest]
+      - [4.40, moderate]
+      - [null, substantial]
+
+  # THE CASE THE UNCERTAINTY BLOCK EXISTS FOR: BLS's interval on the monthly
+  # payroll change is wide enough that a typical print cannot be signed.
+  PAYEMS:
+    horizon: change.abs
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 122.0
+    uncertainty:
+      kind: sampling_ci_90
+      value: 122.0
+      units: count_k
+      source: "BLS Employment Situation, 90% confidence interval on the over-the-month change"
+    magnitude:
+      - [185.0, slight]
+      - [270.0, modest]
+      - [340.0, moderate]
+      - [null, substantial]
+
+  # --- the `bp` group: rates and spreads, ALL CALIBRATED IN BASIS POINTS ---
+  # `_change_words` rescales pp -> bp before the band lookup, so edges written in
+  # percentage points here would be wrong by 100x and still look plausible.
+
+  DGS2:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 9.0
+    magnitude:
+      - [70.0, slight]
+      - [145.0, modest]
+      - [220.0, moderate]
+      - [null, substantial]
+
+  DGS5:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 13.0
+    magnitude:
+      - [70.0, slight]
+      - [118.0, modest]
+      - [175.0, moderate]
+      - [null, substantial]
+
+  DGS10:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 13.0
+    magnitude:
+      - [62.0, slight]
+      - [100.0, modest]
+      - [140.0, moderate]
+      - [null, substantial]
+
+  DGS30:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 8.0
+    magnitude:
+      - [45.0, slight]
+      - [83.0, modest]
+      - [120.0, moderate]
+      - [null, substantial]
+
+  # TIPS-DERIVED, WINDOW STARTS 2010. The instrument's early years carry a
+  # liquidity premium reaching ~100bp, and in 2008-09 breakevens collapsed on
+  # funding stress while survey expectations were unchanged -- moves in the TIPS
+  # market, not in expectations. See DEVLOG 2026-08-14.
+
+  DFII5:
+    horizon: changes.1y.abs
+    window: "2010-2026 ex 2020-21, 12-month change"
+    deadband: 14.0
+    magnitude:
+      - [54.0, slight]
+      - [87.0, modest]
+      - [137.0, moderate]
+      - [null, substantial]
+
+  DFII10:
+    horizon: changes.1y.abs
+    window: "2010-2026 ex 2020-21, 12-month change"
+    deadband: 9.0
+    magnitude:
+      - [44.0, slight]
+      - [85.0, modest]
+      - [127.0, moderate]
+      - [null, substantial]
+
+  T5YIE:
+    horizon: changes.1y.abs
+    window: "2010-2026 ex 2020-21, 12-month change"
+    deadband: 5.0
+    magnitude:
+      - [26.0, slight]
+      - [42.0, modest]
+      - [61.0, moderate]
+      - [null, substantial]
+
+  T10YIE:
+    horizon: changes.1y.abs
+    window: "2010-2026 ex 2020-21, 12-month change"
+    deadband: 4.0
+    magnitude:
+      - [22.0, slight]
+      - [35.0, modest]
+      - [52.0, moderate]
+      - [null, substantial]
+
+  T5YIFR:
+    horizon: changes.1y.abs
+    window: "2010-2026 ex 2020-21, 12-month change"
+    deadband: 3.0
+    magnitude:
+      - [20.0, slight]
+      - [35.0, modest]
+      - [53.0, moderate]
+      - [null, substantial]
+
+  # The 3m leg tracks policy directly, so this spread moves considerably more
+  # than the 2s10s -- they cannot share edges.
+  T10Y2Y:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 8.0
+    magnitude:
+      - [50.0, slight]
+      - [90.0, modest]
+      - [126.0, moderate]
+      - [null, substantial]
+
+  T10Y3M:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 17.0
+    magnitude:
+      - [82.0, slight]
+      - [126.0, modest]
+      - [183.0, moderate]
+      - [null, substantial]
+
+  # Fed staff research output, not an official release: the history itself is
+  # revisable, so these edges describe the current vintage.
+  THREEFYTP10:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 5.0
+    magnitude:
+      - [25.0, slight]
+      - [48.0, modest]
+      - [67.0, moderate]
+      - [null, substantial]
+
+  BAA10Y:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 7.0
+    magnitude:
+      - [34.0, slight]
+      - [57.0, modest]
+      - [94.0, moderate]
+      - [null, substantial]
+
+  # THREE-YEAR WINDOWS, and the only two here calibrated on a period containing
+  # no credit event -- FRED serves a rolling ~3y of the ICE OAS series. The top
+  # band is therefore a LOW bar: a real credit widening clears it many times
+  # over. `BAA10Y` carries the long history and the position read.
+  BAMLC0A0CM:
+    horizon: changes.1y.abs
+    window: "2023-2026, 12-month change (FRED's full rolling window)"
+    deadband: 2.0
+    magnitude:
+      - [14.0, slight]
+      - [24.0, modest]
+      - [31.0, moderate]
+      - [null, substantial]
+
+  BAMLH0A0HYM2:
+    horizon: changes.1y.abs
+    window: "2023-2026, 12-month change (FRED's full rolling window)"
+    deadband: 6.0
+    magnitude:
+      - [40.0, slight]
+      - [73.0, modest]
+      - [121.0, moderate]
+      - [null, substantial]
+
+  # PMMS changed basis in Nov 2022, from a lender survey to submitted loan
+  # applications. Freddie Mac targets continuity with the historical rates, so
+  # the window spans the change rather than splitting at it.
+  MORTGAGE30US:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 10.0
+    magnitude:
+      - [57.0, slight]
+      - [97.0, modest]
+      - [132.0, moderate]
+      - [null, substantial]
+
+  # DEADBAND IS HALF A POLICY INCREMENT, not a percentile. Policy moves in 25bp
+  # steps, so a 12-month change under 12.5bp is technical drift in the effective
+  # rate and means policy did not move -- an economic statement a p10 of 4bp
+  # would not have made.
+  DFF:
+    horizon: changes.1y.abs
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 12.5
+    magnitude:
+      - [74.0, slight]
+      - [164.0, modest]
+      - [263.0, moderate]
+      - [null, substantial]
+
+  # --- the regional manufacturing surveys ---
+  # Both ask respondents to compare with a MONTH AGO, so the level is itself a
+  # diffusion of changes and this line is a second difference. Kept because
+  # reading these indices as an activity level is the entrenched convention --
+  # the SLOOS pair, where it is not, carries no change line at all.
+  #
+  # Deadbands are p10 with nothing published to prefer. Note that both surveys
+  # run a few hundred respondents, so sampling noise plausibly exceeds a p10
+  # move; neither publisher states an interval, and estimating one here would be
+  # building. See DEVLOG 2026-08-14.
+
+  GACDFSA066MSFRBPHI:
+    horizon: change.abs
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 1.1
+    magnitude:
+      - [6.3, slight]
+      - [10.6, modest]
+      - [16.0, moderate]
+      - [null, substantial]
+
+  GACDISA066MSFRBNY:
+    horizon: change.abs
+    window: "2001-2026 ex 2020-21, monthly change"
+    deadband: 1.1
+    magnitude:
+      - [6.6, slight]
+      - [11.6, modest]
+      - [16.1, moderate]
+      - [null, substantial]
+
+  # --- CPI and PCE: monthly inflation, in PERCENTAGE POINTS of m/m ---
+  # Every deadband is floored at 0.05 -- half the 0.1pp increment these releases
+  # are reported and discussed in. The four are not one scale: headline CPI's p90
+  # is 0.51 against core PCE's 0.33.
+  #
+  # CPIAUCSL's deadband is the only PUBLISHED one here: BLS states a 0.03
+  # standard error on the 1-month percent change, so 2 SE is 0.06. It covers
+  # SAMPLING error in the price sample only -- not seasonal adjustment, which
+  # these seasonally adjusted series carry on top. BLS publishes the same table
+  # by expenditure category, so a core figure exists and should replace
+  # CPILFESL's percentile if it can be read. BEA publishes no standard error for
+  # PCE at all.
+
+  CPIAUCSL:
+    horizon: change.pct
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.06
+    uncertainty:
+      kind: sampling_ci_95
+      value: 0.06
+      units: pct_mom
+      source: "BLS CPI technical note: 0.03 standard error on the 1-month percent change, sampling error only"
+    magnitude:
+      - [0.23, slight]
+      - [0.34, modest]
+      - [0.51, moderate]
+      - [null, substantial]
+
+  CPILFESL:
+    horizon: change.pct
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.08
+    magnitude:
+      - [0.20, slight]
+      - [0.26, modest]
+      - [0.35, moderate]
+      - [null, substantial]
+
+  # PCE HISTORY IS REVISABLE, and a known revision is pending: BEA's September
+  # 2026 annual revision changes the portfolio-management, legal-services and
+  # software deflators back to 2021, worth roughly -0.1pp on core y/y. These
+  # bands are cut from the pre-revision vintage; recut them once it lands.
+  PCEPI:
+    horizon: change.pct
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.05
+    magnitude:
+      - [0.18, slight]
+      - [0.29, modest]
+      - [0.40, moderate]
+      - [null, substantial]
+
+  PCEPILFE:
+    horizon: change.pct
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.07
+    magnitude:
+      - [0.16, slight]
+      - [0.23, modest]
+      - [0.33, moderate]
+      - [null, substantial]
+
+  # --- the quantity series: YEAR-OVER-YEAR PERCENT ---
+  # These span very different scales -- capital-goods orders' p90 is 14.7 against
+  # continuing claims' 35.0 -- so one ladder cannot serve them.
+  #
+  # ONLY HOUST HAS A PUBLISHED INTERVAL. Census attaches a 90% CI to housing
+  # STARTS and none to building PERMITS, in every release checked: permits come
+  # from a cut-off canvass of permit-issuing places, not a sample. Claims are
+  # administrative counts of claims actually filed, so they have no sampling
+  # error either -- they are revised instead. CPS and JOLTS both publish
+  # intervals, but for the MONTHLY change, and these rows render the 12-month
+  # one, so neither may be attached.
+
+  # NOMINAL DOLLARS: the year-over-year percent carries goods price inflation as
+  # well as volume, so a high reading is not by itself stronger demand. 2025-26
+  # tariff front-running also sits inside this window.
+  BOPGIMP:
+    horizon: yoy.pct
+    window: "1992-2026 ex 2020-21, 12-month change"
+    deadband: 1.9
+    magnitude:
+      - [8.6, slight]
+      - [14.6, modest]
+      - [19.6, moderate]
+      - [null, substantial]
+
+  NEWORDER:
+    horizon: yoy.pct
+    window: "1992-2026 ex 2020-21, 12-month change"
+    deadband: 1.3
+    magnitude:
+      - [6.0, slight]
+      - [10.5, modest]
+      - [14.7, moderate]
+      - [null, substantial]
+
+  # Weekly, so the year-over-year change is a 52-WEEK one and the observations
+  # overlap heavily. Percentiles describe the series as rendered, which is what
+  # the word has to match; they are not independent draws.
+  ICSA:
+    horizon: yoy.pct
+    window: "1990-2026 ex 2020-21, 52-week change"
+    deadband: 1.8
+    magnitude:
+      - [8.5, slight]
+      - [15.3, modest]
+      - [26.7, moderate]
+      - [null, substantial]
+
+  CCSA:
+    horizon: yoy.pct
+    window: "1990-2026 ex 2020-21, 52-week change"
+    deadband: 2.1
+    magnitude:
+      - [9.3, slight]
+      - [17.2, modest]
+      - [35.0, moderate]
+      - [null, substantial]
+
+  # THE DEADBAND EXCEEDS THE MEDIAN MOVE, so the ladder is cut on the
+  # distribution CONDITIONAL on clearing it -- unconditional p50/p75 (9.2/16.9)
+  # would put two of four words below the deadband, permanently unreachable.
+  # Two thirds of year-over-year readings land inside Census's own interval, and
+  # saying so is the finding, not a defect in the series.
+  HOUST:
+    horizon: yoy.pct
+    window: "1990-2026 ex 2020-21, 12-month change, conditional on clearing the interval"
+    deadband: 13.9
+    uncertainty:
+      kind: sampling_ci_90
+      value: 13.9
+      units: pct_quantity
+      source: "Census New Residential Construction, 90% CI on the year-earlier percent change (median of the eight most recent releases; observed 9.9-15.3)"
+    magnitude:
+      - [21.9, slight]
+      - [31.2, modest]
+      - [41.4, moderate]
+      - [null, substantial]
+
+  # NO published interval, unlike starts. The Building Permits Survey moved from
+  # a representative sample to a cut-off canvass with January 2022 data, so the
+  # basis changes inside this window.
+  PERMIT:
+    horizon: yoy.pct
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 1.3
+    magnitude:
+      - [8.1, slight]
+      - [16.2, modest]
+      - [28.0, moderate]
+      - [null, substantial]
+
+  # Units, not dollars, so no nominal drift -- and its range is genuinely
+  # narrower than the housing series it used to share a ladder with.
+  TOTALSA:
+    horizon: yoy.pct
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 1.0
+    magnitude:
+      - [5.5, slight]
+      - [10.1, modest]
+      - [15.2, moderate]
+      - [null, substantial]
+
+  JTSJOL:
+    horizon: yoy.pct
+    window: "2001-2026 ex 2020-21, 12-month change"
+    deadband: 2.9
+    magnitude:
+      - [12.0, slight]
+      - [18.9, modest]
+      - [27.2, moderate]
+      - [null, substantial]
+
+  # A COUNT of unemployed persons. Read beside UNRATE, not instead of it: the
+  # count moves with the labour force, so it can rise while the rate is flat.
+  UNEMPLOY:
+    horizon: yoy.pct
+    window: "1990-2026 ex 2020-21, 12-month change"
+    deadband: 2.5
+    magnitude:
+      - [8.6, slight]
+      - [13.1, modest]
+      - [24.4, moderate]
+      - [null, substantial]
+
+  # --- the dollar, sentiment, and two breadth counts -------------------------
+  # None has a published interval on the horizon it renders, for four unrelated
+  # reasons, so all four take percentile deadbands and each says why.
+
+  # An observed exchange-rate index is not a sample, so there is no sampling
+  # error. Percentiles are of DAILY observations of an overlapping 365-day
+  # change, so they are not independent draws -- month-end and quarter-end
+  # subsamples give the same edges to ~0.3pp, so the overlap inflates n without
+  # moving the shape. Window starts 2007 because DTWEXBGS begins 2006; the
+  # discontinued DTWEXB is differently composed, so splicing it on to reach 1995
+  # would be building an index rather than consuming one.
+  DTWEXBGS:
+    horizon: changes.1y.pct
+    window: "2007-2026 ex 2020-21, 365-day change, daily observations"
+    deadband: 0.8
+    magnitude:
+      - [4.0, slight]
+      - [7.4, modest]
+      - [10.8, moderate]
+      - [null, substantial]
+
+  # MICHIGAN PUBLISHES AN INTERVAL FOR A PERCENTAGE, NOT FOR THE INDEX. The data
+  # book's sampling-error table is keyed by the size of a percentage response;
+  # composing the five components into an index interval would be building one.
+  # A "4.8 points at 95%" minimum significant monthly change is widely quoted for
+  # this index but appears in no primary release checked, and an `uncertainty`
+  # block asserts the PUBLISHER's number -- a secondhand one there is worse than
+  # none. So this deadband is tighter than the survey's true noise; TODO 0c.
+  UMCSENT:
+    horizon: change.abs
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.5
+    magnitude:
+      - [2.4, slight]
+      - [4.3, modest]
+      - [7.0, moderate]
+      - [null, substantial]
+
+  # A count of signs over 85 frozen components, not a sample, so there is no
+  # sampling error to publish. Reported to two decimals, so the 0.02 deadband is
+  # two increments -- comfortably above the half-increment floor.
+  CFNAIDIFF:
+    horizon: change.abs
+    window: "1990-2026 ex 2020-21, monthly change"
+    deadband: 0.02
+    magnitude:
+      - [0.09, slight]
+      - [0.16, modest]
+      - [0.22, moderate]
+      - [null, substantial]
+
+  # COUNTS THE 50 STATES AND DC, so the series moves in steps of 100/102 = 0.98
+  # points and nothing smaller is observable. The deadband is one step: a single
+  # state crossing between rising and unchanged is the minimum move, and calling
+  # it a direction reads one state as a national turn. p10 of |change| lands on
+  # the same 1.0, so the two methods agree.
+  SMS00000000000000022:
+    horizon: changes.3m.abs
+    window: "1991-2026 ex 2020-21, 3-month change"
+    deadband: 1.0
+    magnitude:
+      - [7.8, slight]
+      - [14.7, modest]
+      - [24.5, moderate]
+      - [null, substantial]
+
+
+# --- POSITION: where the level sits against its benchmark ----------------
+# Two ladders, one per benchmark family. Both produce the same five slots, which
+# the per-theme state words below rename:
+#   far_below · below · at · above · far_above
+
+position:
+  # For percentile benchmarks. Edges are percentile ranks.
+  by_percentile:
+    - [10, far_below]
+    - [30, below]
+    - [70, at]
+    - [90, above]
+    - [null, far_above]
+
+  # For target / neutral / published / threshold benchmarks. Edges are SIGNED
+  # distance (level minus benchmark), in POINTS of the level's own unit. Hence
+  # `pp` not `pct`: `pct` names a RELATIVE percent change in `magnitude`, and one
+  # name across two dimensions is how a unit bug hides. `pct_yoy`/`pct_mom` keep
+  # their names to identify the level's nature; their edges are still points.
+  by_distance:
+    pct_yoy:
+      - [-1.00, far_below]
+      - [-0.30, below]
+      - [0.30, at]
+      - [1.00, above]
+      - [null, far_above]
+    pp:
+      - [-1.00, far_below]
+      - [-0.25, below]
+      - [0.25, at]
+      - [1.00, above]
+      - [null, far_above]
+    # r* ONLY. Its estimates carry standard errors over a point, so a 30bp gap
+    # is not "restrictive"; wider bands make the word survive that uncertainty.
+    # u* is contested but not on this scale, so it is not given the same.
+    pp_rstar:
+      - [-1.50, far_below]
+      - [-0.50, below]
+      - [0.50, at]
+      - [1.50, above]
+      - [null, far_above]
+    index_sd:
+      - [-1.00, far_below]
+      - [-0.35, below]
+      - [0.35, at]
+      - [1.00, above]
+      - [null, far_above]
+    index:
+      - [-10.0, far_below]
+      - [-3.0, below]
+      - [3.0, at]
+      - [10.0, above]
+      - [null, far_above]
+    # (v5) RECALIBRATED from +-0.10/+-0.30 against V/U, 2000-2026. The old edges
+    # were written before the measure existed, and they collapsed everything
+    # below 0.70 into `far_below`: V/U's MEDIAN over the period is 0.64, so the
+    # median labour market would have been reported as "substantial slack", and
+    # 2010's 0.2 would have been indistinguishable from 2019's 0.8. Widened so
+    # the five slots actually span the range the series occupies (0.15 to 2.04).
+    ratio:
+      - [-0.65, far_below]
+      - [-0.30, below]
+      - [0.30, at]
+      - [0.65, above]
+      - [null, far_above]
+    # Middle slot holds roughly the IQR, outer slots the tails, matching
+    # by_percentile's 10/30/70/90 shape.
+    net_share:
+      - [-0.45, far_below]
+      - [-0.18, below]
+      - [0.18, at]
+      - [0.45, above]
+      - [null, far_above]
+    # The surveys sit ABOVE zero in a typical month -- respondents report
+    # improvement more often than not in an expansion -- so zero is genuinely
+    # soft, not neutral.
+    net_balance:
+      - [-25.0, far_below]
+      - [-8.0, below]
+      - [8.0, at]
+      - [25.0, above]
+      - [null, far_above]
+
+# --- Per-theme STATE words ------------------------------------------------
+# The same five slots, spoken in each theme's own language. A theme without an
+# entry falls back to `default`, which is generic but never wrong.
+#
+# SLOTS ARE NUMERIC, WORDS CARRY THE ECONOMICS. `far_below` means only that the
+# level sits far below its benchmark. Where a lower number means a STRONGER
+# state, the table just says so: unemployment far below u* is
+# `far_below: "very tight"`. DO NOT ADD an `invert` flag — the table already
+# encodes the sign, and a second mechanism cannot be kept consistent with it.
+
+themes:
+  default:
+    far_below: "well below its benchmark"
+    below: "below its benchmark"
+    at: "around its benchmark"
+    above: "above its benchmark"
+    far_above: "well above its benchmark"
+
+  # PCE ONLY. The FOMC's goal is defined on PCE, so only these measures may use
+  # the word "target". 0.3pp around 2% is the "at target" band -- tighter than
+  # it looks, but 2.3% sustained is not 2%, and a band wide enough to call it
+  # that would make the target meaningless.
+  inflation:
+    far_below: "well below target"
+    below: "below target"
+    at: "around target"
+    above: "above target"
+    far_above: "well above target"
+
+
+  labour:
+    # Written low-number-first: unemployment BELOW u* is a tight labour market.
+    far_below: "very tight"
+    below: "tight"
+    at: "around full employment"
+    above: "some slack"
+    far_above: "substantial slack"
+
+  growth:
+    # Both measures on this table compare GROWTH RATES -- CFNAI's zero is trend
+    # growth, GDPC1's benchmark is potential growth -- so the words say trend, not
+    # potential. Growing below trend is not contracting, and neither is an output
+    # gap, which would compare output to potential OUTPUT.
+    far_below: "well below trend"
+    below: "below trend"
+    at: "around trend"
+    above: "above trend"
+    far_above: "well above trend"
+
+  # Currently unreached: the breakevens are CPI-based and carry no benchmark.
+  # Whether expectations are ANCHORED is a theme agent's judgment over several
+  # series, never a word this file hands out.
+  expectations:
+    far_below: "well below the 2% goal"
+    below: "below the 2% goal"
+    at: "around the 2% goal"
+    above: "above the 2% goal"
+    far_above: "well above the 2% goal"
+
+
+  # A model estimate of compensation for duration risk, not an observable.
+  term_premium:
+    far_below: "heavily compressed"
+    below: "compressed"
+    at: "around its historical norm"
+    above: "elevated"
+    far_above: "highly elevated"
+
+  # Definitional zero: below it the curve is inverted.
+  curve:
+    far_below: "deeply inverted"
+    below: "inverted"
+    at: "flat"
+    above: "positively sloped"
+    far_above: "steep"
+
+  policy_stance:
+    far_below: "very accommodative"
+    below: "accommodative"
+    at: "around neutral"
+    above: "restrictive"
+    far_above: "very restrictive"
+
+  financial_conditions:
+    far_below: "very loose"
+    below: "loose"
+    at: "around its historical norm"
+    above: "tight"
+    far_above: "very tight"
+
+  # Contribution words on purpose: the measures are BEA's contribution of
+  # government purchases to real GDP growth, benchmark zero, so the level is "how
+  # much did this add". Contribution is a position on that scale, not a direction
+  # of travel -- the change line still says which way
+  # it moved.
+  fiscal_contribution:
+    far_below: "a large drag on growth"
+    below: "a drag on growth"
+    at: "contributing roughly nothing"
+    above: "adding to growth"
+    far_above: "adding substantially to growth"
+
+  # DESCRIPTIVE ONLY, and deliberately so. A breakeven's position in its own
+  # history is a fact; "anchored" is a conclusion that needs realised inflation,
+  # surveys and wages alongside it. Encoding the conclusion here would let one
+  # series settle a question that takes several.
+  inflation_compensation:
+    far_below: "very low by its own history"
+    below: "low by its own history"
+    at: "in line with its own history"
+    above: "high by its own history"
+    far_above: "very high by its own history"
+
+  # A broad dollar index. Not "tight"/"loose" -- that is a financial-conditions
+  # word, wrong for a currency the way "restrictive" is wrong for a nominal yield.
+  fx:
+    far_below: "very weak"
+    below: "weak"
+    at: "around its historical norm"
+    above: "strong"
+    far_above: "very strong"
+
+  # A mortgage rate is a PRICE, not a stance. Plain high/low keeps it that way;
+  # whether it is restrictive for housing depends on the spread over Treasuries
+  # and on incomes, which MORTGAGE_SPREAD and the housing series speak to.
+  mortgage:
+    far_below: "very low"
+    below: "low"
+    at: "around its historical norm"
+    above: "high"
+    far_above: "very high"
+
+  # Unreached while DGS* carry `kind: none` (the correct state) -- kept so a
+  # yield given a benchmark later gets neutral, descriptive words.
+  nominal_yield:
+    far_below: "very low"
+    below: "low"
+    at: "around its historical norm"
+    above: "high"
+    far_above: "very high"
+
+  # 2Y less the policy rate. Deliberately NOT "pricing hikes": the spread also
+  # carries term premium, so the level cannot separate what the market expects
+  # from what it demands for duration. Descriptive words keep that honest.
+  policy_path:
+    far_below: "well below the policy rate"
+    below: "below the policy rate"
+    at: "close to the policy rate"
+    above: "above the policy rate"
+    far_above: "well above the policy rate"
+
+  # Spreads are NARROW or WIDE. Calling one "loose" states a conclusion about
+  # financial conditions -- which NFCI already reports, and which it builds
+  # partly FROM these series. Four lines all reading "loose" would look like
+  # four confirmations of one thing that was counted once.
+  credit_spread:
+    far_below: "extremely narrow"
+    below: "narrow"
+    at: "around historical norms"
+    above: "wide"
+    far_above: "extremely wide"
+
+  # LABOUR DEMAND PER AVAILABLE WORKER, running the OPPOSITE WAY from `labour`
+  # above -- which is why it is a separate table. V/U, the quits rate and
+  # prime-age EPOP run WITH the number (V/U below 1.0 is SLACK), so pointing them
+  # at `labour` would report a slack market as very tight. No `invert` flag: the
+  # table carries the sign, and a second mechanism is what double-applied once.
+  labour_demand:
+    far_below: "substantial slack"
+    below: "some slack"
+    at: "around balance"
+    above: "tight"
+    far_above: "very tight"
+
+  # THE PERCENTILE DEFAULT, for measures benchmarked against their own history.
+  # Says where the level sits and nothing more: no direction is implied, because
+  # these measures disagree on which way is good (high claims bad, high permits
+  # good) and a shared table must not pretend otherwise.
+  historical_position:
+    far_below: "very low by its own history"
+    below: "low by its own history"
+    at: "in line with its own history"
+    above: "high by its own history"
+    far_above: "very high by its own history"
+
+  # DIFFUSION INDICES AND NET-PERCENTAGE SURVEYS. Deliberately descriptive.
+  #
+  # For SLOOS especially: a "net percentage tightening" is a diffusion of CHANGES
+  # over the quarter, not a level of standards, so "standards are tight" is a
+  # claim the number cannot support. Positive/negative says what was actually
+  # measured -- which way the balance of respondents fell.
+  survey_balance:
+    far_below: "sharply negative"
+    below: "negative"
+    at: "around balance"
+    above: "positive"
+    far_above: "strongly positive"
+
+  # BREADTH — how WIDELY a change is shared. Narrow/broad are about dispersion
+  # across components, never the level or direction of the aggregate: growth can
+  # be strong and narrow, or weak and broad, and those are different economies.
+  breadth:
+    far_below: "very narrow"
+    below: "narrow"
+    at: "around typical breadth"
+    above: "broad"
+    far_above: "very broad"
+
+  # COMPENSATION GROWTH against the pace consistent with the price target. Says
+  # what the comparison IS rather than asserting a conclusion: the FOMC targets
+  # prices, not wages, and "wages too high" is a claim about productivity and the
+  # labour share that this number alone cannot settle.
+  wage_growth:
+    far_below: "well below the pace consistent with 2%"
+    below: "below the pace consistent with 2%"
+    at: "around the pace consistent with 2%"
+    above: "above the pace consistent with 2%"
+    far_above: "well above the pace consistent with 2%"
+
+  # SPARE CAPACITY IN THE CAPITAL STOCK — the counterpart to labour slack; not
+  # `labour_demand` because those words are about people. "long-run average" is
+  # accurate here, not loose: the benchmark IS the Fed's published long-run mean.
+  utilisation:
+    far_below: "substantial spare capacity"
+    below: "some spare capacity"
+    at: "around its long-run average"
+    above: "little spare capacity"
+    far_above: "very little spare capacity"

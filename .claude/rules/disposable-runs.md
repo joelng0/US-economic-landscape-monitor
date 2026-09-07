@@ -23,7 +23,39 @@ paths:
   alters the text or flags an entry should hold. **A cache HIT skips
   allowlist/robots/IP checks**, so dropping a domain from `source_tiers.yaml`
   doesn't retire its cached articles without a bump.
-- **The interpretations sibling has NO version gate yet** (`TODO.md` item 4).
-  `load_snapshot` rejects a stale snapshot; nothing checks
-  `run_*_interpretations.json`. Needs `INTERPRETATIONS_VERSION` +
-  `load_interpretations` + a product stamp before two products consume it.
+- **`data/release_calendar_cache.json` invalidates too**, stamped
+  `CALENDAR_CACHE_VERSION`. A missing, corrupt or stale-versioned file is an
+  EMPTY cache, never an error — it is regenerable from FRED, and deleting it
+  costs one cold leg. Written atomically (tmp + replace) so a killed run leaves
+  the old cache rather than half of one. Its two halves expire differently; see
+  `.claude/rules/retrieval.md`.
+- **`INTERPRETATIONS_VERSION` + `PRODUCT` gate the stage-3 sibling** (built
+  2026-08-10). `load_interpretations` is the only sanctioned way to open
+  `run_*_interpretations.json`, and it refuses both a stale version and a file
+  the OTHER product wrote. The product stamp is not future-proofing: the two
+  products' judgment fields share a shape and not a meaning, so scoring one with
+  the other's checks fails silently and plausibly — the same failure mode the
+  snapshot gate exists for, one file over. An unstamped file is refused too;
+  every such file predates the fields the current checks read.
+
+## The RECORD is the one exception — it MIGRATES
+
+Everything above invalidates because regenerating is cheap. The Record
+(`docs/product-1-landscape-monitor.md` §7) accumulates judgments made on a date
+from evidence available on that date, and **those cannot be regenerated** —
+asking a model today what it would have concluded in 2024 measures recall, not
+judgment. So:
+
+- **A shape change to the record MIGRATES it in place. Never drop and rebuild.**
+  The rule above inverts here; do not apply `SNAPSHOT_VERSION`'s pattern to it.
+- **Fix the theme set before the record ships.** A renamed theme orphans its
+  history, and orphaned history is the exact loss the record exists to prevent.
+- Point-in-time nowcast values are durable for the same reason and must start
+  accumulating early, even though they pay off late.
+- Levels and benchmark history are **cached, not durable** — regenerable from
+  source, so they follow the ordinary invalidate rule.
+- **`data/bq_ledger.jsonl` is also not regenerable** — nothing reconstructs what
+  a query billed last month, and no Google API reports a running total. It is a
+  small append-only operational log, not the record, so it needs no migration
+  machinery; `rolling_total` just tolerates older lines carrying fewer keys.
+  Don't delete it with the run artifacts.

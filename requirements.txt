@@ -32,7 +32,7 @@ streamlit
 pydantic-ai-slim[anthropic,openai]
 
 # Superseded for stage 3 (see DEVLOG 2026-07-22): google-adk was the original
-# orchestration pick but Pydantic AI carries stages 3-5 with less lock-in; the
+# orchestration pick but Pydantic AI carries the interpret stage with less lock-in; the
 # custom credibility/date-bounded web tool (increment #2) also rules out
 # google-genai's black-box native grounding. Kept commented, not a dependency.
 # google-genai

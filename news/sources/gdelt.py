@@ -21,6 +21,7 @@ from google.api_core import exceptions as gcp_exceptions
 from google.auth import exceptions as auth_exceptions
 from google.cloud import bigquery
 
+from news.sources.bq_ledger import record_query
 from news.sources.source_tiers import (  # noqa: F401 - re-exported for existing callers
     SOURCE_TIERS_PATH,
     _normalize_domain,
@@ -34,10 +35,8 @@ TAXONOMY_PATH = PROJECT_ROOT / "news" / "config" / "taxonomy.yaml"
 
 GKG_TABLE = "gdelt-bq.gdeltv2.gkg_partitioned"
 
-# Transient failure modes worth retrying: BigQuery/network-level errors
-# (GoogleAPICallError covers 5xx/429/timeouts from the API itself) and
-# expired/refreshable auth tokens (RefreshError) -- not our own cost-cap
-# RuntimeError below, which retrying can't fix.
+# Transient failures worth retrying: BigQuery/network errors and refreshable
+# auth tokens. NOT the cost-cap RuntimeError below, which retrying cannot fix.
 RETRYABLE_EXCEPTIONS = (
     gcp_exceptions.GoogleAPICallError,
     gcp_exceptions.RetryError,
@@ -55,22 +54,18 @@ def load_taxonomy(path: Path = TAXONOMY_PATH) -> dict:
         return yaml.safe_load(f)
 
 
-# Domain normalization + source_tiers.yaml loaders now live in
-# news/sources/source_tiers.py (2026-07-31) and are re-exported here so existing
-# callers keep working. They moved because this module imports bigquery/pandas
-# and calls load_dotenv at import -- neither of which may enter the paid stage-3
-# process, where news/sources/article.py needs the same helpers.
-# See source_tiers.py's docstring.
+# Domain normalization and the source_tiers.yaml loaders live in
+# `source_tiers.py`, re-exported here for existing callers. They moved because
+# this module imports bigquery/pandas and calls load_dotenv at import -- neither
+# may enter the paid stage-3 process, where `article.py` needs the same helpers.
 
 
 def filter_by_credible_sources(
     articles_by_bucket: dict[str, list[dict]],
     allowlist: set[str] | None = None,
 ) -> dict[str, list[dict]]:
-    """Keep only articles whose normalized source is in the allowlist.
-    Returns the same {bucket: [articles]} shape (empty buckets preserved).
-    Credibility filter, not relevance -- see DEVLOG.md 2026-07-21.
-    """
+    """Keep only articles whose normalized source is on the allowlist, in the
+    same {bucket: [articles]} shape. A CREDIBILITY filter, not relevance."""
     if allowlist is None:
         allowlist = load_source_allowlist()
     return {
@@ -80,14 +75,12 @@ def filter_by_credible_sources(
 
 
 def _build_theme_filter(taxonomy: dict) -> tuple[str, dict[str, set[str]]]:
-    """Builds the SQL LIKE-OR filter over every bucket's gkg_themes, and a
-    bucket_name -> theme_code set map used afterward to attribute each
-    returned row back to the bucket(s) it matches.
+    """The SQL LIKE-OR filter over every bucket's gkg_themes, plus a
+    bucket -> theme_code map for attributing each returned row afterwards.
 
-    Theme codes are de-duplicated across buckets for the SQL clause -- one
-    combined query costs about the same as querying a single theme
-    (BigQuery's cost is columns/partitions scanned, not clause count), so
-    this beats one query per bucket.
+    Theme codes are de-duplicated across buckets: BigQuery bills columns and
+    partitions scanned, not clause count, so one combined query costs about what
+    a single-theme one does and beats a query per bucket.
     """
     bucket_themes: dict[str, set[str]] = {}
     all_themes: set[str] = set()
@@ -104,9 +97,8 @@ def _build_theme_filter(taxonomy: dict) -> tuple[str, dict[str, set[str]]]:
 
 
 def _parse_themes(v2themes: str) -> set[str]:
-    """V2Themes is semicolon-delimited; each entry can carry a ',<offset>'
-    suffix (character offset into the source doc) -- strip it.
-    """
+    """V2Themes is semicolon-delimited, each entry optionally carrying a
+    ',<offset>' suffix -- strip it."""
     if not v2themes:
         return set()
     themes = set()
@@ -123,10 +115,8 @@ _PAGE_TITLE_RE = re.compile(r"<PAGE_TITLE>(.*?)</PAGE_TITLE>", re.DOTALL)
 
 
 def _parse_page_title(extras: str) -> str | None:
-    """Extras is XML-ish supplementary metadata GDELT's scraper captured
-    while building the GKG record; PAGE_TITLE is the source page's HTML
-    <title>. Not guaranteed on every row, so this returns Optional.
-    """
+    """Extras is XML-ish metadata GDELT's scraper captured while building the
+    record; PAGE_TITLE is the page's HTML <title>, absent on some rows."""
     if not extras:
         return None
     match = _PAGE_TITLE_RE.search(extras)
@@ -136,13 +126,12 @@ def _parse_page_title(extras: str) -> str | None:
 
 
 def _parse_tone(v2tone: str) -> float | None:
-    """V2Tone is a comma-separated 7-value string; the first value is the
-    overall document tone score.
+    """V2Tone is a comma-separated 7-value string; the first is overall document
+    tone.
 
-    Generic linguistic sentiment, not economically-directional -- a
-    rate-cut headline can read tonally positive while being bearish for
-    risk assets. Treat as a magnitude/attention signal only, never as
-    bullish/bearish (see CLAUDE.md for the fuller reasoning).
+    Generic linguistic sentiment, NOT economically directional -- a rate-cut
+    headline reads tonally positive while being bearish for risk assets. An
+    attention signal only, never bullish/bearish.
     """
     if not v2tone:
         return None
@@ -154,12 +143,9 @@ def _parse_tone(v2tone: str) -> float | None:
 
 def _run_query(client: bigquery.Client, sql: str, query_params: list,
                 maximum_bytes_billed: int) -> "bigquery.table.RowIterator":
-    """Runs the dry-run-then-real-query flow, retrying transient failures
-    (network hiccups, expired auth tokens, 5xx/429 from the BigQuery API)
-    up to MAX_QUERY_RETRIES times with linear backoff. Does NOT retry the
-    cost-cap abort below -- that's a deterministic decision based on the
-    query's own cost, retrying it would just get the same answer again.
-    """
+    """The dry-run-then-real-query flow, retrying transient failures up to
+    MAX_QUERY_RETRIES times with linear backoff. Does NOT retry the cost-cap
+    abort below -- that decision is deterministic in the query's own cost."""
     dry_run_config = bigquery.QueryJobConfig(
         query_parameters=query_params, dry_run=True, use_query_cache=False,
     )
@@ -185,11 +171,9 @@ def _run_query(client: bigquery.Client, sql: str, query_params: list,
     print(f"[gdelt] dry run estimate: {estimated_bytes / 1e6:.1f} MB "
           f"(cap: {maximum_bytes_billed / 1e6:.1f} MB)")
 
-    # Abort *before* attempting the real query if the estimate alone already
-    # exceeds the cap. maximum_bytes_billed on the real query below would
-    # eventually catch this too, but only after actually starting execution
-    # -- checking the free dry-run estimate first means we never even submit
-    # a real (billable) query job when we already know it's going to fail.
+    # Abort BEFORE the real query if the estimate alone exceeds the cap.
+    # maximum_bytes_billed would catch it too, but only after execution starts --
+    # the free dry run means no billable job is ever submitted to fail.
     if estimated_bytes > maximum_bytes_billed:
         raise RuntimeError(
             f"[gdelt] aborting: dry run estimate ({estimated_bytes / 1e6:.1f} MB) "
@@ -205,7 +189,14 @@ def _run_query(client: bigquery.Client, sql: str, query_params: list,
     last_error = None
     for attempt in range(MAX_QUERY_RETRIES):
         try:
-            return client.query(sql, job_config=real_config).result()
+            job = client.query(sql, job_config=real_config)
+            rows = job.result()
+            # Record AFTER result() -- total_bytes_billed is only populated once
+            # the job completes. Reported by BigQuery, never the dry-run
+            # estimate: the Sandbox exposes no monthly total, so this local
+            # ledger is the only running count that exists. See bq_ledger.py.
+            record_query(job.total_bytes_billed, bytes_estimated=estimated_bytes)
+            return rows
         except RETRYABLE_EXCEPTIONS as exc:
             last_error = exc
             wait = attempt + 1
@@ -226,22 +217,17 @@ def fetch_gdelt_articles(
 ) -> dict[str, list[dict]]:
     """Single combined query across every taxonomy bucket's gkg_themes.
 
-    Returns {bucket_name: [{"url", "title", "source", "tone", "date", "matched_themes"}, ...]}.
-    "title" comes from Extras' PAGE_TITLE tag; not guaranteed on every row,
-    so Optional -- callers must tolerate a None title.
-    An article is attached to every bucket whose gkg_themes intersects its
-    V2Themes, not just one best-match bucket -- some theme codes (e.g.
-    ECON_OILPRICE) legitimately belong to more than one bucket's transmission
-    channel. When the same article matches multiple buckets it's the literal
-    same row/URL duplicated across bucket lists, not two different articles.
+    Returns {bucket: [{url, title, source, tone, date, matched_themes}, ...]}.
+    `title` comes from Extras' PAGE_TITLE tag and may be None.
 
-    english_only (default True): excludes rows GDELT machine-translated from
-    a non-English language (TranslationInfo set). Not exhaustive.
+    An article attaches to EVERY bucket whose gkg_themes intersects its
+    V2Themes, not one best match: a theme code legitimately belongs to more than
+    one bucket's transmission channel. The same row is then duplicated across
+    bucket lists -- one article, not several.
 
-    credible_only (default True): drops articles whose source is not in the
-    credible-source allowlist (filter_by_credible_sources) before returning.
-    Client-side, so it cuts downstream clustering cost, not BigQuery cost.
-    Pass False for the raw, unfiltered result.
+    `english_only` excludes rows GDELT machine-translated from another language;
+    not exhaustive. `credible_only` drops off-allowlist sources client-side, so
+    it cuts downstream clustering cost, not BigQuery cost.
     """
     project = os.environ.get("GOOGLE_CLOUD_PROJECT")
     if not project:
@@ -300,12 +286,9 @@ def fetch_gdelt_articles(
 
 
 def _live_smoke_test() -> None:
-    """Ad hoc live check against real BigQuery -- not run by default (see
-    __main__ below, which runs the network-independent fixture regression
-    test instead). Requires GOOGLE_CLOUD_PROJECT set and ADC auth. Call
-    manually when you want to eyeball real query output, e.g.
-    `python -c "from news.sources.gdelt import _live_smoke_test as f; f()"`.
-    """
+    """Live check against real BigQuery. Not run by `__main__`, which runs the
+    offline fixture test; call it by hand. Requires GOOGLE_CLOUD_PROJECT and
+    ADC auth."""
     taxonomy = load_taxonomy()
     results = fetch_gdelt_articles(taxonomy, days_back=2, maximum_bytes_billed=1_000_000_000)
 
@@ -318,9 +301,8 @@ def _live_smoke_test() -> None:
 
 
 def _run_source_filter_check() -> bool:
-    """Offline test for _normalize_domain + filter_by_credible_sources + the
-    real source_tiers.yaml wiring. No network. Run from gdelt.py's __main__.
-    """
+    """Offline test for _normalize_domain, filter_by_credible_sources and the
+    real source_tiers.yaml wiring. No network."""
     from news.sources.fixtures import (
         NORMALIZE_DOMAIN_CASES, FILTER_FAKE_ALLOWLIST,
         FILTER_FAKE_ARTICLES_BY_BUCKET, EXPECTED_FILTER_KEPT,

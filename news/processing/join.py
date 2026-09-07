@@ -1,17 +1,13 @@
-"""
-news/processing/join.py — combines the three retrieval legs (FRED data,
-market prices, GDELT news clustered per bucket) into one point-in-time
-snapshot. Pure combination layer: no network calls of its own.
+"""Combines the five retrieval legs into one point-in-time snapshot.
 
-Composes run_all_buckets() (GDELT reshape), fetch_fred_snapshot(),
-fetch_market_snapshot(), and leader_cluster_articles() (run per bucket).
-FRED/market data stay as global `data`/`price` sections; each bucket gets
-lightweight data_refs/price_refs cross-references into them, built from the
-`bucket`/`buckets` fields in fred_series.yaml / market_instruments.yaml
-(not copies of the entries).
+FRED data, market prices, GDELT news clustered per bucket, central-bank RSS and
+published third-party estimates. A pure combination layer — no network calls of
+its own, and the place `SNAPSHOT_VERSION` is stamped.
 
-Design reasoning and scope decisions (per-bucket clustering, cross-refs vs
-denormalization, no RAG): see DEVLOG.md 2026-07-20.
+FRED, market and published data stay in global sections; each bucket carries
+lightweight `data_refs`/`price_refs`/`published_refs` CROSS-REFERENCES into
+them, built from the `bucket`/`buckets` fields in config — never copies of the
+entries, so one measure has one home and one value.
 """
 
 from datetime import datetime, timezone
@@ -23,8 +19,7 @@ from news.processing.dedup import leader_cluster_articles
 def _fred_data_refs(fred_snapshot: dict) -> dict[str, list[dict]]:
     """bucket_name -> [{"group", "id"}] for FRED entries, from each entry's
     optional `buckets` list (a series may inform several buckets -- parity with
-    market's `buckets`). Non-list top-level keys (e.g. curve_2s10s_bp) are
-    skipped.
+    market's `buckets`). Non-list top-level keys are skipped.
     """
     refs: dict[str, list[dict]] = {}
     for group, entries in fred_snapshot.items():
@@ -42,6 +37,18 @@ def _market_price_refs(market_snapshot: list[dict]) -> dict[str, list[str]]:
     for entry in market_snapshot:
         for bucket in entry.get("buckets", []):
             refs.setdefault(bucket, []).append(entry["ticker"])
+    return refs
+
+
+def _published_refs(published: list[dict]) -> dict[str, list[str]]:
+    """bucket_name -> [source_id] for published estimates, from each source's
+    `buckets` list. The third routing function of this shape, deliberately not
+    generalised: the three legs key on different fields, so collapsing them
+    would need a parameterised accessor to save four lines."""
+    refs: dict[str, list[str]] = {}
+    for entry in published:
+        for bucket in entry.get("buckets", []):
+            refs.setdefault(bucket, []).append(entry["id"])
     return refs
 
 
@@ -65,8 +72,11 @@ def build_snapshot(
     market_snapshot: list[dict] | None = None,
     release_calendar: list[dict] | None = None,
     central_bank: list[dict] | None = None,
+    published: list[dict] | None = None,
     errors: dict | None = None,
-    days_back: int | None = None,
+    news_window_days: int | None = None,
+    freshness_window_days: int | None = None,
+    event_window_days: int | None = None,
 ) -> dict:
     """Combines the already-fetched legs into one point-in-time snapshot.
     Pure function -- all fetching happens in the caller (run_full_snapshot).
@@ -77,30 +87,39 @@ def build_snapshot(
     central_bank: fetch_cbank_updates() output -- tier-1 primary-source RSS
         (Fed/ECB), ALWAYS included and exempt from bucket clustering/ranking.
     errors: {"fred", "market", "gdelt", "central_bank"} -> message|None.
-    days_back: GDELT window, echoed for provenance.
 
-    Returns {snapshot_version, as_of, days_back, data, price, buckets: {name:
-    {..., clusters, data_refs, price_refs}}, release_calendar, central_bank,
-    errors}.
+    THREE WINDOWS, all recorded, all distinct. The single `days_back` they
+    replace answered all three at once, which is why a Tuesday print once read
+    stale on a Friday run (DEVLOG 2026-08-07):
+      news_window_days: how far back GDELT crawled. Governed by BigQuery cost.
+      freshness_window_days: is a print new since the last run. The run interval.
+      event_window_days: did this event happen near the move. Market mechanics.
+    Nothing derives one from another, and `days_back` is gone, not aliased.
+
+    Returns {snapshot_version, as_of, news_window_days, freshness_window_days,
+    event_window_days, data, price, buckets: {name: {..., clusters, data_refs,
+    price_refs}}, release_calendar, central_bank, errors}.
     """
     fred_snapshot = fred_snapshot or {}
     market_snapshot = market_snapshot or []
+    published = published or []
     errors = errors if errors is not None else {
-        "fred": None, "market": None, "gdelt": None, "central_bank": None}
+        "fred": None, "market": None, "gdelt": None, "central_bank": None,
+        "published": None}
 
     data_refs_by_bucket = _fred_data_refs(fred_snapshot)
     price_refs_by_bucket = _market_price_refs(market_snapshot)
+    published_refs_by_bucket = _published_refs(published)
 
     buckets = {}
     for bucket_name, bucket_result in bucket_results.items():
         articles = bucket_result.get("articles", [])
         buckets[bucket_name] = {
-            "wikipedia_category": bucket_result.get("wikipedia_category"),
-            "priority": bucket_result.get("priority"),
             "article_count": bucket_result.get("article_count", len(articles)),
             "clusters": _cluster_bucket_articles(bucket_name, articles),
             "data_refs": data_refs_by_bucket.get(bucket_name, []),
             "price_refs": price_refs_by_bucket.get(bucket_name, []),
+            "published_refs": published_refs_by_bucket.get(bucket_name, []),
         }
 
     return {
@@ -108,9 +127,16 @@ def build_snapshot(
         # it in paths.py when this dict's shape changes.
         "snapshot_version": SNAPSHOT_VERSION,
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
-        "days_back": days_back,
+        "news_window_days": news_window_days,
+        "freshness_window_days": freshness_window_days,
+        "event_window_days": event_window_days,
         "data": fred_snapshot,
         "price": market_snapshot,
+        # The fourth measured leg: somebody else's published estimate, consumed
+        # and attributed rather than re-fitted. A flat list mirroring `price`,
+        # each entry carrying its own `id`, so compute_derived can address it as
+        # just another group.
+        "published": published,
         "buckets": buckets,
         "release_calendar": release_calendar or [],
         "central_bank": central_bank or [],
@@ -138,7 +164,9 @@ def _run_selftest() -> bool:
         JOIN_FAKE_BUCKET_RESULTS,
         fred_snapshot=JOIN_FAKE_FRED_SNAPSHOT,
         market_snapshot=JOIN_FAKE_MARKET_SNAPSHOT,
-        days_back=2,
+        news_window_days=7,
+        freshness_window_days=7,
+        event_window_days=3,
     )
 
     _check(set(snapshot["buckets"]) == set(JOIN_FAKE_BUCKET_RESULTS),
@@ -184,8 +212,10 @@ def _run_selftest() -> bool:
     _check(market_error_entry.get("error") == "no data returned",
            "a per-entry market error passes through untouched")
 
-    _check(snapshot["errors"] == {"fred": None, "market": None, "gdelt": None, "central_bank": None},
-           "errors defaults to all-None (incl. central_bank) when not supplied")
+    _check(snapshot["errors"] == {"fred": None, "market": None, "gdelt": None,
+                                  "central_bank": None, "published": None},
+           "errors defaults to all-None (one key per leg) when not supplied",
+           f"got {snapshot['errors']}")
 
     cb = [{"bank": "fed", "feed": "press_monetary", "category": "monetary_policy",
            "title": "FOMC statement", "url": "https://f.gov/a", "published": "2026-07-29T18:00:00Z",
@@ -208,6 +238,15 @@ def _run_selftest() -> bool:
     _check(snapshot.get("snapshot_version") == SNAPSHOT_VERSION,
            "snapshot carries the current snapshot_version stamp",
            f"got {snapshot.get('snapshot_version')!r}, expected {SNAPSHOT_VERSION}")
+
+    # All three windows recorded separately, and the collapsed key GONE. Keeping
+    # `days_back` around as an alias is how the coupling would quietly return.
+    _check(all(k in snapshot for k in
+               ("news_window_days", "freshness_window_days", "event_window_days")),
+           "snapshot records all THREE windows separately",
+           f"got {[k for k in snapshot if k.endswith('_days')]}")
+    _check("days_back" not in snapshot,
+           "the collapsed `days_back` key is gone, not aliased")
 
     print(f"\n[join self-test] {'ALL PASSED' if passed else 'SOME FAILED'}")
     return passed

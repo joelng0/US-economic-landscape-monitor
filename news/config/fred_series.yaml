@@ -2,62 +2,167 @@
 #
 # `transform` selects the pure transform applied to each series:
 #   release_stats — period-over-period (MoM/QoQ) + YoY + last print, for
-#                   scheduled monthly/quarterly data.
+#                   scheduled monthly/quarterly data measured as a LEVEL or an
+#                   INDEX.
 #   ladder        — the standard horizon ladder (1d/1w/1m/YTD/1y), reused
 #                   from market.py, for daily series (yields, breakevens).
+#   rate_stats    — for a series that IS ALREADY A RATE. Absolute (point) changes
+#                   over 1/3/6/12m plus a 3-month mean, and deliberately NO
+#                   percent change: `release_stats` on a rate yields the percent
+#                   change OF a percentage ("core inflation rose 12%" when the
+#                   rate went 2.5 to 2.8), which computes fine and is meaningless.
 #
-# `buckets` (optional LIST) is a theory-grounded PRE-SORT, not hard routing:
-# tag each series into EVERY taxonomy bucket it legitimately informs (overlaps
-# welcome — a hot CPI is both an `inflation` and a `monetary_policy` story), so
-# the per-bucket interpreter sub-agents (stage 3) start from a generous set and
-# make the final relevance call. A list (parity with market_instruments.yaml's
-# `buckets`) — the join reads it via news.processing.join._fred_data_refs.
-# Comments after each row give the economic rationale so the mapping is
-# auditable. UNIVERSAL gauges that inform every bucket (NFCI, and to a lesser
-# degree the broad dollar / mortgage channel) are left UNTAGGED on purpose:
-# tagging them into all seven buckets makes the signal meaningless; they stay
-# in the `conditions` group as global context every sub-agent receives.
+# `buckets` (optional LIST) is a generous PRE-SORT, not hard routing: tag a
+# series into EVERY bucket it legitimately informs, since a hot CPI is both an
+# `inflation` and a `monetary_policy` story. Read by the join. UNIVERSAL gauges
+# (NFCI, the broad dollar, the mortgage channel) stay UNTAGGED on purpose —
+# tagging them everywhere makes the signal meaningless, and they reach every
+# desk as global context anyway.
 #
-# Groups are organisational only. `rates` is here (not in market.py) because
-# yfinance has no clean 2y; FRED's DGS series are the authoritative curve.
-# `expectations` are the free consensus substitutes (nowcasts + market-implied
-# breakevens) that stand in for the paid survey median.
+# Groups are organisational only. `rates` lives here rather than in market.py
+# because yfinance has no clean 2y. `expectations` are the free substitutes for
+# a paid survey median.
 
 releases:
   - {id: CPIAUCSL, label: "CPI (headline, index)",   buckets: [inflation, monetary_policy],        transform: release_stats}  # inflation print + Fed reaction fn
-  - {id: CPILFESL, label: "Core CPI (index)",        buckets: [inflation, monetary_policy],        transform: release_stats}  # core is the Fed's preferred signal
-  - {id: PCEPI,    label: "PCE price index",         buckets: [inflation, monetary_policy],        transform: release_stats}  # the Fed's headline target measure
+  - {id: CPILFESL, label: "Core CPI (index)",        buckets: [inflation, monetary_policy],        transform: release_stats}  # core, but on the CPI basis -- not the target measure
+  - {id: PCEPI,    label: "PCE price index",         buckets: [inflation, monetary_policy],        transform: release_stats}  # the basis the 2% goal is defined on
+  - {id: PCEPILFE, label: "Core PCE price index",    buckets: [inflation, monetary_policy],        transform: release_stats}  # THE measure the FOMC projects and cites
   - {id: PAYEMS,   label: "Nonfarm payrolls",        buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # dual-mandate: labor drives policy
   - {id: UNRATE,   label: "Unemployment rate",       buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # dual-mandate max-employment leg
   - {id: GDPC1,    label: "Real GDP (chained)",      buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # growth pace conditions the path of rates
+  # --- Labour depth. UNRATE alone answers neither half of the labour question
+  # ("tight or loosening, and if loosening, orderly?"). JOLTS openings and the
+  # unemployment LEVEL are both in thousands, so V/U divides unit-free.
+  - {id: JTSJOL,   label: "Job openings (JOLTS, thousands)",   buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # V/U numerator
+  - {id: UNEMPLOY, label: "Unemployment level (thousands)",    buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # V/U denominator
+  - {id: JTSQUR,   label: "Quits rate (JOLTS, %)",             buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # worker-side confidence; leads wages
+  - {id: LNS12300060, label: "Prime-age (25-54) employment-population ratio (%)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # participation slack UNRATE misses
+  - {id: ECIALLCIV, label: "Employment cost index (civilian, index)", buckets: [growth_and_labor, inflation], transform: release_stats}  # composition-controlled wages, unlike AHE
+  # --- Capacity and the rate-transmission chain. Housing and durables are where
+  # policy actually transmits; permits lead starts. A causal chain, not four
+  # correlated proxies, which is why all four earn a row.
+  - {id: TCU,      label: "Capacity utilisation (%)",          buckets: [growth_and_labor, inflation],       transform: release_stats}  # slack in the CAPITAL stock
+  - {id: PERMIT,   label: "Building permits (thousands, SAAR)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # leads starts
+  - {id: HOUST,    label: "Housing starts (thousands, SAAR)",  buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # the rate-sensitive sector
+  - {id: TOTALSA,  label: "Total vehicle sales (millions, SAAR)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # credit-sensitive durables
+  - {id: NEWORDER, label: "Core capital goods new orders (mil. $)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # business investment leg
+  - {id: BOPGIMP,  label: "Goods imports, BOP basis (mil. $)", buckets: [trade_policy, growth_and_labor],    transform: release_stats}  # the effective tariff rate's DENOMINATOR
+
+# Inflation DETAIL — the "broad or narrow" half core CPI/PCE cannot answer. All
+# ALREADY RATES (rate_stats): MEDCPIM is 1-month annualised (benchmarks.yaml reads
+# its 3-month mean), the other two are 12-month. Only the PCE-based row can carry
+# a target.
+inflation_detail:
+  - {id: MEDCPIM158SFRBCLE,    label: "Median CPI (Cleveland Fed, 1m annualised %)", buckets: [inflation, monetary_policy], transform: rate_stats}  # robust central tendency
+  - {id: PCETRIM12M159SFRBDAL, label: "Trimmed-mean PCE (Dallas Fed, 12m %)",        buckets: [inflation, monetary_policy], transform: rate_stats}  # PCE basis -> target-comparable
+  - {id: CORESTICKM159SFRBATL, label: "Sticky-price core CPI (Atlanta Fed, 12m %)",  buckets: [inflation, monetary_policy], transform: rate_stats}  # slow-adjusting prices embed expectations
+
+# HIGH-FREQUENCY — the only series that move INSIDE a weekly run interval.
+# NOT in `releases`: a weekly series prints within the 3-day event window almost
+# every run, so it would attach to every move and make co_occurrence noise (same
+# reason GDPNOW sits in `expectations`). Still freshness-tracked.
+high_frequency:
+  - {id: ICSA, label: "Initial jobless claims (weekly, persons)",    buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # INFLOW: new filings, an early read on layoffs
+  - {id: CCSA, label: "Continuing claims (weekly, persons)",         buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # STOCK: rising = job-finding is getting harder
+  - {id: WEI,  label: "Weekly Economic Index (Lewis-Mertens-Stock)", buckets: [growth_and_labor],          transform: release_stats}  # weekly activity, scaled to GDP growth
+
+# ACTIVITY COMPOSITES — consumed, not built. CFNAI is 85 indicators in one index;
+# CFNAIDIFF is its published DIFFUSION (the breadth measure, otherwise homebuilt).
+# SAHMREALTIME is a published bright-line rule -- reimplementing it or fitting our
+# own recession model is forbidden.
+activity:
+  - {id: CFNAI,        label: "Chicago Fed National Activity Index",        buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # zero = trend growth by construction
+  - {id: CFNAIDIFF,    label: "CFNAI diffusion index (breadth)",            buckets: [growth_and_labor],                  transform: release_stats}  # BREADTH: broad vs narrow growth
+  # LABOUR BREADTH, the employment analogue of CFNAIDIFF -- but GEOGRAPHIC, not
+  # industry: BLS's State and Area diffusion over the 50 states and DC, not the
+  # 250-industry CES index, which is a different series. The 3-MONTH span, not
+  # the noisier 1-month. `rate_stats` because POINT changes are the story.
+  - {id: SMS00000000000000022, label: "State employment diffusion, 3-month span (breadth across the 50 states and DC)", buckets: [growth_and_labor], transform: rate_stats}
+  - {id: SAHMREALTIME, label: "Sahm rule recession indicator (real-time, pp)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}  # published rule, 0.50 trigger
+
+# SURVEYS — the soft leg of the soft-hard gap, plus MICH (households, which a
+# market-implied breakeven cannot stand in for). Empire and Philly are free
+# stand-ins for the licensed ISM; manufacturing is ~a tenth of the economy, so
+# these are BUSINESS-SURVEY sentiment, never economy-wide.
+surveys:
+  - {id: UMCSENT,            label: "Michigan consumer sentiment (index)",      buckets: [growth_and_labor],           transform: release_stats}  # consumer soft data
+  - {id: MICH,               label: "Michigan 1y inflation expectations (%)",   buckets: [inflation, monetary_policy], transform: release_stats}  # HOUSEHOLD expectations
+  - {id: GACDISA066MSFRBNY,  label: "Empire State manufacturing survey (index)", buckets: [growth_and_labor],          transform: release_stats}  # regional business survey
+  - {id: GACDFSA066MSFRBPHI, label: "Philadelphia Fed manufacturing survey (index)", buckets: [growth_and_labor],     transform: release_stats}  # regional business survey
 
 rates:
+  # The policy instrument. Effective, not the target range: DFF is what prevails
+  # and reaches back to 1954, where the target range begins only in 2008.
+  - {id: DFF,   label: "Fed funds effective rate (%)", buckets: [monetary_policy],           transform: ladder}  # the policy rate itself
   - {id: DGS2,  label: "2Y Treasury yield",  buckets: [monetary_policy],                transform: ladder}  # front end = Fed-expectations point
   - {id: DGS5,  label: "5Y Treasury yield",  buckets: [monetary_policy],                transform: ladder}  # policy-path belly
   - {id: DGS10, label: "10Y Treasury yield", buckets: [monetary_policy, fiscal_policy], transform: ladder}  # benchmark: policy + term premium
   - {id: DGS30, label: "30Y Treasury yield", buckets: [fiscal_policy, monetary_policy], transform: ladder}  # long end = supply/term premium, still policy-sensitive
+  # The nominal yields above carry no benchmark (a yield is r* + expected
+  # inflation + term premium, all regime-varying). These two hold the judgment:
+  # the slope is relational, and the term premium is what a nominal level hides.
+  - {id: T10Y2Y,      label: "Curve slope (10Y less 2Y, %)",   buckets: [monetary_policy, growth_and_labor], transform: ladder}  # inversion = definitional zero
+  - {id: THREEFYTP10, label: "10Y term premium (Kim-Wright, %)", buckets: [monetary_policy, fiscal_policy],  transform: ladder}  # model estimate, not observable
+  # The 10Y-3M spread, not a second opinion on T10Y2Y: the spread the recession
+  # literature uses (Estrella-Mishkin) and the input to the Cleveland probit we
+  # consume, so it makes that borrowed probability legible.
+  - {id: T10Y3M,      label: "Curve slope (10Y less 3M, %)",   buckets: [monetary_policy, growth_and_labor], transform: ladder}  # the canonical recession spread
+  # OBSERVED real yields -- what policy stance should be read from. REAL_RATE_2Y
+  # only approximates these (2Y nominal less 5Y breakeven, FRED having no 2Y one).
+  - {id: DFII5,       label: "5Y TIPS real yield (%)",         buckets: [monetary_policy],                   transform: ladder}  # observed, not constructed
+  - {id: DFII10,      label: "10Y TIPS real yield (%)",        buckets: [monetary_policy],                   transform: ladder}  # observed, not constructed
 
 expectations:
   - {id: GDPNOW, label: "Atlanta Fed GDPNow (GDP nowcast, %)",       buckets: [growth_and_labor],           transform: release_stats}  # free consensus stand-in for GDP
-  - {id: T10YIE, label: "10Y breakeven inflation (market-implied)",  buckets: [inflation, monetary_policy], transform: ladder}         # market's expected inflation = a Fed target
+  - {id: T10YIE, label: "10Y breakeven inflation (market-implied)",  buckets: [inflation, monetary_policy], transform: ladder}         # inflation COMPENSATION, not pure expectation
   - {id: T5YIE,  label: "5Y breakeven inflation (market-implied)",   buckets: [inflation, monetary_policy], transform: ladder}         # nearer-term implied inflation
+  - {id: T5YIFR, label: "5y5y forward breakeven inflation",          buckets: [inflation, monetary_policy], transform: ladder}         # excludes the next 5y by construction; anchoring is a JUDGMENT over several series
 
-# Credit spreads (ICE BofA option-adjusted spreads) — the credit leg of every
-# Financial Conditions Index, and among the most heavily weighted. Actual
-# spreads (%), cleaner than the HYG/LQD ETF-price proxy. Ladder change = the
-# spread widening/tightening over each horizon.
+# Credit spreads — the credit leg of every FCI, cleaner than an ETF-price proxy.
+# TWO KINDS: the ICE OAS spreads are the better contemporaneous measure but FRED
+# serves only ~3y (too short for a percentile), so levels/changes come from ICE
+# and historical POSITION from BAA10Y's 40 years.
 credit:
   - {id: BAMLH0A0HYM2, label: "High-yield credit spread (OAS, %)",       buckets: [fiscal_policy, growth_and_labor], transform: ladder}  # default/credit-cycle risk
   - {id: BAMLC0A0CM,   label: "Investment-grade credit spread (OAS, %)", buckets: [fiscal_policy, growth_and_labor], transform: ladder}  # corporate funding stress
+  - {id: BAA10Y,       label: "Baa corporate spread over 10Y (%)",       buckets: [fiscal_policy, growth_and_labor], transform: ladder}  # deep-history credit benchmark, daily to 1986
 
-# Financial-conditions + transmission-channel series that the FCIs weight but
-# that aren't tradable prices: the Chicago Fed's aggregate conditions gauge
-# (NFCI; negative = loose, positive = tight), the broad trade-weighted dollar
-# (what FCIs use, vs yfinance's euro-heavy DXY), and the 30y mortgage rate
-# (the FCI-G housing/credit transmission channel). Left UNTAGGED = global
-# context (see header): NFCI is a whole-market gauge; the broad dollar and
-# mortgage rate are transmission channels every desk reads, not one bucket's.
+# Financial-conditions + transmission-channel series the FCIs weight but that
+# aren't tradable prices: NFCI (aggregate conditions), the broad trade-weighted
+# dollar (what FCIs use, vs yfinance's euro-heavy DXY), the 30y mortgage rate.
+# UNTAGGED = global context (see header): whole-market gauges and transmission
+# channels every desk reads, not one bucket's.
 conditions:
   - {id: NFCI,         label: "Chicago Fed NFCI (financial conditions)", transform: ladder}
+  # ANFCI is NOT a second NFCI: it is NFCI orthogonalised to economic conditions,
+  # answering "tight RELATIVE TO WHERE THE ECONOMY IS". DO NOT ADD STLFSI4 or
+  # KCFSI: more composites over the same inputs is one piece of evidence counted
+  # many times; triangulation pays only when errors are INDEPENDENT.
+  - {id: ANFCI,        label: "Chicago Fed ANFCI (conditions, adjusted for the economy)", transform: ladder}
+  # CONDITIONS BREADTH. The three subindexes DECOMPOSE NFCI, so they are not
+  # corroboration -- they say whether one channel or all three are working. Same
+  # construction as NFCI, same benchmark shape.
+  - {id: NFCIRISK,     label: "NFCI risk subindex (volatility, funding)",   transform: ladder}
+  - {id: NFCICREDIT,   label: "NFCI credit subindex (credit conditions)",   transform: ladder}
+  - {id: NFCILEVERAGE, label: "NFCI leverage subindex (debt, equity)",      transform: ladder}
   - {id: DTWEXBGS,     label: "Broad trade-weighted US dollar index",    transform: ladder}
   - {id: MORTGAGE30US, label: "30Y fixed mortgage rate (%)",             transform: ladder}
+
+# SLOOS — the BANK LENDING CHANNEL, the only non-price conditions evidence.
+# Quarterly and worth it: no price captures whether banks will lend. Large/small
+# is real information -- small firms are the credit-constrained margin. NET
+# PERCENTAGES (zero = balance), and a diffusion of CHANGES not a level of
+# standards, so the word table says positive/negative, never tight/loose.
+lending_standards:
+  - {id: DRTSCILM, label: "Banks tightening C&I standards, large firms (net %)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}
+  - {id: DRTSCIS,  label: "Banks tightening C&I standards, small firms (net %)", buckets: [growth_and_labor, monetary_policy], transform: release_stats}
+
+# FISCAL — the PURCHASES leg only. BEA's contribution of government consumption
+# and investment to real GDP growth: an accounting decomposition, no multiplier
+# asserted. Transfers and taxes are ABSENT, so this does not close the impulse
+# gap. All three rows because federal and state/local routinely pull opposite ways.
+fiscal:
+  - {id: A822RY2Q224SBEA, label: "Government contribution to real GDP growth (pp)",         buckets: [fiscal_policy], transform: rate_stats}
+  - {id: A823RY2Q224SBEA, label: "Federal contribution to real GDP growth (pp)",            buckets: [fiscal_policy], transform: rate_stats}
+  - {id: A829RY2Q224SBEA, label: "State & local contribution to real GDP growth (pp)",      buckets: [fiscal_policy], transform: rate_stats}

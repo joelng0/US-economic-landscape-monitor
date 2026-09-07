@@ -1,17 +1,14 @@
 """
 news/run.py — entry point for the retrieval + processing pipeline (stages 1-2).
 
-Runs a single combined BigQuery-backed GDELT fetch across all taxonomy
-buckets defined in news/config/taxonomy.yaml, pulls FRED (data/rates/
-calendar), market (cross-asset reaction), and central-bank RSS (Fed/ECB
-primary source) alongside it, joins all four legs into one point-in-time
-snapshot (news.processing.join.build_snapshot), annotates it with objective
-signals + news triage (news.processing.scoring.annotate_snapshot), then
-saves the result to data/runs/ as a timestamped JSON file. Each leg except
-GDELT is best-effort -- a failure is recorded in the snapshot's `errors`
-section rather than aborting the run. See CLAUDE.md's "Target architecture"
-and TODO.md for the live status of stages 3+ (interpreter/editor/theme-state,
-not built).
+One combined BigQuery-backed GDELT fetch across every taxonomy bucket, plus FRED
+(data/rates/calendar), market prices, central-bank RSS and published third-party
+estimates. `join.build_snapshot` merges the five legs into one point-in-time
+snapshot, `scoring.annotate_snapshot` adds objective signals and news triage, and
+the result is saved to data/runs/ as timestamped JSON.
+
+Every leg except GDELT is best-effort: a failure is recorded in the snapshot's
+`errors` section rather than aborting the run.
 
 Run from project root so package imports resolve:
 
@@ -20,15 +17,20 @@ Run from project root so package imports resolve:
 
 import json
 import sys
+import time
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path
 
 import yaml
 
+from news.processing.dedup import phase_profile, reset_phase_profile
 from news.processing.join import build_snapshot
-from news.processing.scoring import annotate_snapshot
+from news.processing.scoring import DEFAULT_EVENT_WINDOW, annotate_snapshot
+from news.sources.bq_ledger import format_rolling_total
 from news.sources.cbank_rss import fetch_cbank_updates
-from news.sources.fred import fetch_fred_snapshot, fetch_release_calendar, load_series_config
+from news.sources.fred import (count_skipped_series, fetch_fred_snapshot,
+                               fetch_release_calendar, load_series_config)
 from news.sources.gdelt import fetch_gdelt_articles
 from news.sources.market import fetch_market_snapshot
 
@@ -36,8 +38,19 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TAXONOMY_PATH = PROJECT_ROOT / "news" / "config" / "taxonomy.yaml"
 RUNS_DIR = PROJECT_ROOT / "data" / "runs"
 
-DAYS_BACK = 2
-MAX_BYTES_BILLED = 1_500_000_000  # Extras column (needed for title) adds scan cost
+# THREE WINDOWS, never one constant. Each answers a different question and is
+# governed by a different thing; see processing/join.build_snapshot's docstring.
+NEWS_WINDOW_DAYS = 7      # GDELT crawl depth. Governed by BigQuery cost.
+RUN_INTERVAL_DAYS = 7     # cadence (weekly, Friday) -> the print-freshness window.
+# The event co-occurrence window is market mechanics, not a run parameter, so it
+# stays with the code that uses it (scoring.DEFAULT_EVENT_WINDOW = 3).
+
+# A RUNAWAY GUARD, not a budget: it exists for a query that loses its partition
+# filter, which is orders of magnitude above any legitimate run. Sized with
+# HEADROOM, since GDELT's daily volume is not constant and a cap pinned to one
+# reading aborts the Friday run the week volume drifts up. Paired with
+# bq_ledger.py -- a cap lifted alone is how an invisible quota gets spent.
+MAX_BYTES_BILLED = 6_000_000_000
 ENGLISH_ONLY = True
 
 
@@ -47,27 +60,22 @@ def load_taxonomy(path: Path = TAXONOMY_PATH) -> dict:
 
 
 def run_all_buckets(taxonomy: dict) -> dict:
-    """
-    Fetch all buckets in one combined BigQuery query, then reshape the
-    per-bucket article lists into the enriched dict shape run.py saves.
-    A failure here aborts the entire combined query, so there's nothing
-    partial to salvage — the caller should treat this as fatal.
-    """
-    print(f"[run] querying all buckets (days_back={DAYS_BACK}, "
+    """Fetch all buckets in one combined BigQuery query, then reshape the
+    per-bucket article lists into the dict shape run.py saves. A failure aborts
+    the whole combined query, so there is nothing partial to salvage -- the
+    caller should treat it as fatal."""
+    print(f"[run] querying all buckets (news_window_days={NEWS_WINDOW_DAYS}, "
           f"maximum_bytes_billed={MAX_BYTES_BILLED}, english_only={ENGLISH_ONLY})...")
     articles_by_bucket = fetch_gdelt_articles(
         taxonomy,
-        days_back=DAYS_BACK,
+        days_back=NEWS_WINDOW_DAYS,
         maximum_bytes_billed=MAX_BYTES_BILLED,
         english_only=ENGLISH_ONLY,
     )
 
     results = {}
     for bucket_name, articles in articles_by_bucket.items():
-        bucket_def = taxonomy[bucket_name]
         results[bucket_name] = {
-            "wikipedia_category": bucket_def.get("wikipedia_category"),
-            "priority": bucket_def.get("priority"),
             "article_count": len(articles),
             "articles": articles,
         }
@@ -76,38 +84,145 @@ def run_all_buckets(taxonomy: dict) -> dict:
     return results
 
 
-def _safe_call(fn, *args, **kwargs):
-    """Calls fn(*args, **kwargs) -> (result, None) on success, or
-    (None, "ExcType: msg") on any exception. Lets one leg's failure not abort
-    the others. GDELT is NOT run through this -- its combined-query failure is
-    fatal by convention (see run_all_buckets).
-    """
+# Wall-clock per retrieval leg, in completion order, so a run sitting on a slow
+# upstream is distinguishable from one that has hung. STDOUT ONLY: operational,
+# not evidence, so it stays out of the snapshot and costs no version bump.
+_LEG_TIMINGS: list[tuple[str, float]] = []
+
+
+def reset_leg_timings() -> None:
+    _LEG_TIMINGS.clear()
+
+
+def leg_timings() -> list[tuple[str, float]]:
+    return list(_LEG_TIMINGS)
+
+
+@contextmanager
+def _leg_timer(label: str):
+    """Times a leg and prints it AS IT COMPLETES -- a summary printed at the end
+    never arrives if you kill the process at minute thirty."""
+    start = time.perf_counter()
     try:
-        return fn(*args, **kwargs), None
-    except Exception as exc:  # noqa: BLE001 - one leg's failure must not sink the others
-        return None, f"{type(exc).__name__}: {exc}"
+        yield
+    finally:
+        elapsed = time.perf_counter() - start
+        _LEG_TIMINGS.append((label, elapsed))
+        print(f"[run] leg {label:<14} {elapsed:7.1f}s", flush=True)
+
+
+def _safe_call(label, fn, *args, **kwargs):
+    """(result, None) on success, or (None, "ExcType: msg") on any exception,
+    timed under `label`, so one leg's failure does not abort the others. GDELT
+    does NOT go through this -- its combined-query failure is fatal by
+    convention -- so it is timed with _leg_timer directly."""
+    with _leg_timer(label):
+        try:
+            return fn(*args, **kwargs), None
+        except Exception as exc:  # noqa: BLE001 - one leg's failure must not sink the others
+            return None, f"{type(exc).__name__}: {exc}"
+
+
+def _print_leg_profile() -> None:
+    """Where RETRIEVAL spent its time. Printed before the join, so it lands even
+    if clustering is the slow part of a given run."""
+    if not _LEG_TIMINGS:
+        return
+    total = sum(seconds for _, seconds in _LEG_TIMINGS)
+    print(f"[run] retrieval profile ({total:.1f}s total):")
+    for label, seconds in sorted(_LEG_TIMINGS, key=lambda kv: -kv[1]):
+        share = 100 * seconds / total if total else 0
+        print(f"[run]   {label:<14} {seconds:7.1f}s  {share:4.1f}%")
+
+
+def _print_phase_profile() -> None:
+    """Where clustering spent its time, summed over the per-bucket calls. Here
+    rather than in dedup.py so the library stays print-free."""
+    profile = phase_profile()
+    if not profile:
+        return
+    total = sum(seconds for seconds, _ in profile.values())
+    print(f"[run] clustering profile ({total:.1f}s total):")
+    for name, (seconds, items) in sorted(profile.items(), key=lambda kv: -kv[1][0]):
+        share = 100 * seconds / total if total else 0
+        print(f"[run]   {name:<8} {seconds:7.1f}s  {share:4.1f}%  ({items:,} items)")
+
+
+# Sources whose value at a POINT IN TIME cannot be reconstructed later: a
+# nowcast is revised continuously and the publisher overwrites. The store must
+# accumulate long before anything reads it -- the Record's reason, one file over.
+#
+# DELIBERATELY WRITE-ONLY. Nothing in Product 1 reads `nowcast_vintages.jsonl`,
+# and nothing should: a live Friday run already sees the real-time vintage, and
+# benchmark percentiles span decades, so a revision does not move them. The file
+# exists for Product 2, whose scored predictions need a real-time baseline. Do
+# not wire a reader in on the assumption it was forgotten -- see TODO Parked,
+# "Vintage-aware fetch".
+VINTAGE_SOURCES = ("nyfed_nowcast", "cleveland_inflation_nowcast")
+
+
+def _fetch_published_leg() -> list[dict]:
+    """Fetch the published estimates and reshape to a flat list carrying each
+    source's `id` and `buckets`, mirroring the `price` leg so join can route it
+    and compute_derived can address it as an ordinary group.
+
+    Per-source failures already arrive as `error` entries from fetch_published
+    and are passed through rather than dropped: a broken publisher must be
+    visible, not silently absent.
+    """
+    from news.sources.published import PUBLISHED_SOURCES, fetch_published, record_vintage
+
+    results = fetch_published(list(PUBLISHED_SOURCES))
+    out = []
+    for sid, res in results.items():
+        entry = {"id": sid, "buckets": PUBLISHED_SOURCES[sid].get("buckets", []), **res}
+        out.append(entry)
+        if sid in VINTAGE_SOURCES and not res.get("error"):
+            # Cleveland reports a target `period` and a dict of series, the NY
+            # Fed one value for its `reference_quarter`. Record what each has
+            # rather than forcing one shape.
+            if sid == "cleveland_inflation_nowcast":
+                for name, value in (res.get("series") or {}).items():
+                    record_vintage(f"{sid}:{name}", value, res.get("period"))
+            else:
+                record_vintage(sid, res.get("latest_value"), res.get("reference_quarter"))
+    return out
 
 
 def run_full_snapshot(taxonomy: dict) -> dict:
-    """Fetches all three legs (GDELT/FRED/market) and returns the joined
-    point-in-time snapshot (news.processing.join.build_snapshot's shape).
-    FRED and market are each best-effort -- a failure is recorded in the
-    snapshot's "errors" section rather than aborting the other legs. GDELT
-    is not -- run_all_buckets propagates a combined-query failure, treating
-    it as fatal per its own existing convention.
-    """
-    bucket_results = run_all_buckets(taxonomy)
+    """Fetches all five legs and returns the joined point-in-time snapshot. Every
+    leg but GDELT is best-effort, with failures recorded in `errors` rather than
+    aborting the others; run_all_buckets propagates a combined-query failure as
+    fatal."""
+    reset_phase_profile()
+    reset_leg_timings()
+    with _leg_timer("gdelt"):
+        bucket_results = run_all_buckets(taxonomy)
 
-    fred_snapshot, fred_error = _safe_call(fetch_fred_snapshot)
-    market_snapshot, market_error = _safe_call(fetch_market_snapshot)
-    central_bank, cbank_error = _safe_call(fetch_cbank_updates)
+    fred_snapshot, fred_error = _safe_call("fred", fetch_fred_snapshot)
+    market_snapshot, market_error = _safe_call("market", fetch_market_snapshot)
+    central_bank, cbank_error = _safe_call("central_bank", fetch_cbank_updates)
+    published, published_error = _safe_call("published", _fetch_published_leg)
 
     release_calendar = []
-    try:
-        release_ids = [s["id"] for s in load_series_config().get("releases", [])]
-        release_calendar = fetch_release_calendar(release_ids)
-    except Exception as exc:  # noqa: BLE001 - the forward calendar is a nice-to-have, not fatal
-        print(f"[run] release calendar failed: {type(exc).__name__}: {exc}")
+    with _leg_timer("calendar"):
+        try:
+            release_ids = [s["id"] for s in load_series_config().get("releases", [])]
+            release_calendar = fetch_release_calendar(release_ids)
+        except Exception as exc:  # noqa: BLE001 - the forward calendar is a nice-to-have, not fatal
+            print(f"[run] release calendar failed: {type(exc).__name__}: {exc}")
+
+    _print_leg_profile()
+
+    # A budget-truncated FRED leg returns partial data. The per-series markers
+    # carry that downstream but are buried in `data`, and `errors` is where a
+    # reader checks whether the run is whole.
+    n_skipped = count_skipped_series(fred_snapshot)
+    if n_skipped:
+        note = (f"partial: {n_skipped} series skipped on the FRED wall-clock "
+                f"budget -- their levels are ABSENT from this snapshot")
+        fred_error = f"{fred_error}; {note}" if fred_error else note
+        print(f"[run] WARNING: {note}")
 
     snapshot = build_snapshot(
         bucket_results,
@@ -115,10 +230,16 @@ def run_full_snapshot(taxonomy: dict) -> dict:
         market_snapshot=market_snapshot,
         release_calendar=release_calendar,
         central_bank=central_bank,
+        published=published,
         errors={"fred": fred_error, "market": market_error, "gdelt": None,
-                "central_bank": cbank_error, "scoring": None},
-        days_back=DAYS_BACK,
+                "central_bank": cbank_error, "published": published_error,
+                "scoring": None},
+        news_window_days=NEWS_WINDOW_DAYS,
+        freshness_window_days=RUN_INTERVAL_DAYS,
+        event_window_days=DEFAULT_EVENT_WINDOW,
     )
+    # AFTER build_snapshot: clustering runs inside it, not in run_all_buckets.
+    _print_phase_profile()
 
     # Annotate with objective signals + news triage (pure, post-fetch). A
     # failure must not sink an otherwise-good run: record it and save unscored.
@@ -145,27 +266,22 @@ def save_run(results: dict) -> Path:
 
 
 def _run_selftest() -> bool:
-    """Offline self-test for run_all_buckets()'s reshape + save_run's
-    round-trip -- the deterministic wiring between the fetch and the file on
-    disk, which the live entry point never checks. No BigQuery query fires:
-    fetch_gdelt_articles is stubbed to return a fixed per-bucket dict, and
-    save_run is redirected to a throwaway temp dir. Both patched in this
-    module's own namespace (where run_all_buckets/save_run resolve their
-    globals) and restored in finally.
+    """Offline self-test for run_all_buckets' reshape and save_run's round-trip:
+    the deterministic wiring between the fetch and the file on disk, which the
+    live entry point never checks. No BigQuery query fires -- fetch_gdelt_articles
+    is stubbed and save_run redirected to a temp dir, both patched in this
+    module's namespace and restored in `finally`.
 
-    Run with `python -m news.run --self-test`; the bare `python -m news.run`
-    still does the real live query + save.
+    `python -m news.run --self-test`; the bare form still runs live.
     """
     import shutil
     import tempfile
 
-    # Known inputs so the reshape can be asserted exactly (a live query's
-    # nondeterministic counts could only be checked loosely).
+    # Known inputs, so the reshape is asserted exactly -- a live query's counts
+    # could only be checked loosely.
     fake_taxonomy = {
-        "bucket_a": {"wikipedia_category": "Business and economy", "priority": 1,
-                     "gkg_themes": ["THEME_ONE"]},
-        "bucket_b": {"wikipedia_category": "Armed conflicts and attacks", "priority": 2,
-                     "gkg_themes": ["THEME_TWO"]},
+        "bucket_a": {"gkg_themes": ["THEME_ONE"]},
+        "bucket_b": {"gkg_themes": ["THEME_TWO"]},
     }
     fake_articles = {
         "bucket_a": [
@@ -200,14 +316,14 @@ def _run_selftest() -> bool:
                "article_count matches len(articles)")
         _check(results["bucket_b"]["article_count"] == 0,
                "empty bucket survives with count 0")
-        _check(results["bucket_a"]["wikipedia_category"] == "Business and economy"
-               and results["bucket_a"]["priority"] == 1,
-               "category/priority read from the correct bucket")
+        _check(set(results["bucket_a"]) == {"article_count", "articles"},
+               "the reshape carries article data and nothing else",
+               f"got {sorted(results['bucket_a'])}")
         _check(results["bucket_a"]["articles"] == fake_articles["bucket_a"],
                "articles passed through unchanged")
 
-        # Round-trip assertion: what save_run writes must reload as an equal
-        # structure (catches silent default=str coercion / structure drift).
+        # What save_run writes must reload as an EQUAL structure -- catches
+        # silent default=str coercion and structure drift.
         out_path = save_run(results)
         with open(out_path, "r", encoding="utf-8") as f:
             reloaded = json.load(f)
@@ -224,19 +340,16 @@ def _run_selftest() -> bool:
 
 
 def _run_full_snapshot_selftest() -> bool:
-    """Offline test for run_full_snapshot()'s three-leg + join wiring and
-    save_run's as_of-derived filename. All fetches and leader_cluster_articles
-    are stubbed (patched in their resolving namespace, restored in finally);
-    no network, no model load. Run via `python -m news.run --self-test`.
-    """
+    """Offline test for run_full_snapshot's leg + join wiring and save_run's
+    as_of-derived filename. Every fetch and leader_cluster_articles is stubbed in
+    its resolving namespace and restored in `finally`: no network, no model."""
     import shutil
     import tempfile
 
     import news.processing.join as join_module
 
     fake_taxonomy = {
-        "bucket_a": {"wikipedia_category": "Business and economy", "priority": 1,
-                     "gkg_themes": ["THEME_ONE"]},
+        "bucket_a": {"gkg_themes": ["THEME_ONE"]},
     }
     fake_articles = {
         "bucket_a": [
@@ -257,6 +370,17 @@ def _run_full_snapshot_selftest() -> bool:
     fake_cbank = [{"bank": "fed", "feed": "press_monetary", "category": "monetary_policy",
                    "title": "FOMC statement", "url": "https://f.gov/a",
                    "published": "2026-07-29T18:00:00Z", "summary": None}]
+    # Stubbed like the rest: `_fetch_published_leg` reaches every publisher AND
+    # appends to the durable vintage store, so unstubbed it would do both.
+    fake_published = [
+        {"id": "nyfed_nowcast", "buckets": ["bucket_a"],
+         "attribution": "New York Fed Staff Nowcast", "latest_value": 2.24,
+         "latest_date": "2026-08-07", "reference_quarter": "2026:Q3",
+         "history": [["2026-08-07", 2.24]]},
+        {"id": "hlw_rstar", "buckets": ["bucket_b_unrouted"],
+         "attribution": "Holston, Laubach & Williams (New York Fed)",
+         "latest_value": 1.06, "latest_date": "2026-01-01"},
+    ]
 
     passed = True
 
@@ -271,6 +395,7 @@ def _run_full_snapshot_selftest() -> bool:
         "fetch_market_snapshot": globals()["fetch_market_snapshot"],
         "fetch_release_calendar": globals()["fetch_release_calendar"],
         "fetch_cbank_updates": globals()["fetch_cbank_updates"],
+        "_fetch_published_leg": globals()["_fetch_published_leg"],
         "RUNS_DIR": globals()["RUNS_DIR"],
     }
     real_leader_cluster = join_module.leader_cluster_articles
@@ -280,6 +405,7 @@ def _run_full_snapshot_selftest() -> bool:
     globals()["fetch_market_snapshot"] = lambda *a, **k: fake_market_snapshot
     globals()["fetch_release_calendar"] = lambda *a, **k: fake_calendar
     globals()["fetch_cbank_updates"] = lambda *a, **k: fake_cbank
+    globals()["_fetch_published_leg"] = lambda *a, **k: fake_published
     join_module.leader_cluster_articles = lambda articles, **k: [[a] for a in articles]
     tmp_dir = Path(tempfile.mkdtemp())
     globals()["RUNS_DIR"] = tmp_dir
@@ -292,22 +418,62 @@ def _run_full_snapshot_selftest() -> bool:
         _check(snapshot["release_calendar"] == fake_calendar, "release calendar wired through")
         _check(snapshot["central_bank"] == fake_cbank,
                "central-bank RSS leg wired through to snapshot['central_bank']")
+        _check(snapshot["published"] == fake_published,
+               "published-estimates leg wired through to snapshot['published']")
+        _check(snapshot["buckets"]["bucket_a"]["published_refs"] == ["nyfed_nowcast"],
+               "published sources are ROUTED by their own `buckets` list, so an "
+               "off-bucket source does not leak into this bucket",
+               f"got {snapshot['buckets']['bucket_a']['published_refs']}")
+        _check([e["id"] for e in snapshot["buckets"]["bucket_a"]["evidence"]["published"]]
+               == ["nyfed_nowcast"],
+               "...and are resolved INTO the evidence block, so prompt.py reads "
+               "only its bucket")
+        _check("history" not in snapshot["buckets"]["bucket_a"]["evidence"]["published"][0],
+               "the resolved copy drops `history` -- these series reach 1960 and "
+               "the prompt needs the latest reading, not the series")
         _check(snapshot["errors"] == {"fred": None, "market": None, "gdelt": None,
-                                       "central_bank": None, "scoring": None},
+                                       "central_bank": None, "published": None,
+                                       "scoring": None},
                "no leg errors on the happy path (incl. scoring)", f"got {snapshot['errors']}")
         _check(snapshot["buckets"]["bucket_a"]["data_refs"] == [{"group": "releases", "id": "CPIAUCSL"}],
                "bucket-tagged FRED entry cross-referenced")
         _check(snapshot["buckets"]["bucket_a"]["price_refs"] == ["DX-Y.NYB"],
                "buckets-tagged market entry cross-referenced")
         # After annotate_snapshot: the cluster survives, gains a `signals` tag,
-        # the bucket gains an `anchor`, and the snapshot gains `bucket_ranking`.
+        # the bucket gains an `evidence`, and the snapshot gains `levels`.
         cluster = snapshot["buckets"]["bucket_a"]["clusters"][0]
         _check(cluster["articles"] == fake_articles["bucket_a"] and cluster["size"] == 1
                and "signals" in cluster,
                "stubbed cluster wired through, annotated with credibility signals")
-        _check("anchor" in snapshot["buckets"]["bucket_a"]
-               and "bucket_ranking" in snapshot,
-               "annotate_snapshot added the bucket anchor + top-level bucket_ranking")
+        _check("evidence" in snapshot["buckets"]["bucket_a"] and "levels" in snapshot,
+               "annotate_snapshot added the bucket evidence + top-level levels")
+
+        # Every leg timed, including the two outside _safe_call. Asserted because
+        # a silently unwired timer reads exactly like a fast leg.
+        timed = [label for label, _ in leg_timings()]
+        _check(timed == ["gdelt", "fred", "market", "central_bank", "published",
+                         "calendar"],
+               "every retrieval leg is timed, in completion order", f"got {timed}")
+        _check(all(seconds >= 0 for _, seconds in leg_timings()),
+               "leg timings are non-negative wall clock")
+        _check("timings" not in snapshot and "leg_timings" not in snapshot,
+               "...and STAY OUT of the snapshot -- operational, not evidence, so "
+               "no SNAPSHOT_VERSION bump")
+
+        # A budget-truncated FRED leg must reach `errors`, not just the buried
+        # per-series markers.
+        from news.sources.fred import SKIPPED_MARKER
+        real_fred = globals()["fetch_fred_snapshot"]
+        globals()["fetch_fred_snapshot"] = lambda *a, **k: {
+            "releases": [{"id": "CPIAUCSL", "error": f"{SKIPPED_MARKER}: budget"}]}
+        try:
+            partial = run_full_snapshot(fake_taxonomy)
+        finally:
+            globals()["fetch_fred_snapshot"] = real_fred
+        _check("partial:" in (partial["errors"]["fred"] or ""),
+               "a budget-skipped series surfaces in errors['fred'], so a partial "
+               "run cannot be read as a whole one",
+               f"got {partial['errors']['fred']!r}")
 
         out_path = save_run(snapshot)
         expected_name = "run_" + datetime.strptime(
@@ -344,3 +510,6 @@ if __name__ == "__main__":
 
     out_path = save_run(snapshot)
     print(f"[run] saved results to {out_path}")
+    # The Sandbox quota is otherwise invisible between runs -- no API reports a
+    # monthly total. Printing it every run is what makes the raised cap safe.
+    print(format_rolling_total())

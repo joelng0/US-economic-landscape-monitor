@@ -8,7 +8,8 @@ matters most: a design whose author has already found its strongest objections
 survives review; one whose critic finds them first does not. Cite E yourself.
 
 Companion documents: `docs/product-1-landscape-monitor.md`,
-`docs/product-2-shadow-book.md`. Decision narrative: `DEVLOG.md` 2026-08-03.
+`docs/product-2-shadow-book.md`. Decision narrative: `DEVLOG.md` 2026-08-03,
+2026-08-06.
 
 ---
 
@@ -104,6 +105,19 @@ claim.
 **Use it:** Product 1 is not an invented category. It is a small automated
 nowcasting-plus-narrative system, and both halves have published precedent.
 
+**And consume it.** The NY Fed Staff Nowcast is not only a methodological
+precedent — it is a **consumed source**, published as a direct `.xlsx` every
+Friday, which happens to be this product's own cadence. Two things follow:
+
+- **Take both GDP nowcasts.** GDPNow uses bridge equations onto GDP
+  subcomponents; the NY Fed uses a dynamic factor model. They are independently
+  constructed, so their *agreement* carries information — the same argument
+  already used for holding three financial-stress indices (§B and §1.5).
+- **Release attribution is consumed, not built.** Staff Report 830's attribution
+  of forecast changes to individual releases is published in the weekly report
+  itself. This is the single feature the design most wanted from nowcasting
+  practice, and it requires building nothing.
+
 ### B2 — Why trimmed-mean and median inflation, not just core
 
 - Bryan & Cecchetti, *Measuring Core Inflation*, NBER 1994 —
@@ -186,6 +200,87 @@ cannot see that debate.
   of the Sahm rule, now FRED `SAHMREALTIME` / `SAHMCURRENT`.
 - NBER Business Cycle Dating Committee procedures — on why no single indicator
   and no mechanical two-quarter rule is used.
+- NY Fed yield-curve recession probability, published monthly (confirmed live
+  2026-06, reading ~15% on data through May 2026) · Cleveland Fed *Yield Curve
+  and Predicted GDP Growth* — <https://www.clevelandfed.org/indicators-and-data/yield-curve-and-predicted-gdp-growth>
+
+**CONSUME, DO NOT FIT.** These are published and maintained. Fitting our own
+probit would require freezing and versioning the fitted object or the probability
+series stops being comparable over time — and, decisively, **a recession
+probability is a forecast.** Reporting a published model's output is a read (a
+fact about that model); forming our own view would violate read-don't-forecast,
+which is the governing discipline. Hence recession risk is deliberately **not a
+theme** — see `docs/product-1-landscape-monitor.md` §3.
+
+### B7 — The supply/demand decomposition of inflation
+
+**Defends** the one derived theme, and closes what was the design's largest
+structural gap: whether an impulse is a supply or a demand shock could not be
+asked at all under the old bucket structure.
+
+- Shapiro, *Decomposing Supply and Demand Driven Inflation*, FRBSF Working Paper
+  2022-18 — <https://www.frbsf.org/wp-content/uploads/wp2022-18.pdf>
+  Categories are **demand-driven** where an unexpected price change moves in the
+  *same* direction as the quantity change, **supply-driven** where price and
+  quantity move in *opposite* directions. The demand-driven contribution declines
+  during recessions; the supply-driven contribution tracks food and energy.
+  Monetary tightening reduces the demand-driven contribution; oil-supply shocks
+  raise the supply-driven one and reduce the demand-driven one.
+- **The live series** — *Supply- and Demand-Driven PCE Inflation*, FRBSF —
+  <https://www.frbsf.org/research-and-insights/data-and-indicators/supply-and-demand-driven-pce-inflation/>
+  Confirmed maintained 2026-07-30. Updated monthly a few days after the BEA
+  Personal Income and Outlays release. Excel plus per-chart CSV. **Not on FRED**,
+  so it needs its own small fetch path.
+- Shapiro, *Is Demand or Supply More Important for Inflation?*, FRBSF Economic
+  Letter 2025-06.
+
+**Use it:** this is the strongest single case for consume-don't-build. The
+hardest judgment in the design turns out to have a maintained, peer-reviewed,
+published measure behind it for the inflation half. It is monthly and PCE-only,
+so it anchors the standing read rather than any given week; the broader question
+also involves activity, which is why the theme stays derived rather than becoming
+a plain measure.
+
+### B8 — The policy stance, and why a real rate is not optional
+
+**Defends** the policy-stance theme and the `DFII5`/`DFII10` + r\* additions.
+
+The design previously tracked the *expected path* (the curve, breakevens) and
+never asked whether policy was **tight or loose**. For a product whose flagship
+theme is central-bank tracking, that was the central omission — and the fix is a
+subtraction, not a model.
+
+- Holston, Laubach & Williams — the NY Fed's r\* estimates; Lubik & Matthes —
+  the Richmond Fed's. **Neither is on FRED.** They disagree by meaningful
+  amounts, so the design must pick one and name it rather than referring to
+  "r\*" as though it were a single number.
+- Orphanides (2001), as A3 — the reason this matters historically: real-time
+  mismeasurement of the gap between the policy rate and its neutral level, not
+  policymaker error, drove the Great Inflation.
+
+### B9 — Measuring the trade and fiscal impulses
+
+**Defends** two base themes that previously had no hard data at all.
+
+- **Hutchins Center Fiscal Impact Measure**, Brookings, quarterly —
+  <https://www.brookings.edu/articles/hutchins-center-fiscal-impact-measure/>
+  Fiscal contribution to GDP growth in percentage points, split federal and
+  state/local. Confirmed live 2026: fiscal policy subtracted 0.2pp from Q2 2026
+  growth, federal purchases −0.4pp, state and local −0.1pp. **Carries a forward
+  projection** — consume the current and historical contribution as a read; if
+  the projection is shown at all it must be labelled a third-party forecast.
+- **Effective tariff rate.** The mechanical construction — customs duty revenue
+  from the Monthly Treasury Statement over goods imports — is primary. The Yale
+  Budget Lab tracker (<https://budgetlab.yale.edu/research/state-us-tariffs-april-2-2026>)
+  is a **cross-check only**: it is a policy shop, not a statistical agency, and
+  its April 2026 estimates differed by 1.4pp depending on whether substitution
+  was assumed (11.0% pre, 9.6% post). Preferring the mechanical measure is the
+  source tiering applied consistently.
+
+**Use it:** three of the seven original desks — trade, geopolitics, commodities —
+had zero hard data between them, reasoning from news salience and other desks'
+price reactions. B7 through B9 close that for trade and fiscal; geopolitics was
+cut as a peer desk instead.
 
 ### B6 — Institutional practice for the synthesis step
 
@@ -195,6 +290,18 @@ cannot see that debate.
   Twelve districts write their own chapter; **one Reserve Bank writes the
   national summary on a rotating basis**. Essentially no statistics. Contradiction
   between districts is *stated*, not reconciled.
+  **RETIRED as an institutional model, 2026-08-06.** Its distinguishing input is
+  a *private contact network* — interviews with business contacts, bank
+  directors, community organisations — and that is the whole of its value:
+  contacts feel demand soften before any series shows it, and they explain why.
+  It cannot be replicated from public news, which is already processed, already
+  public, and the same material everyone else reads. **What survives is three
+  formatting conventions** — controlled vocabulary, contradictions stated, fixed
+  cutoff date — which are good discipline for any recurring report and are not
+  the Beige Book. The analogy had been doing argumentative work it could not
+  support: it licensed "qualitative, essentially no statistics" and
+  "unfalsifiable by design" for a product whose input is *data*, and it gave
+  permission to skip the level layer entirely.
 - **PIMCO investment process** — <https://www.pimco.com/us/en/about-us/our-process>
   Annual Secular Forum plus three Cyclical Forums feeding an Investment Committee
   that distils views into risk targets. **Macro disagreement resolves on a
@@ -218,11 +325,28 @@ cannot see that debate.
   <https://www.top1000funds.com/organisational-design/governance/why-traditional-investment-committees-can-amplify-group-biases/>
   Information cascades ("someone speaks first — usually the CIO"), group
   polarization, disposition effect. The recommended fix — independent assessment
-  *before* group discussion — is what our seven parallel desks achieve by
-  construction.
+  *before* group discussion — is what the eight base themes achieve by
+  construction, and it is the reason the tiers must run in order: a base theme
+  that could see another base theme's read would be the cascade this warns about.
 - **BIS Quarterly Review** — <https://www.bis.org/quarterlyreviews/index.htm>
   The best free example of the target artifact: quantitative cross-market data
   plus written narrative.
+
+**The synthesis step is real, and it is thin.** Every institution above that
+publishes a recurring multi-part read also publishes a synthesis over the parts:
+the Beige Book's national summary, the WEO's global chapter, the FOMC staff
+briefing. This is the evidence against an earlier draft of this design, which
+having correctly removed the *ranking* judgment let that slide into removing all
+judgment above the theme level.
+
+What the same sources show is how *little* the synthesis does. The Beige Book's
+national summary is a page, in the districts' own vocabulary, naming
+disagreement without resolving it — and that restraint is exactly what makes it
+readable across editions and comparable over time. The rating-committee entry
+above is the same lesson from the other direction: the scorecard exists to make
+departures visible, not to decide. Hence the synthesiser's specification in
+`docs/product-1-landscape-monitor.md` §3 is written mostly as a list of things it
+does **not** do.
 
 ---
 
@@ -363,13 +487,31 @@ price efficiency as adoption spreads. Second, see E1.
 `hawkish_dovish` against Trillion Dollar Words — uses a public, pre-cutoff,
 widely-circulated FOMC dataset. It plausibly measures recall, not judgment, and
 there is no prompt-level fix. Check C on historical snapshots has the same
-exposure.
+exposure. (`hawkish_dovish` itself was deleted with the per-bucket specialist
+schemas on 2026-08-10, so check D now has no field to score and must be
+respecified against the shared base or dropped — `TODO.md` item 6.)
 
-**The defence:** "run only when triggered, no background polling" means live
-operation is always on post-cutoff data, so contamination is confined to
+**The one control that does bite** is structural rather than instructional: a
+structured judgment must cite a NUMBER, and one on the axis it judges
+(`benchmarks.yaml`'s per-measure `axis`). That does not stop recall; it makes
+recall VISIBLE, which is the most a design can do here. `uncited_number` extends
+the same idea to free text — a figure matching nothing supplied is either
+arithmetic we cannot reproduce or a memory.
+
+**The defence, and its limit.** "Run only when triggered" means live operation is
+always on post-cutoff *data*, so lookahead contamination is confined to
 *evaluation on history*. Mitigations: restrict C and D to post-cutoff snapshots;
 treat any pre-cutoff score as a ceiling; prefer forward-scored calibration over
 retrospective benchmarking.
+
+**But "live runs are safe by construction" is too strong**, and the docs used to
+say so. Fresh data prevents lookahead on the inputs; it does nothing about
+memorised pre-cutoff *priors* — "inflation has been decelerating", "the Fed is
+cutting" — colouring a read where the snapshot is thin. That is the quiet-week
+case, and therefore the common one. Check C's **placebo half** (a dead-quiet
+snapshot must not produce a manufactured story) tests exactly this, and it
+therefore bounds *operation*, not only evaluation. That raises C's priority above
+where it previously sat.
 
 ### E2 — Macro is a weak predictor of returns
 
@@ -384,12 +526,23 @@ Combined with the base rate for discretionary global macro as a category, this i
 why Product 2's stated goal is calibration rather than alpha. That framing is not
 modesty — it is what the evidence supports.
 
-### E3 — Our surprise proxy is second-best
+### E3 — Our surprise proxy is second-best — and surprise was the wrong question
 
 See A2. Daily close-to-close cannot isolate an announcement; the standard is a
 30-minute window on interest-rate futures, unreachable with free daily data.
 State it before a critic does, and note the mitigation: for scheduled releases,
 nowcast-surprise is direct.
+
+**The deeper correction, 2026-08-06.** The old conclusion — "our proxy is weaker
+than the standard" — was too narrow. Even a *perfect* surprise measure answers
+"did this differ from consensus", which is a question about the consensus, not
+about the economy. Surprise is finance's definition of importance, correct where
+only innovations move prices, and wrong for a product whose object is the
+economy: a fully anticipated tariff still raises prices, and six months of
+restrictive policy generates no surprises while being the dominant fact of the
+period. **Surprise now filters the inbox; it does not judge the economy.**
+`scoring.py` remains correct at what it computes — it was being asked the wrong
+question one stage later.
 
 ### E4 — GDELT's underlying accuracy
 
@@ -399,16 +552,49 @@ treats it that way — tier-2 discovery, credibility-filtered, clustered, never
 reported as fact without corroboration. **Resist any change that promotes news to
 primary evidence.**
 
-### E5 — The buckets are a news taxonomy, not an economic framework
+### E5 — The buckets are a news taxonomy, not an economic framework — RESOLVED
 
 No citation needed — a structural observation. The seven buckets do not decompose
 the economy the way an economist's framework would: no aggregate demand/supply
 split, no flow-of-funds, no reaction function as a first-class object. They are a
 generous pre-sort over news themes that *correlates* with shock types.
 
-`CLAUDE.md` already says this — "buckets are a generous pre-sort, not routing" —
-which is the correct defence. The failure mode to guard against is quietly
-starting to treat them as an economic model. **They are a filing system.**
+**Resolved 2026-08-06 by the two-structure split.** The objection was correct but
+its consequence had not been drawn: because one taxonomy did both filing *and*
+judgment, the supply/demand decomposition — the single most consequential
+judgment in applied macro — was not merely absent but *structurally unreachable*,
+since it requires reading inflation, growth and commodities jointly and desk
+isolation forbade exactly that. Buckets now file news; **themes** carry judgment;
+a routing table connects them many-to-many. Supply-vs-demand is a named derived
+theme with a published anchor (B7).
+
+**The failure mode still to guard against:** if a theme starts being defined by
+which bucket feeds it, the news taxonomy has quietly become the model of the
+economy again. Buckets are a filing system. That is now enforced by structure
+rather than by resolve.
+
+### E7 — Model variance is unmeasured, and some reported disagreement is noise
+
+No citation — an acknowledged property of the setup. Themes share an evidence set
+and a single judgment model, so they are diverse in *attention*, not in
+*evidence*. Two consequences follow, and neither is currently quantified:
+
+- Apparent cross-theme disagreement may be output variance rather than
+  conflicting evidence. The two are indistinguishable in the output file and mean
+  entirely different things, which bears directly on the "conflicting" output
+  (§1.10 of the product doc).
+- Some recorded read changes in the standing state will not be real.
+
+The measurement — run one theme repeatedly on identical evidence and record the
+field-level disagreement rate — was **deliberately deferred**: the result would
+not change the setup, and the mitigations worth having (multiple models,
+LLM-as-judge, repeat-and-majority) all presuppose a working product. Free
+variance reduction — pinned model, low temperature, constrained output — applies
+now. Revisit once the product runs end to end.
+
+This also weakens a claim the design used to make: that parallel independent
+desks are *a real methodological advantage over a live committee*. Beige Book
+districts are independent because they hold different information; ours are not.
 
 ### E6 — Regime classification is weakly supported
 

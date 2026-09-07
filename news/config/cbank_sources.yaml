@@ -1,21 +1,9 @@
-# cbank_sources.yaml — central-bank primary-source RSS feeds for cbank_rss.py.
+# cbank_sources.yaml — tier-1 central-bank RSS feeds for cbank_rss.py.
 #
-# TIER-1 PRIMARY SOURCE (see CLAUDE.md data-source tiers): ground-truth policy
-# text straight from the central bank, unfiltered by media interpretation.
-# Always included in the report regardless of ranking -- never goes through
-# dedup/scoring (that is for the noisy tier-2 news discovery, not this).
+# `bank` groups the output; `category` lets a reader prioritise an FOMC statement
+# over a routine speech. Adding a bank is a row here, no code change.
 #
-# Feeds are public RSS -- no API key, no auth. Two quirks worth knowing
-# (documented in cbank_rss.py + CLAUDE.md gotchas):
-#   - ECB serves RSS at `.html` URLs, not `.xml` (counterintuitive but real).
-#   - Fed feeds carry a UTF-8 BOM; feedparser handles it, but a raw decode
-#     needs utf-8-sig.
-#
-# `category` lets a downstream reader prioritise (an FOMC `monetary_policy`
-# statement outranks a routine `speech`). `bank` groups the output.
-#
-# Scope: Fed + ECB (the two dominant global-macro banks). BoE/BoJ/PBoC are
-# natural later additions -- add rows here, no code change needed.
+# ECB serves RSS at `.html` URLs, not `.xml` — real, not a typo.
 
 feeds:
   # --- Federal Reserve (US) — federalreserve.gov/feeds ---

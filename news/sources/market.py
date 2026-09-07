@@ -1,20 +1,18 @@
 """Market pricing / cross-asset reaction — yfinance.
 
-Tier-1 retrieval (stage 2): risk assets only (FX, equities, vol,
-commodities) -- rates live in FRED, which has a clean 2y and yfinance
-doesn't. Pulls a generous raw daily window per instrument and pre-computes
-a standard horizon ladder (1d/1w/1m/YTD/1y); picking which horizon is "the
-story" is the interpreter's (stage 3) job, not retrieval's -- raw history
-is returned alongside the ladder for that.
+Tier-1 retrieval (stage 2): risk assets only — FX, equities, vol, commodities.
+Rates live in FRED, which has a clean 2y where yfinance does not. Pulls a
+generous raw daily window per instrument and pre-computes a standard horizon
+ladder; which horizon is "the story" is stage 3's call, so raw history is
+returned alongside it.
 
-Price is treated as a first-class macro signal (our best free surprise
-detector -- the market has already priced actual-minus-consensus) not just
-color; see DEVLOG 2026-07-19.
+Price measures EXPECTATIONS and is a fast, noisy proxy for what others read into
+a release — never a measure of the economy itself, and never what makes something
+important.
 
-yfinance is Yahoo's unofficial, rate-limit-prone endpoint -- fine for the
-low-volume snapshot pulls this does. The network fetch has no offline
-equivalent (manual smoke test); pure transforms are fixture-tested
-(`python -m news.sources.market`).
+yfinance is Yahoo's unofficial, rate-limit-prone endpoint, fine for these
+low-volume pulls. The fetch has no offline equivalent; pure transforms are
+fixture-tested via `python -m news.sources.market`.
 """
 
 from datetime import date, timedelta
@@ -27,9 +25,8 @@ import yfinance as yf
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 INSTRUMENTS_PATH = PROJECT_ROOT / "news" / "config" / "market_instruments.yaml"
 
-# Generous raw window: covers the 1y horizon with room to spare and gives the
-# interpreter ~2y of context. Fetching this costs the same as fetching 1 day
-# (one API call returns the whole series), so there is no reason to be stingy.
+# Generous raw window: covers the 1y horizon with room to spare. One API call
+# returns the whole series either way, so there is no reason to be stingy.
 DEFAULT_PERIOD = "2y"
 
 # Standard horizon ladder. Calendar deltas (not row counts) so weekends and
@@ -49,12 +46,10 @@ def load_instruments(path: Path = INSTRUMENTS_PATH) -> list[dict]:
 
 
 def _as_of(series: pd.Series, target: date) -> tuple[date | None, float | None]:
-    """Last (date, value) in `series` at or before `target`. Returns
-    (None, None) if the series has nothing that early. `series` must be a
-    date-indexed, ascending price series. This is what makes every horizon
-    robust to weekends/holidays: "1 day / 1 week / 1 year ago" resolves to
-    the last actual trading day on or before that calendar date.
-    """
+    """Last (date, value) at or before `target`, or (None, None) if the series
+    starts later. `series` must be date-indexed and ascending. This is what makes
+    every horizon robust to weekends and holidays: "a week ago" resolves to the
+    last actual trading day on or before that calendar date."""
     mask = series.index <= pd.Timestamp(target)
     if not mask.any():
         return None, None
@@ -63,12 +58,10 @@ def _as_of(series: pd.Series, target: date) -> tuple[date | None, float | None]:
 
 
 def compute_horizon_ladder(series: pd.Series) -> dict:
-    """Pure transform: date-indexed close prices -> latest level plus the
-    change over each standard horizon. Both absolute and percentage change
-    are returned (percentage suits FX/equities/commodities; absolute suits
-    level series like VIX/yields) -- the consumer picks. A horizon whose base
-    date predates the series resolves to None rather than raising.
-    """
+    """Pure transform: date-indexed closes -> latest level plus the change over
+    each standard horizon. BOTH absolute and percentage are returned -- percent
+    suits FX/equities, absolute suits level series like VIX -- and the consumer
+    picks. A horizon predating the series resolves to None rather than raising."""
     series = series.dropna()
     if series.empty:
         return {"latest_value": None, "latest_date": None, "changes": {}}
@@ -80,9 +73,8 @@ def compute_horizon_ladder(series: pd.Series) -> dict:
     latest_value = float(series.iloc[-1])
 
     targets = {h: latest_date - delta for h, delta in HORIZON_DELTAS.items()}
-    # YTD base = last close of the prior year. The -1 day is defensive for
-    # 24/5 markets (FX) that can print on/near Jan 1: as-of the day before
-    # Jan 1 forces the base into the prior year rather than this one.
+    # YTD base = last close of the prior year. The -1 day is defensive for 24/5
+    # markets that can print on Jan 1, forcing the base into the prior year.
     targets["ytd"] = date(latest_date.year, 1, 1) - timedelta(days=1)
 
     changes: dict[str, dict | None] = {}
@@ -105,18 +97,25 @@ def compute_horizon_ladder(series: pd.Series) -> dict:
     }
 
 
-# Conditional-vol z-score of the latest move. Shared price-math, so it lives
-# here next to the ladder helpers and is reused by scoring.py (and available to
-# stage-3 sub-agents with a caller-chosen window), per CLAUDE.md's convention.
+# Conditional-vol z-score of the latest move. Shared price math, so it sits
+# beside the ladder helpers and is reused by scoring.py.
 EWMA_LAMBDA = 0.94          # RiskMetrics daily decay -- recent days weighted most
 MIN_MOVES_FOR_EWMA = 5      # below this, fall back to a simple std of the moves
 
 
+# DORMANT -- no production caller, deliberately. `_ewma_vol` and
+# `compute_move_zscore` measure how far a price moved against its own recent
+# volatility, i.e. its distance from what was already priced. That is Product
+# 2's question (a priced-vs-mispriced read), not Product 1's, which judges on
+# level, persistence and breadth; stage 2 stopped calling them for that reason
+# and re-wiring them in is a decision, not a fix. See `.claude/rules/retrieval.md`.
+# The `__main__` self-test below is now their only caller and keeps them honest.
+# A possible future use is data QC rather than economics: a |z| near 8 is
+# usually a garbled or stale series, not news.
 def _ewma_vol(moves: list[float], lam: float = EWMA_LAMBDA) -> float:
-    """RiskMetrics zero-mean EWMA volatility of a move series: recursively
-    var_t = lam*var_{t-1} + (1-lam)*r_t^2, seeded with the first squared move;
-    returns sqrt of the final variance (the conditional vol as of the last move).
-    """
+    """RiskMetrics zero-mean EWMA volatility: var_t = lam*var_{t-1} +
+    (1-lam)*r_t^2, seeded with the first squared move. Returns the conditional
+    vol as of the last move."""
     var = moves[0] ** 2
     for r in moves[1:]:
         var = lam * var + (1.0 - lam) * r ** 2
@@ -132,15 +131,14 @@ def compute_move_zscore(
     z = latest_move / sigma, where sigma is the EWMA vol of the *prior* moves
     (excluding today, so today's move can't inflate its own denominator).
 
-    history: the retained [[iso_date, float], ...] series (market or FRED daily).
-    kind: "ret" = log returns (prices: FX/equity/commodity); "diff" = absolute
-        day-over-day changes (level series: yields/spreads). Move and sigma are
-        in the same units, so z is self-consistent -- see CLAUDE.md's abs-vs-pct
-        note on which series is which.
+    history: the retained [[iso_date, float], ...] series, market or FRED daily.
+    kind: "ret" = log returns, for PRICES; "diff" = absolute day-over-day
+        changes, for LEVEL series like yields and spreads. GETTING THIS WRONG
+        SCRAMBLES THE UNITS. Move and sigma share units, so z is self-consistent.
 
-    Returns {move, sigma, z, n} (n = prior moves used for sigma). Guards:
-    <2 points or <2 prior moves -> z=None (can't estimate vol yet); a flat
-    series (sigma=0) -> z=0.0 if today is also flat, else None. All floats.
+    Returns {move, sigma, z, n}, n being the prior moves behind sigma. Guards:
+    fewer than 2 prior moves -> z=None, vol not estimable; a flat series
+    (sigma=0) -> z=0.0 if today is also flat, else None.
     """
     values = [float(v) for _, v in sorted(history) if v is not None]
     if len(values) < 2:
@@ -173,9 +171,9 @@ def compute_move_zscore(
 
 
 def _extract_close(data: pd.DataFrame, ticker: str, single: bool) -> pd.Series | None:
-    """Pull the Close series for one ticker out of yf.download's frame, which
-    is single-level columns for one ticker and a (ticker, field) MultiIndex
-    for several. Returns None if absent/empty (a ticker can silently fail)."""
+    """Pull one ticker's Close out of yf.download's frame: single-level columns
+    for one ticker, a (ticker, field) MultiIndex for several. None if
+    absent or empty -- a ticker can silently fail."""
     try:
         close = data["Close"] if single else data[ticker]["Close"]
     except (KeyError, TypeError):

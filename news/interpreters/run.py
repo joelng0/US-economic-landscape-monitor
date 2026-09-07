@@ -1,35 +1,29 @@
-"""CLI entry for stage 3 — interpret a saved snapshot's buckets. THE PAID STEP.
+"""CLI entry for stage 3 — interpret a saved snapshot's THEMES. THE PAID STEP.
 
     python -m news.interpreters.run [run_*.json] [--yes] [--tool-calls=N]
     python -m news.interpreters.run --self-test        # offline, mock models
 
-Loads a stage-1/2 snapshot (latest in data/runs/ if no path given), runs the
-per-bucket interpreters (`interpret.run_all_buckets`), and writes results to a
-SIBLING file `run_<ts>_interpretations.json`. The source snapshot is left
-IMMUTABLE, so a failed write cannot corrupt it and a re-run (or an A/B model
-comparison) never clobbers a prior interpretation. Stage 4 joins the two by
-`source_run`/`as_of`.
+Loads a snapshot (the latest in data/runs/ if no path is given), runs the
+three-tier theme loop, and writes a SIBLING `run_<ts>_interpretations.json`. The
+snapshot stays IMMUTABLE, so a failed write cannot corrupt it and a re-run never
+clobbers a prior interpretation. The Record joins the two by `source_run`.
 
-Deliberately SEPARATE from news/run.py (free stages 1-2), because this spends
-money -- the same cost-consciousness as BigQuery's MAX_BYTES_BILLED. Guardrails,
-in the order they fire:
-  * the snapshot is version-checked first, so a stale frozen dump cannot be
-    silently interpreted (paths.load_snapshot),
-  * the gate prints the run's CEILINGS, never a predicted cost (see DEVLOG
-    2026-08-02 for why an estimate cannot gate spend),
-  * a y/N gate runs before any API call -- bypass with --yes; --self-test and
-    the mock paths never reach it,
-  * per-pass and per-RUN token ceilings and the per-bucket tool-call cap live in
-    interpret.py, all enforced on tokens the provider reported.
+SEPARATE from news/run.py because this spends money. Guardrails, in the order
+they fire:
+  * the snapshot is version-checked, so a stale dump cannot be interpreted;
+  * the gate prints the run's CEILINGS, never a predicted cost — an estimate of
+    a multi-turn tool loop cannot gate spend;
+  * a y/N gate runs before any API call (`--yes` bypasses; self-test never
+    reaches it);
+  * per-pass, per-tier and per-run token ceilings live in `interpret.py`, all
+    enforced on tokens the provider reported.
 
-AFTER a run it prints three summaries, because a control nobody reads is half a
-control: token usage; article fetches + refusals (article.REFUSAL_LOG); and
-suspected-injection flags (sanitize.INJECTION_LOG plus the flags persisted in
-tools_used). Flagged content is still shown to the model -- flag, never drop --
-so those lines are the record a human reviews afterwards.
+AFTER a run it prints token usage, article fetches and refusals, and
+suspected-injection flags — flagged content is still shown to the model, so
+these lines are the record a human reviews instead.
 
-`--tool-calls=N` overrides the per-bucket cap for one run; the `=` form is
-required (see the parsing note in __main__).
+`--tool-calls=N` overrides the per-theme cap for one run; the `=` form is
+required (see the parsing note in `__main__`).
 """
 
 import json
@@ -40,22 +34,31 @@ from news.interpreters.client import JUDGMENT_MODEL_NAME, RESEARCH_MODEL_NAME
 from news.interpreters.config import load_taxonomy
 from news.interpreters.interpret import (
     DEFAULT_TOOL_CALLS_LIMIT,
+    ERROR_BASE_INCOMPLETE,
     ERROR_RUN_BUDGET,
+    ERROR_TIER_BUDGET,
     MAX_TOTAL_TOKENS_PER_PASS,
     MAX_TOTAL_TOKENS_PER_RUN,
-    run_all_buckets,
+    TIER_BUDGET_SHARE,
+    _extract_global_context,
+    run_all_themes,
 )
-from news.interpreters.paths import interpretations_path, latest_run, load_snapshot
+from news.interpreters.paths import (
+    INTERPRETATIONS_VERSION,
+    PRODUCT,
+    interpretations_path,
+    latest_run,
+    load_snapshot,
+)
 from news.interpreters.tools import TOOL_BUDGETS
 
 
 def _aggregate_usage(results: dict) -> dict:
-    """Sum token usage across all buckets into one run-level total (per-bucket
-    usage is recorded by run_all_buckets' seam).
+    """Sum token usage across all buckets into one run-level total.
 
     Kept split by pass as well as totalled: the two passes are two different
     providers, so the split is the only way to attribute run cost. The research
-    figure carries the tool round-trips, and so the bulk of a read-heavy run."""
+    figure carries the tool round-trips, and so a read-heavy run's bulk."""
     tin = tout = treq = 0
     passes = {name: {"input_tokens": 0, "output_tokens": 0, "requests": 0}
               for name in ("research", "judgment")}
@@ -74,17 +77,113 @@ def _aggregate_usage(results: dict) -> dict:
             "requests": treq, "total_tokens": tin + tout}
 
 
-def interpret_run_file(path: Path, taxonomy: dict, **kwargs) -> Path:
-    """Load a snapshot file, interpret all buckets, and write the results to a
-    SIBLING file (never mutating the source snapshot). Returns the sibling path.
-    kwargs pass through to run_all_buckets (model injection for the self-test)."""
+# Series whose revisions are large enough that a read resting on the first print
+# may not survive them; payrolls and GDP dwarf CPI here. Measured in DEVLOG
+# 2026-08-06. Scoped deliberately -- flagging everything means nothing.
+REVISION_SENSITIVE_REFS = frozenset({
+    "PAYEMS", "GDPC1", "UNEMPLOY", "JTSJOL", "JTSQUR",
+})
+
+
+def _computed_envelope(output: dict, bucket: dict, tools_used: list,
+                       global_context: dict | None = None) -> dict:
+    """What the PIPELINE knows about a read, attached rather than asked for.
+
+    Asking a model to restate what we already computed only buys a chance of
+    being told it wrong, so `data_as_of` and every `schema.PipelineFlag` are
+    derived here from the same snapshot the model was shown.
+
+    `data_as_of` is the OLDEST date among the measures the read actually cited --
+    not the run date, not the newest print. That is the ragged edge stated
+    honestly: a read is only as current as its stalest binding input.
+
+    `cited_articles` RESOLVES the positional handles before anything durable sees
+    them: next week's `3.2` is a different story, so a bare id in the Record
+    points at the wrong article with nothing to error on. Free here and
+    impossible later -- the index dies with the run. Built through
+    `prompt.build_article_index`, the single source of truth the render and
+    `read_article` also use.
+    """
+    from news.interpreters.prompt import build_article_index, build_cbank_index
+
+    evidence = bucket.get("evidence") or {}
+    cited = {((ev or {}).get("ref") or "").strip() for ev in output.get("evidence") or []}
+
+    titles = {}
+    for c in bucket.get("clusters") or []:
+        for a in c.get("articles") or []:
+            if a.get("url"):
+                titles[a["url"]] = a.get("title")
+    index = build_article_index(bucket.get("clusters") or [])
+    index.update(build_cbank_index(global_context))
+    for item in (global_context or {}).get("central_bank", []):
+        if item.get("url"):
+            titles.setdefault(item["url"], item.get("title"))
+    # Only what this read cited -- the whole index would assert provenance for
+    # articles the desk never mentioned.
+    cited_articles = {cid: {"url": url, "title": titles.get(url)}
+                      for cid, url in index.items() if cid in cited}
+
+    dates = [lv.get("as_of") for lv in evidence.get("levels") or []
+             if lv.get("measure") in cited and lv.get("as_of")]
+    flags = []
+    if any(not fp.get("fresh") for fp in evidence.get("fresh_prints") or []
+           if fp.get("ref") in cited):
+        flags.append("stale_print")
+    if any(lv.get("position") is None for lv in evidence.get("levels") or []
+           if lv.get("measure") in cited):
+        flags.append("benchmark_absent")
+    if any((c.get("result") or {}).get("injection_flags")
+           for c in tools_used or [] if isinstance(c, dict)):
+        flags.append("injection_flagged")
+    if cited & REVISION_SENSITIVE_REFS:
+        flags.append("revision_sensitive")
+
+    return {"data_as_of": min(dates) if dates else None, "pipeline_flags": flags,
+            "cited_articles": cited_articles}
+
+
+def interpret_run_file(path: Path, taxonomy: dict | None = None, **kwargs) -> Path:
+    """Load a snapshot, interpret all THEMES, and write the results to a SIBLING
+    file, never mutating the source. Returns the sibling path; kwargs pass
+    through to run_all_themes.
+
+    `taxonomy` is retained and unused: the theme loop routes from `themes.yaml`
+    and taxonomy.yaml is retrieval-only. Kept so a caller still passing it does
+    not break."""
+    from news.processing.themes import assemble_theme_evidence, load_themes
+
     with open(path, "r", encoding="utf-8") as f:
         snapshot = json.load(f)
 
-    results = run_all_buckets(snapshot, taxonomy, **kwargs)
+    results = run_all_themes(snapshot, **kwargs)
+    # The computed envelope rides BESIDE the model's output, never inside it, so
+    # nothing downstream mistakes a derived field for a model assertion.
+    #
+    # The envelope is built from the SAME assembled unit the desk was shown, not
+    # from `snapshot["buckets"][unit]` -- a theme id does not index that dict at
+    # all, and staleness/benchmark flags have to be computed against the evidence
+    # actually put in front of the model.
+    cfg = load_themes()
+    # The SAME context the desks were shown, so a cbank id resolves to the item
+    # that carried it.
+    global_context = _extract_global_context(snapshot)
+    for unit, entry in results.items():
+        if entry.get("output") is None:
+            continue
+        try:
+            supplied = assemble_theme_evidence(snapshot, unit, cfg)
+        except KeyError:
+            supplied = {}
+        entry["computed"] = _computed_envelope(
+            entry["output"], supplied, entry.get("tools_used") or [],
+            global_context)
+
     out = {
+        "interpretations_version": INTERPRETATIONS_VERSION,
+        "product": PRODUCT,                  # which read this is; see paths.py
         "source_run": path.name,             # provenance: which snapshot this interprets
-        "as_of": snapshot.get("as_of"),      # lets stage 4 join without opening the source
+        "as_of": snapshot.get("as_of"),      # lets the Record join without the source
         "usage_total": _aggregate_usage(results),  # run-level token total (0 on mock runs)
         "interpretations": results,
     }
@@ -111,8 +210,10 @@ def _run_selftest() -> bool:
         passed &= ok
         print(f"[{'PASS' if ok else 'FAIL'}] {label}")
 
+    from news.processing.themes import TIERS, load_themes
+
     snap = fx.INTERP_SNAPSHOT
-    taxonomy = {b: {"specialist_brief": f"You are the {b} desk."} for b in snap["buckets"]}
+    theme_ids = [t for tier in TIERS for t in (load_themes().get(tier) or {})]
 
     tmp_dir = Path(tempfile.mkdtemp())
     tmp_path = tmp_dir / "run_selftest.json"
@@ -121,9 +222,11 @@ def _run_selftest() -> bool:
             json.dump(snap, f, default=str)
         source_bytes = tmp_path.read_bytes()  # to prove immutability below
 
+        # judgment_abstains is the only fixture valid against all eleven theme
+        # schemas -- see its docstring.
         out_path = interpret_run_file(
-            tmp_path, taxonomy,
-            research_model=fx.research_no_tool(), judgment_model=fx.judgment_model(),
+            tmp_path,
+            research_model=fx.research_no_tool(), judgment_model=fx.judgment_abstains(),
         )
         with open(out_path, "r", encoding="utf-8") as f:
             sibling = json.load(f)
@@ -135,12 +238,70 @@ def _run_selftest() -> bool:
         _check("interpretations" in sibling, "interpretations written to the sibling")
         _check(sibling.get("source_run") == tmp_path.name,
                "sibling records its source_run provenance")
-        _check(set(sibling["interpretations"]) == set(snap["buckets"]),
-               "one interpretation entry per bucket")
+        _check(list(sibling["interpretations"]) == theme_ids,
+               "one interpretation entry per THEME, in tier order")
         _check(all(v["error"] is None and v["output"] is not None
                    for v in sibling["interpretations"].values()),
-               "every bucket interpreted, no errors")
+               "every theme interpreted, no errors")
+        _check(all(v["output"]["theme"] == tid
+                   for tid, v in sibling["interpretations"].items()),
+               "each entry's output is labelled with its own theme id")
+        _check("computed" in sibling["interpretations"]["inflation"],
+               "the computed envelope is attached per theme -- built from the "
+               "ASSEMBLED unit, since a theme id does not index snapshot['buckets']")
         _check(sibling["as_of"] == snap["as_of"], "sibling carries as_of for joining")
+
+        # The version gate + product stamp. Assert both are WRITTEN and that
+        # load_interpretations accepts its own output while refusing the other
+        # product's -- the happy path alone passes with the gate commented out.
+        from news.interpreters.paths import PRODUCT, load_interpretations
+        _check(sibling.get("interpretations_version") == INTERPRETATIONS_VERSION
+               and sibling.get("product") == PRODUCT,
+               "sibling carries its version stamp and product")
+        _check(load_interpretations(out_path)["product"] == PRODUCT,
+               "load_interpretations accepts a current sibling")
+        _wrong_product = False
+        try:
+            load_interpretations(out_path, product="shadow_book")
+        except RuntimeError:
+            _wrong_product = True
+        _check(_wrong_product,
+               "load_interpretations REFUSES a file the other product wrote")
+
+        # The computed envelope: derived here, never asked of the model.
+        _env = sibling["interpretations"]["inflation"]["computed"]
+        _check("pipeline_flags" in _env and "data_as_of" in _env,
+               "every interpreted unit carries a computed envelope")
+        _check("pipeline_flags" not in sibling["interpretations"]
+               ["inflation"]["output"],
+               "the envelope sits BESIDE the model output, not inside it")
+
+        # POSITIONAL HANDLES ARE RESOLVED BEFORE ANYTHING DURABLE SEES THEM.
+        # Built directly rather than via the mock run, so the assertion pins the
+        # resolution itself instead of whatever refs a fixture happens to cite.
+        from news.interpreters.prompt import build_article_index
+        _clusters = [{"size": 2, "signals": {}, "articles": [
+            {"title": "Housing starts fell", "url": "https://x.test/h",
+             "source": "reuters.com"},
+            {"title": "Unrelated", "url": "https://x.test/u",
+             "source": "ft.com"}]}]
+        _unit = {"clusters": _clusters, "evidence": {}}
+        _out = {"evidence": [{"ref": "1.1", "role": "reported_in_news"},
+                             {"ref": "UNRATE", "role": "level"}]}
+        _res = _computed_envelope(_out, _unit, [])["cited_articles"]
+        _check(_res.get("1.1", {}).get("url") == "https://x.test/h",
+               "a cited article id resolves to its URL -- the id alone is "
+               "meaningless next week, when 1.1 is a different story")
+        _check(_res["1.1"]["title"] == "Housing starts fell",
+               "...and carries the title, so the Record is readable without "
+               "refetching a url that may be dead")
+        _check(set(_res) == {"1.1"},
+               "ONLY what the read cited is resolved: storing the whole index "
+               "would assert provenance for articles nobody mentioned")
+        _check(build_article_index(_clusters)["1.2"] == "https://x.test/u"
+               and "1.2" not in _res,
+               "the uncited article is in the INDEX but not in the envelope -- "
+               "one source of truth, two different questions")
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
@@ -149,18 +310,15 @@ def _run_selftest() -> bool:
 
 
 if __name__ == "__main__":
-    # Consistency with the package's other CLIs (cp1252-on-redirect, DEVLOG
-    # 2026-07-30). This one prints only paths/counts today, but the sibling
-    # filename is model-independent only by luck.
+    # Same cp1252-on-redirect hazard as the package's other CLIs.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if "--self-test" in sys.argv:
-        # Import-surface guard, checked BEFORE the self-test imports fixtures
-        # (fixtures.py legitimately pulls the stage-2 stack -- it derives its
-        # snapshot from the real scoring.annotate_snapshot). At this point only
-        # the live path has been imported, so the stage-2 stack must be absent:
-        # stage 3 has no business holding a BigQuery client, which would look
-        # for Application Default Credentials this process must not carry.
+        # Import-surface guard, checked BEFORE the self-test imports fixtures,
+        # which legitimately pull the stage-2 stack. Only the live path has been
+        # imported here, so that stack must be absent: stage 3 has no business
+        # holding a BigQuery client, which would look for credentials this
+        # process must not carry.
         _leaked = sorted({m.split(".")[0] for m in sys.modules
                           if m.split(".")[0] in ("google", "yfinance", "spacy", "fredapi")})
         print(f"[{'PASS' if not _leaked else 'FAIL'}] live import path pulls no "
@@ -172,10 +330,9 @@ if __name__ == "__main__":
     path = Path(args[0]) if args else latest_run()
     taxonomy = load_taxonomy()
 
-    # `--tool-calls=N` overrides the per-bucket cap for ONE run (model sweeps).
-    # The `=` form is required: the arg split above drops `--`-prefixed tokens,
-    # so a space-separated value would survive as args[0] and be read as the
-    # snapshot path.
+    # `--tool-calls=N` overrides the per-bucket cap for ONE run. The `=` form is
+    # required: the split above drops `--`-prefixed tokens, so a space-separated
+    # value would survive as args[0] and be read as the snapshot path.
     tool_calls_limit = DEFAULT_TOOL_CALLS_LIMIT
     for _a in sys.argv[1:]:
         if _a.startswith("--tool-calls="):
@@ -183,28 +340,41 @@ if __name__ == "__main__":
 
     _snapshot = load_snapshot(path)
 
-    # The human-in-the-loop gate before ANY paid call. It states the ceilings,
-    # never a predicted cost -- the run budget is the control that actually
-    # binds, and it holds whether or not anyone reads this.
+    # The human gate before ANY paid call. It states the CEILINGS, never a
+    # predicted cost -- the run budget is what actually binds, and it holds
+    # whether or not anyone reads this.
+    from news.processing.themes import TIERS as _TIERS
+    from news.processing.themes import load_themes as _load_themes
+    _tiers = {t: len(_load_themes().get(t) or {}) for t in _TIERS}
+
     print(f"[interpreters] PAID run -- about to interpret {path.name}")
-    print(f"  buckets:             {len(_snapshot.get('buckets', {}))}")
+    # Themes by tier, and what each COSTS: only the base tier carries a research
+    # pass, so a bare unit count overstates the run.
+    print(f"  themes:              {sum(_tiers.values())} "
+          + ", ".join(f"{n} {t}" for t, n in _tiers.items()))
+    print(f"  model calls:         {_tiers['base']} research + "
+          f"{sum(_tiers.values())} judgment "
+          f"(derived/synthesis are single-pass, no tools)")
     print(f"  models:              research {RESEARCH_MODEL_NAME}, "
           f"judgment {JUDGMENT_MODEL_NAME}")
     print(f"  run token budget:    {MAX_TOTAL_TOKENS_PER_RUN:,} "
-          f"(enforced on REPORTED usage; buckets past it are not attempted)")
-    # Report the EFFECTIVE cap, never the default constant -- the gate must
-    # describe the run it is asking approval for.
+          f"(enforced on REPORTED usage; themes past it are not attempted)")
+    print(f"  reserved per tier:   "
+          + ", ".join(f"{t} {int(MAX_TOTAL_TOKENS_PER_RUN * s):,}"
+                      for t, s in TIER_BUDGET_SHARE.items()))
+    # The EFFECTIVE cap, never the default constant: the gate must describe the
+    # run it is asking approval for.
     print(f"  hard ceilings:       {MAX_TOTAL_TOKENS_PER_PASS:,} tokens/pass, "
-          f"{tool_calls_limit} tool calls/bucket"
+          f"{tool_calls_limit} tool calls/theme"
           + ("" if tool_calls_limit == DEFAULT_TOOL_CALLS_LIMIT
              else f" (OVERRIDE, default {DEFAULT_TOOL_CALLS_LIMIT})")
-          + f", {TOOL_BUDGETS['read_article']} article reads/bucket")
+          + f", {TOOL_BUDGETS['read_article']} article reads/theme")
 
     if not skip_confirm:
-        # isatty() is NOT sufficient on its own: it returns True under some
-        # non-interactive parents, and input() then raises EOFError. That fails
-        # safe but crashes with a traceback instead of the intended message, so
-        # the read is guarded too. Anything other than an explicit "y" means no.
+        # isatty() alone is NOT sufficient: it returns True under some
+        # non-interactive parents, where input() then raises EOFError -- safe,
+        # but a traceback rather than the intended message. Anything other than
+        # an explicit "y" means no.
         if not sys.stdin.isatty():
             print("[interpreters] non-interactive stdin; pass --yes to run unattended. Aborted.")
             sys.exit(1)
@@ -226,21 +396,36 @@ if __name__ == "__main__":
     print(f"[interpreters] TOKENS USED -- input {u.get('input_tokens', 0):,}, "
           f"output {u.get('output_tokens', 0):,}, total {u.get('total_tokens', 0):,} "
           f"({u.get('requests', 0)} requests)")
-    # Split by pass, because the two passes are two different providers -- one
-    # merged number cannot tell you which one to tune.
+    # Split by pass: two different providers, so one merged number cannot say
+    # which to tune.
     for _pass, _model in (("research", RESEARCH_MODEL_NAME), ("judgment", JUDGMENT_MODEL_NAME)):
         p = u.get(_pass) or {}
         print(f"    {_pass:9s} ({_model}): input {p.get('input_tokens', 0):,}, "
               f"output {p.get('output_tokens', 0):,}, {p.get('requests', 0)} requests")
-    _unrun = [b for b, e in json.load(open(out_path, encoding="utf-8"))["interpretations"].items()
-              if e.get("error") == ERROR_RUN_BUDGET]
-    if _unrun:
-        print(f"[interpreters] RUN BUDGET EXHAUSTED at {MAX_TOTAL_TOKENS_PER_RUN:,} tokens -- "
-              f"{len(_unrun)} bucket(s) not attempted: {', '.join(_unrun)}")
+    # Report the budget that actually BOUND. Under per-tier reservations a run
+    # stops with the run total unspent, so naming the run ceiling points the
+    # reader at a limit that did not fire.
+    _interps = json.load(open(out_path, encoding="utf-8"))["interpretations"]
+    _by_tier: dict[str, list[str]] = {}
+    for _t, _e in _interps.items():
+        _err = _e.get("error") or ""
+        if _err.startswith(ERROR_TIER_BUDGET):
+            _by_tier.setdefault(_e.get("tier") or "?", []).append(_t)
+        elif _err == ERROR_RUN_BUDGET:
+            _by_tier.setdefault("run", []).append(_t)
+    for _tier, _unrun in _by_tier.items():
+        _reserved = int(MAX_TOTAL_TOKENS_PER_RUN * TIER_BUDGET_SHARE.get(_tier, 1.0))
+        print(f"[interpreters] {_tier.upper()} TIER BUDGET EXHAUSTED -- its reserved "
+              f"{_reserved:,} tokens ran out; {len(_unrun)} theme(s) not attempted: "
+              f"{', '.join(_unrun)}")
+    if _by_tier:
+        print(f"    (run ceiling {MAX_TOTAL_TOKENS_PER_RUN:,}, "
+              f"{u.get('total_tokens', 0):,} spent -- the ceiling is not what "
+              f"bound; raise that tier's share, or the ceiling both scale from)")
 
-    # B5c: surface the fetch layer. A security control nobody reads is half a
-    # control -- without this line, refusals (robots, off-allowlist, blocked
-    # redirects) are silent and the strict-hop policy's cost is invisible.
+    # Surface the fetch layer: without this line, refusals (robots,
+    # off-allowlist, blocked redirects) are silent and the strict-hop policy's
+    # cost is invisible.
     from news.sources.article import REFUSAL_LOG, refusal_summary
     from news.sources.sanitize import INJECTION_LOG, injection_summary
 
@@ -255,11 +440,10 @@ if __name__ == "__main__":
         for r in REFUSAL_LOG[:5]:
             print(f"    refused {r['code']}: {r['detail']}  <{r['url'][:70]}>")
 
-    # Phase 2b. Suspected-injection flags, surfaced for the same reason refusals
-    # are: a control nobody reads is half a control. Two sources, because they
-    # cover different channels -- tools_used carries what a model was actually
-    # served (persisted in the sibling file), while INJECTION_LOG also covers
-    # prompt-time titles, which have no tool result to ride on.
+    # Suspected-injection flags, surfaced for the same reason. TWO sources,
+    # covering different channels: `tools_used` carries what a model was served,
+    # while INJECTION_LOG also covers prompt-time titles, which have no tool
+    # result to ride on.
     flagged_reads = [t for t in _tools_used if (t.get("result") or {}).get("injection_flags")]
     by_channel = injection_summary()
     if flagged_reads or by_channel:

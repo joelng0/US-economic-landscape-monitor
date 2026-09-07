@@ -1,13 +1,10 @@
-"""
-news/processing/fixtures.py — hand-built fake article dataset with known
-ground truth, for validating dedup.py (and later scoring.py) before real data.
+"""Hand-built fake articles with known ground truth, for validating dedup.py and
+scoring.py before real data.
 
-Article dicts use the real GDELT field shape (url, title, source, tone,
-date, matched_themes); "date" is GDELT's GKG format YYYYMMDDHHMMSS. "title"
-is Optional, exercised by Case 9. Each article also carries an "id" --
-dedup.py's self-test uses it to identify cluster membership, since Case 6
-deliberately reuses one "url" across two articles (testing the exact-URL
-shortcut), so "url" alone can't serve as a unique test key.
+Article dicts use the real GDELT field shape, with `date` in GKG's
+YYYYMMDDHHMMSS format and an optional `title` (exercised by Case 9). Each also
+carries an `id`: Case 6 deliberately reuses one `url` across two articles to
+test the exact-URL shortcut, so `url` cannot serve as a unique test key.
 """
 
 FAKE_ARTICLES = [
@@ -201,17 +198,13 @@ EXPECTED_CLUSTERS = [
 # names to exercise the cross-reference wiring.
 
 JOIN_FAKE_TAXONOMY = {
-    "monetary_policy": {"wikipedia_category": "Business and economy", "priority": 1,
-                         "gkg_themes": ["ECON_CENTRALBANK"]},
-    "inflation": {"wikipedia_category": "Business and economy", "priority": 1,
-                  "gkg_themes": ["ECON_INFLATION"]},
+    "monetary_policy": {"gkg_themes": ["ECON_CENTRALBANK"]},
+    "inflation": {"gkg_themes": ["ECON_INFLATION"]},
 }
 
 # Shape matches news.run.run_all_buckets()'s output exactly.
 JOIN_FAKE_BUCKET_RESULTS = {
     "monetary_policy": {
-        "wikipedia_category": "Business and economy",
-        "priority": 1,
         "article_count": 3,
         "articles": [
             {"url": "https://reuters.com/fed-hike-1", "title": "Fed Raises Rates by 25 Basis Points",
@@ -226,8 +219,6 @@ JOIN_FAKE_BUCKET_RESULTS = {
         ],
     },
     "inflation": {
-        "wikipedia_category": "Business and economy",
-        "priority": 1,
         "article_count": 1,
         "articles": [
             {"url": "https://bloomberg.com/cpi-print", "title": "CPI Rises Less Than Expected",
@@ -236,8 +227,6 @@ JOIN_FAKE_BUCKET_RESULTS = {
         ],
     },
     "empty_bucket": {
-        "wikipedia_category": "Armed conflicts and attacks",
-        "priority": 2,
         "article_count": 0,
         "articles": [],  # empty bucket must survive the join with clusters: []
     },
@@ -246,8 +235,8 @@ JOIN_FAKE_BUCKET_RESULTS = {
 # fetch_fred_snapshot() shape. Covers: a single-bucket-tagged entry (-> one
 # data_ref), a MULTI-bucket-tagged entry (-> a ref under each tagged bucket, the
 # list-`buckets` parity), an "error" entry (must pass through), an untagged
-# entry (no `buckets` -> skipped, global-context series), and curve_2s10s_bp
-# (non-list top-level key the cross-ref scan must skip, not raise on).
+# entry (no `buckets` -> skipped, global-context series), and a scalar
+# top-level key the cross-ref scan must skip rather than raise on.
 JOIN_FAKE_FRED_SNAPSHOT = {
     "releases": [
         {"id": "CPIAUCSL", "label": "CPI (headline, index)",
@@ -266,7 +255,7 @@ JOIN_FAKE_FRED_SNAPSHOT = {
         {"id": "NFCI", "label": "Chicago Fed NFCI", "transform": "ladder",
          "latest_value": -0.3, "latest_date": "2026-07-18", "last_updated": "2026-07-19"},
     ],
-    "curve_2s10s_bp": 41.0,
+    "a_scalar_top_level_key": 41.0,
 }
 
 # fetch_market_snapshot() shape. Covers: a buckets-tagged entry (-> price_ref),
@@ -283,14 +272,16 @@ JOIN_FAKE_MARKET_SNAPSHOT = [
 
 
 # --- scoring.py fixtures (news/processing/scoring.py, M3 2026-07-22) ----------
-# A hand-built annotated-snapshot input exercising the three diagnostic cases:
-#   monetary_policy      -- big broad-based move (DGS2 z=3, DXY z~1.4) + an
-#                           in-window FOMC statement + a primary-source cluster.
-#   inflation            -- an in-window CPI release but a ~0 move (breakeven
-#                           z=0.3): the "level != surprise" case, must sort low.
-#   geopolitical_conflict-- an unscheduled shock (crude z~2, no in-window event).
-# z-scores come from market.compute_move_zscore over these histories:
-#   diffs [1,1,1,1,1,k] -> prior sigma=1, today=k -> z=k (kind="diff").
+# A hand-built annotated-snapshot input exercising the window split and the
+# co-occurrence gate:
+#   monetary_policy      -- an in-window FOMC statement + a primary-source cluster.
+#   inflation            -- an in-window CPI release, a PAYEMS print that is fresh
+#                           but outside the event window, and a GDPNow update that
+#                           must fire no release event.
+#   geopolitical_conflict-- neither a release nor a statement in window.
+# The price/rate histories below are no longer read by `scoring.py` -- it emits no
+# market-reaction magnitude -- but stay as realistic shape for the other consumers
+# of this snapshot.
 _SC_DGS2_HIST   = [["2026-07-14", 10.0], ["2026-07-15", 11.0], ["2026-07-16", 12.0],
                    ["2026-07-17", 13.0], ["2026-07-18", 14.0], ["2026-07-21", 15.0],
                    ["2026-07-22", 18.0]]   # diffs end in +3 -> z=3.0
@@ -316,7 +307,11 @@ def _sc_article(source, tone=0.0):
 
 SCORING_FAKE_SNAPSHOT = {
     "as_of": "2026-07-22T12:00:00Z",
-    "days_back": 3,
+    # Three windows, deliberately DIFFERENT values so a regression that collapses
+    # them back into one cannot pass. `days_back` is gone, not aliased.
+    "news_window_days": 7,
+    "freshness_window_days": 7,
+    "event_window_days": 3,
     "data": {
         "rates": [
             {"id": "DGS2", "label": "2Y Treasury yield", "buckets": ["monetary_policy"],
@@ -327,7 +322,15 @@ SCORING_FAKE_SNAPSHOT = {
             {"id": "CPIAUCSL", "label": "CPI (headline, index)",
              "buckets": ["inflation", "monetary_policy"], "transform": "release_stats",
              "latest_value": 320.0, "latest_date": "2026-06-01",
-             "last_updated": "2026-07-21 08:00:00-05"},  # landed in-window (as_of - 1d)
+             "last_updated": "2026-07-21 08:00:00-05"},  # as_of - 1d: inside BOTH windows
+            # THE WINDOW-SPLIT CASE. Landed as_of - 5d: inside the 7-day freshness
+            # window, outside the 3-day event window. Must be fresh: True with NO
+            # co-occurring release event. Under the old single window this row
+            # was impossible to express, which is exactly how the defect hid.
+            {"id": "PAYEMS", "label": "Nonfarm payrolls",
+             "buckets": ["inflation"], "transform": "release_stats",
+             "latest_value": 159_400.0, "latest_date": "2026-06-01",
+             "last_updated": "2026-07-17 08:30:00-05"},
         ],
         "expectations": [
             {"id": "T10YIE", "label": "10Y breakeven inflation",
@@ -353,7 +356,7 @@ SCORING_FAKE_SNAPSHOT = {
     ],
     "buckets": {
         "monetary_policy": {
-            "wikipedia_category": "Business and economy", "priority": 1, "article_count": 6,
+            "article_count": 6,
             "data_refs": [{"group": "rates", "id": "DGS2"},
                           {"group": "releases", "id": "CPIAUCSL"},
                           {"group": "expectations", "id": "T10YIE"}],
@@ -371,15 +374,16 @@ SCORING_FAKE_SNAPSHOT = {
             ],
         },
         "inflation": {
-            "wikipedia_category": "Business and economy", "priority": 1, "article_count": 1,
+            "article_count": 1,
             "data_refs": [{"group": "releases", "id": "CPIAUCSL"},
+                          {"group": "releases", "id": "PAYEMS"},       # fresh but not co-occurring
                           {"group": "expectations", "id": "T10YIE"},
                           {"group": "expectations", "id": "GDPNOW"}],  # nowcast: must NOT fire an event
             "price_refs": [],
             "clusters": [{"size": 1, "articles": [_sc_article("reuters.com")]}],
         },
         "geopolitical_conflict": {
-            "wikipedia_category": "Armed conflicts and attacks", "priority": 2, "article_count": 1,
+            "article_count": 1,
             "data_refs": [],
             "price_refs": ["CL=F"],
             "clusters": [{"size": 1, "articles": [_sc_article("reuters.com")]}],

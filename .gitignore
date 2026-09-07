@@ -30,3 +30,22 @@ data/processed/
 Thumbs.db
 .vscode/
 .idea/
+
+# BigQuery bytes-billed ledger: small, append-only, and NOT regenerable (no API
+# reports a monthly total). Local operational data, so ignored -- but do not
+# delete it with the run artifacts. See .claude/rules/disposable-runs.md.
+data/bq_ledger.jsonl
+
+# Benchmark cache: regenerable from source (fetch deep, store shallow), so it
+# INVALIDATES rather than migrates. Rebuild: python -m news.processing.benchmarks --refresh
+data/benchmark_cache.json
+
+# FRED release-calendar cache: regenerable, so it invalidates rather than
+# migrates. Deleting it costs one cold leg. Rebuild happens automatically; force
+# with fetch_release_calendar(..., force_refresh=True).
+data/release_calendar_cache.json
+
+# Nowcast vintage store: point-in-time values that CANNOT be reconstructed later
+# (publishers overwrite). Local and gitignored, but durable -- do not delete it
+# with the run artifacts. See news/sources/published.py.
+data/nowcast_vintages.jsonl

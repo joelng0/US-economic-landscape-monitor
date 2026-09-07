@@ -31,6 +31,7 @@ compaction.
 - **DNS rebinding is DEFERRED, not solved** (TOCTOU between validate and
   connect). Safe ONLY because every redirect hop is credibility-allowlisted;
   three `TRIPWIRE:` assertions freeze that. If one fails, build pinned-IP connect.
-- **The fetcher tells the model one of four codes and nothing else** —
-  `blocked_by_policy`/`fetch_failed`/`not_an_article`/`budget_exhausted`. Blind
+- **The fetcher tells the model a taxonomy code and nothing else** —
+  `blocked_by_policy`/`fetch_failed`/`not_an_article` are `article.py`'s three;
+  `budget_exhausted` comes from the TOOL layer and never from the fetcher. Blind
   SSRF is read off response differentials. Real detail → `REFUSAL_LOG`, locally.

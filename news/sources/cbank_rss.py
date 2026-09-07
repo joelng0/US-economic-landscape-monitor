@@ -1,29 +1,12 @@
 """Central-bank primary-source RSS — Fed + ECB (feedparser).
 
-Tier-1 retrieval (stage 2): ground-truth policy text straight from the central
-bank -- FOMC statements/minutes, ECB Governing Council decisions, speeches --
-unfiltered by media interpretation. Always included in the report regardless
-of ranking; never goes through dedup/scoring (that is for the noisy tier-2
-GDELT news, not primary source). GDELT tells you how the world *reacted*; this
-tells you what the bank *actually said*.
+Tier-1 retrieval: policy text straight from the bank, unfiltered by media
+interpretation. Always included regardless of ranking, never dedup'd or scored —
+GDELT says how the world reacted, this says what the bank said.
 
-Feeds are public RSS (no key, no auth) listed in config/cbank_sources.yaml.
-The network fetch uses requests (explicit User-Agent + timeout -- same
-politeness the GDELT work taught) and hands raw bytes to feedparser AS-IS
-(no manual decode step -- feedparser does its own encoding detection/recovery
-and handles the Fed's real quirks correctly on its own, see below), so the
-pure parse (_parse_feed) is offline-fixture-testable. Live pulls are a manual
-smoke test (`python -m news.sources.cbank_rss` runs the offline test).
-
-Two real feed quirks (see CLAUDE.md gotchas) -- both confirmed handled by
-feedparser without any code on our side:
-  - ECB serves RSS at `.html` URLs, not `.xml`.
-  - Fed feeds carry a UTF-8 BOM, and at least one Fed item ships a stray
-    Windows-1252 byte despite declaring UTF-8 -- feedparser sets
-    bozo=True/bozo_exception=CharacterEncodingOverride but self-corrects to
-    the right character either way. A manual utf-8-sig/cp1252 decode was
-    tried and proven byte-for-byte redundant (removed 2026-07-22, see
-    DEVLOG.md) -- don't reintroduce it.
+Feeds are listed in `config/cbank_sources.yaml`. Raw bytes go to `feedparser`
+AS-IS; it does its own encoding recovery, so a manual decode is redundant.
+Fetch and `_parse_feed` stay separate so the parse is fixture-testable offline.
 """
 
 import calendar
@@ -48,8 +31,7 @@ def load_feeds(path: Path = FEEDS_PATH) -> list[dict]:
 
 
 def _to_iso(published_parsed) -> str | None:
-    """feedparser's `published_parsed` is a UTC time.struct_time -> ISO
-    'YYYY-MM-DDTHH:MM:SSZ'. None if the entry had no parseable date."""
+    """UTC time.struct_time -> ISO 'YYYY-MM-DDTHH:MM:SSZ', None if unparseable."""
     if not published_parsed:
         return None
     ts = calendar.timegm(published_parsed)  # struct_time is already UTC
@@ -57,15 +39,12 @@ def _to_iso(published_parsed) -> str | None:
 
 
 def _parse_feed(raw: bytes, bank: str, feed: str, category: str) -> list[dict]:
-    """Pure parse: raw RSS bytes + feed metadata -> normalized item dicts.
-    Offline-testable (no network). Each item:
-    {bank, feed, category, title, url, published, summary}. Entries missing a
-    title or link are skipped (nothing to reference); a missing summary/date is
-    kept as None rather than dropped. Raw bytes are handed to feedparser
-    directly -- it does its own encoding detection/recovery (BOM, mismatched
-    declared-vs-actual charset), confirmed against the Fed's real BOM and a
-    stray Windows-1252 byte it ships despite declaring UTF-8; a manual
-    decode step was tried and found redundant, see DEVLOG.md 2026-07-22.
+    """Pure parse: raw RSS bytes + feed metadata -> normalized item dicts of
+    {bank, feed, category, title, url, published, summary}.
+
+    Entries missing a title or link are skipped -- there is nothing to reference.
+    A missing summary or date is kept as None. Bytes are handed to feedparser
+    undecoded on purpose; see DEVLOG 2026-07-22.
     """
     parsed = feedparser.parse(raw)
     items = []
@@ -87,10 +66,8 @@ def _parse_feed(raw: bytes, bank: str, feed: str, category: str) -> list[dict]:
 
 
 def _dedup_and_sort(items: list[dict]) -> list[dict]:
-    """Drop cross-feed URL duplicates (e.g. a Fed release in both press_all and
-    press_monetary), keeping the first seen; sort newest-first. Items with no
-    date sort last (treated as oldest) rather than crashing the sort.
-    """
+    """Drop cross-feed URL duplicates (a Fed release appears in several feeds),
+    keeping the first seen; sort newest-first. Undated items sort last."""
     seen: set[str] = set()
     unique = []
     for item in items:
@@ -103,11 +80,11 @@ def _dedup_and_sort(items: list[dict]) -> list[dict]:
 
 
 def fetch_cbank_updates(feeds: list[dict] | None = None) -> list[dict]:
-    """Live fetch (RSS) -> deduped, newest-first list of primary-source items
-    across all configured feeds. Best-effort per feed: one feed failing (fetch
-    or parse) is printed and skipped, not fatal -- the report still gets the
-    banks that responded. Network path -- smoke-tested, not unit-tested; the
-    pure _parse_feed is fixture-tested instead.
+    """Live fetch -> deduped, newest-first items across all configured feeds.
+
+    Best-effort per feed: one failure is printed and skipped so the report still
+    gets the banks that responded. Smoke-tested only; `_parse_feed` carries the
+    fixture tests.
     """
     if feeds is None:
         feeds = load_feeds()
@@ -125,10 +102,8 @@ def fetch_cbank_updates(feeds: list[dict] | None = None) -> list[dict]:
 
 
 def _live_smoke_test() -> None:
-    """Ad hoc live check against the real Fed/ECB feeds -- not run by default
-    (see __main__, which runs the offline fixture test). Call manually:
-    `python -c "from news.sources.cbank_rss import _live_smoke_test as f; f()"`.
-    """
+    """Live check against the real feeds. Not run by `__main__`, which runs the
+    offline fixture test; call it by hand."""
     from collections import Counter
 
     items = fetch_cbank_updates()

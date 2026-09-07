@@ -1,0 +1,144 @@
+# derived_measures.yaml — measures COMPUTED from series we already hold.
+#
+# Nobody publishes these and each is arithmetic over series we already hold, so
+# they fall on the assemble side of the ten-minute-spreadsheet test. They are
+# first-class measures from here on — benchmarked, worded and rendered like any
+# fetched series — because a derived number that skipped the benchmark layer
+# would be the one level with no reference: "the real rate is 1.9%" with no way
+# to know whether that is tight.
+#
+# COMPONENT SETS ARE FROZEN. Change which series feed one and its history stops
+# being comparable, exactly as with a benchmark window. Bump `version`.
+#
+# `op` names a pure function in processing/levels.py. Adding an op is a code
+# change on purpose: config that could express arbitrary arithmetic would be a
+# small programming language with no tests.
+#
+# `axis` follows benchmarks.yaml's rule. TARIFF_RATE is `neither` — a tariff is
+# a policy SETTING, not a price index, so it cannot ground an inflation impulse
+# on its own. That case is why the tag exists.
+
+version: 6
+
+measures:
+
+  # THE BEVERIDGE-CURVE POSITION -- labour tightness. Openings and unemployment
+  # are both in thousands, so the ratio is unit-free. 1.0 is a genuine threshold
+  # (one vacancy per unemployed person), not a target, so `threshold`. No change
+  # line, so no change bands: the level against 1.0 is the whole claim.
+  VACANCIES_PER_UNEMPLOYED:
+    label: "Vacancies per unemployed person (V/U)"
+    buckets: [growth_and_labor, monetary_policy]
+    op: divide
+    inputs:
+      - {group: releases, id: JTSJOL, from: latest_value}
+      - {group: releases, id: UNEMPLOY, from: latest_value}
+    level_units: ratio
+    vocab_theme: labour_demand
+    axis: growth
+    note: >-
+      Both legs are JOLTS/CPS monthly and land together, so the ratio is not
+      ragged. It measures labour DEMAND per available worker: falling V/U with
+      stable unemployment is cooling demand, while falling V/U with rising
+      unemployment is something worse.
+    benchmark:
+      kind: threshold
+      value: 1.0
+      units: ratio
+      source: "one posted vacancy per unemployed person -- the arithmetic balance point of the Beveridge curve, not a target anyone steers to"
+
+  # THE EFFECTIVE TARIFF RATE: gross customs duties over goods imports.
+  # GROSS, NOT NET -- MTS table 4, never table 9: table 9 nets out refunds, and a
+  # refund repays an earlier period, so charging it against this month's imports
+  # is a timing error. RAGGED: the legs publish weeks apart and compute_derived
+  # dates by the OLDEST input, so this often reads a month behind the numerator.
+  TARIFF_RATE:
+    label: "Effective tariff rate (gross duties / goods imports, ratio)"
+    buckets: [trade_policy, fiscal_policy]
+    op: divide
+    inputs:
+      - {group: published, id: treasury_customs_duties, from: latest_value}
+      - {group: releases, id: BOPGIMP, from: latest_value}
+    level_units: ratio
+    vocab_theme: historical_position
+    axis: neither
+    note: >-
+      Gross duties from MTS table 4 over BOP-basis goods imports. An average
+      across all goods, so it says nothing about the rate facing any particular
+      country or product, and it moves with the import MIX as well as with
+      policy. Read it as the aggregate impulse, not as a tariff schedule.
+    benchmark:
+      # NO BENCHMARK: no "normal" tariff rate exists, and a percentile is
+      # unavailable to ANY derived measure -- benchmarks.py builds quantiles from
+      # a measure's own FRED history, which a computed series has none of. Hence
+      # every derived measure takes threshold, published or none.
+      kind: none
+      note: "The level carries this: an effective rate near 1.5% is the pre-2025 norm and anything multiples of that is a regime change no percentile is needed to see. Read the level and the direction, and read BOPGIMP beside it -- the ratio moves with the import MIX as well as with policy."
+
+  # (soft_hard_gap is NOT wired here: soft_hard_gap() takes standardised inputs,
+  # which needs deeper history than this layer holds. Wiring it means routing each
+  # component's benchmark distance out of the cache -- a compute_derived change,
+  # not a config row. See TODO.)
+
+  # REAL 2Y RATE against a published r* -- whether policy is restrictive, which a
+  # nominal yield cannot say. 2-year because that is the market's read of the
+  # policy path. The breakeven leg is 5y because FRED has no 2y breakeven: a
+  # maturity mismatch, so this is a stance INDICATOR, not a precise real yield.
+  REAL_RATE_2Y:
+    label: "Real 2Y rate (2Y nominal less 5Y breakeven, %)"
+    buckets: [monetary_policy, inflation]
+    op: subtract
+    inputs:
+      - {group: rates, id: DGS2, from: latest_value}
+      - {group: expectations, id: T5YIE, from: latest_value}
+    level_units: pct
+    vocab_theme: policy_stance
+    axis: neither
+    note: >-
+      Maturity-mismatched by construction: 2Y nominal less the 5Y breakeven,
+      because FRED publishes no 2Y breakeven. Read it as a stance indicator,
+      not as a measured real yield, and do not quote the gap to a decimal.
+    benchmark:
+      kind: published
+      ref: HLW_RSTAR
+      source_module: published
+      units: pp_rstar
+      source: "Holston-Laubach-Williams r* (New York Fed), current one-sided estimates"
+
+  # Separates a mortgage move that is really a Treasury move from one about the
+  # mortgage market itself (prepayment risk, MBS demand, originator capacity). No
+  # benchmark: the spread's own average is not a level anyone steers to; the level
+  # and direction carry it.
+  MORTGAGE_SPREAD:
+    label: "Mortgage spread over 10Y (%)"
+    buckets: [growth_and_labor, monetary_policy]
+    op: subtract
+    inputs:
+      - {group: conditions, id: MORTGAGE30US, from: latest_value}
+      - {group: rates, id: DGS10, from: latest_value}
+    level_units: pct
+    vocab_theme: mortgage
+    axis: neither
+    benchmark:
+      kind: none
+      note: "Above its usual range means the mortgage market is adding to the cost of credit beyond what Treasuries explain; below means it is absorbing some. Read the level and the direction, not a percentile."
+
+  # What the market prices for policy over two years, relative to now. Zero is a
+  # genuine boundary (no net change priced), so `threshold`. NOT pure
+  # expectations: a 2y yield also carries term premium, so a positive spread mixes
+  # "hikes priced" with "compensation for duration". Read with THREEFYTP10.
+  FRONT_END_SPREAD:
+    label: "2Y yield less fed funds (%)"
+    buckets: [monetary_policy]
+    op: subtract
+    inputs:
+      - {group: rates, id: DGS2, from: latest_value}
+      - {group: rates, id: DFF, from: latest_value}
+    level_units: pct
+    vocab_theme: policy_path
+    axis: neither
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: pp
+      source: "zero means the market prices no net change in policy over two years; it is an arithmetic boundary, not a neutral level"

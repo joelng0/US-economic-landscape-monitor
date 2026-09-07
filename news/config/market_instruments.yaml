@@ -1,27 +1,15 @@
-# market_instruments.yaml — curated cross-asset instruments for market.py
-# (yfinance). Tradable RISK-ASSET PRICES only. Constructed series live in
-# fred.py: the rates curve (DGS2/5/10/30 — yfinance has no clean 2y), credit
-# spreads (ICE BofA OAS), and financial-conditions indices (Chicago Fed NFCI).
+# market_instruments.yaml — cross-asset instruments for market.py (yfinance).
 #
-# The set is chosen to span the cross-asset macro monitor a desk actually
-# watches, cross-checked against the components of the major Financial
-# Conditions Indices (Goldman FCI, Fed FCI-G, Chicago Fed NFCI): equities +
-# breadth, the broad vol complex (equity + bond vol), the real-economy growth
-# barometers (oil, Brent, Dr. Copper), and FX spanning G4 + China + a
-# commodity/risk cross. See DEVLOG 2026-07-19.
+# Tradable RISK-ASSET PRICES only. Rates, credit spreads and conditions indices
+# are constructed series and live in fred_series.yaml — yfinance has no clean 2y.
 #
-# `ticker` is the yfinance symbol. `asset_class` groups the snapshot.
+# `ticker` is the yfinance symbol; `asset_class` groups the snapshot.
 #
-# `buckets` (optional LIST) is a theory-grounded PRE-SORT, not hard routing:
-# tag each instrument into EVERY taxonomy bucket it is a legitimate
-# market-reaction proxy for (overlaps welcome — crude is both a
-# `commodities_energy` and a `geopolitical_conflict` story), so the per-bucket
-# interpreter sub-agents (stage 3) start from a generous set and make the final
-# call. Comments give the economic rationale per tag (auditable). Not used by
-# market.py itself — the join reads it via news.processing.join._market_price_refs.
-# UNIVERSAL risk gauges that inform every bucket (VIX, MOVE) are left UNTAGGED
-# on purpose: they are whole-market context every sub-agent receives, not one
-# bucket's signal — same global-context convention as fred_series.yaml's NFCI.
+# `buckets` (optional LIST) is a generous PRE-SORT, not hard routing: tag an
+# instrument into EVERY bucket it is a legitimate reaction proxy for, since
+# crude is both a `commodities_energy` and a `geopolitical_conflict` story.
+# Read by the join, not by market.py. UNIVERSAL gauges (VIX, MOVE) stay
+# UNTAGGED on purpose — they are whole-market context every desk receives.
 
 instruments:
   # --- FX: G4 + China + a commodity/risk cross ---

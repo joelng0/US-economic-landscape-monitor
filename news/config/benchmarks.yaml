@@ -1,0 +1,1000 @@
+# benchmarks.yaml — what each measure's LEVEL is judged against.
+#
+# A benchmark is a ONE-WAY DOOR: changing one retrospectively makes this week's
+# "elevated" incomparable with last week's. ECONOMIC REFERENCE FIRST; percentile
+# is the fallback, never the default.
+#
+# BENCHMARK KINDS. The first four share one arithmetic (level - value) and make
+# four different claims, which is why they are not one kind:
+#   target     — a policy commitment. `source` names WHOSE.
+#   neutral    — a midpoint the series was BUILT around (NFCI's zero).
+#   threshold  — a definitional boundary (zero on a curve slope). Nobody chose
+#                it, so crossing it is arithmetic, not a judgment.
+#   published  — somebody's estimate (u*, potential growth, r*). Carries `ref`,
+#                optionally `transform`, and is NAMED in the output.
+#                GOTCHA: NROU and GDPPOT are PROJECTIONS running years ahead, so
+#                benchmarks.py takes the latest observation NOT IN THE FUTURE.
+#   percentile — `window_years` REQUIRED and stated in the output.
+#   none       — none exists. Report the level and `note` what to read instead.
+#
+# `level_from` is a dotted path, because the level is NOT always `latest_value`
+# and getting it wrong fails silently: a CPI index of 332.6 against a 2% target
+# computes fine and is nonsense. `change_from` is the separate question of how it
+# MOVED and alone names the horizon; `change_units` picks the magnitude family.
+# `vocab_theme` picks the word table and lives HERE, never chosen by the caller.
+#
+# `axis` — WHICH IMPULSE A MEASURE MAY GROUND, checked by `off_axis_impulse`. It
+# grounds an axis only if it MEASURES that axis:
+#   growth    — QUANTITIES: output, employment, hours, claims, permits, orders,
+#               capacity use, and the surveys and composites built on them.
+#   inflation — PRICES: goods prices, the price of labour (ECI), and measured
+#               inflation EXPECTATIONS (breakevens, Michigan).
+#   neither   — financial prices and policy settings. A spread, a curve slope, a
+#               real yield, a tariff rate and the SLOOS balance are all real
+#               evidence, but reading an impulse off one is TRANSMISSION LOGIC,
+#               which belongs in free text.
+# The labour market is `growth`, not both: tight labour -> wages -> inflation is
+# a mechanism, and mechanisms go in prose. `ECIALLCIV` is `inflation` because a
+# wage IS a price. There is deliberately no `both`.
+
+version: 13
+
+measures:
+
+  # --- Inflation -------------------------------------------------------------
+  # THE TARGET IS DEFINED ON PCE, so only PCE rows carry a benchmark. Judging CPI
+  # against 2% is biased in a knowable direction, and the wedge is not constant
+  # (it has been both signs), so a frozen correction would be wrong too. CPI
+  # reports level and momentum; PCE carries the target claim.
+  CPIAUCSL:
+    level_from: yoy.pct
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct_yoy
+    change_from: change.pct
+    change_units: pct_mom
+    change_label: "month-over-month"
+    benchmark:
+      kind: none
+      note: "The 2% goal is defined on PCE, and the CPI-PCE wedge is not a constant -- it has been both positive and negative. Read PCEPI and PCEPILFE for the target comparison; this series carries the level and the momentum."
+
+  CPILFESL:
+    level_from: yoy.pct
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct_yoy
+    change_from: change.pct
+    change_units: pct_mom
+    change_label: "month-over-month"
+    benchmark:
+      kind: none
+      note: "Core CPI excludes food and energy and measures underlying consumer inflation, but it is not the target basis. Read PCEPILFE for that."
+
+  PCEPI:
+    level_from: yoy.pct
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct_yoy
+    change_from: change.pct
+    change_units: pct_mom
+    change_label: "month-over-month"
+    benchmark:
+      kind: target
+      value: 2.0
+      units: pct_yoy
+      source: "FOMC 2% longer-run goal (Statement on Longer-Run Goals)"
+  # Headline PCE is the basis the goal is defined on; core is the one the FOMC
+  # projects and reads policy against.
+  PCEPILFE:
+    level_from: yoy.pct
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct_yoy
+    change_from: change.pct
+    change_units: pct_mom
+    change_label: "month-over-month"
+    benchmark:
+      kind: target
+      value: 2.0
+      units: pct_yoy
+      source: "FOMC 2% longer-run goal, on the core PCE basis the SEP projects"
+
+  # --- Labour ----------------------------------------------------------------
+  # No TARGET exists for unemployment: the FOMC sets none, and u* is a contested
+  # estimate, not a commitment. So `published`, naming CBO's estimate, not a
+  # `neutral` pretending to more authority. CBO publishes u* on FRED.
+  UNRATE:
+    level_from: latest_value
+    vocab_theme: labour
+    axis: growth
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: published
+      ref: NROU
+      units: pp
+      source: "CBO noncyclical rate of unemployment (u*), quarterly"
+  PAYEMS:
+    level_from: latest_value
+    vocab_theme: labour
+    axis: growth
+    level_units: count_k
+    change_from: change.abs
+    change_units: count_k
+    change_label: "month-over-month"
+    benchmark:
+      kind: none
+      note: "A payroll LEVEL has no benchmark. The monthly CHANGE is read against breakeven job growth -- estimated at 15-87k/month for 2026 (St. Louis Fed, March 2026), down from above 150k in 2024 on lower immigration and an ageing population. The range is the honest form: estimates disagree by more than the number itself. Note also that BLS's own 90% confidence interval on the monthly change is +/-122k, which is wider than the whole breakeven range."
+
+  # --- Growth ----------------------------------------------------------------
+  # Potential growth, not a percentile: "is the economy growing above or below
+  # what it can sustain" is the question, and growth being unusual by its own
+  # history is not the same claim. `transform: yoy_growth` because GDPPOT is a
+  # LEVEL in chained dollars — the benchmark is its growth rate.
+  GDPC1:
+    level_from: yoy.pct
+    vocab_theme: growth
+    axis: growth
+    level_units: pct_yoy
+    # NO change_from. The level IS the YoY growth rate, so `yoy.pct` here reports
+    # the same number twice; the change that would mean something (the change IN
+    # the growth rate) release_stats does not compute.
+    benchmark:
+      kind: published
+      ref: GDPPOT
+      transform: yoy_growth
+      units: pct_yoy
+      source: "CBO real potential GDP, converted to a YoY growth rate"
+  # GDPNow is QUARTER-OVER-QUARTER ANNUALISED; potential growth here is a YoY
+  # rate. Differencing them is meaningless, and a caveat in config does not stop
+  # the arithmetic -- removing the benchmark does. GDPC1 carries the comparison.
+  GDPNOW:
+    level_from: latest_value
+    vocab_theme: growth
+    axis: growth
+    level_units: pct_qoq_saar
+    benchmark:
+      kind: none
+      note: "Current-quarter growth momentum, quarterly annualised. NOT comparable to a YoY potential growth rate; read it beside GDPC1 rather than differencing it against anything."
+
+
+  # --- Expectations ----------------------------------------------------------
+  # NO BENCHMARK. CPI-based (so the CPI bias applies), and a breakeven is
+  # inflation COMPENSATION -- it also pays for inflation risk and TIPS
+  # illiquidity, so equality with 2% is not the success case. ANCHORING IS NOT A
+  # LEVEL: expectations can sit above the goal and be anchored, or at it and
+  # reprice on every print. No row hands out that word.
+  T5YIE:
+    level_from: latest_value
+    vocab_theme: expectations
+    axis: inflation
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "Market-implied inflation COMPENSATION, not expected inflation: it also carries an inflation risk premium and TIPS liquidity effects. CPI-based, while the 2% goal is defined on PCE, so no target comparison is made here."
+
+  T10YIE:
+    level_from: latest_value
+    vocab_theme: expectations
+    axis: inflation
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "Market-implied inflation COMPENSATION, not expected inflation: it also carries an inflation risk premium and TIPS liquidity effects. CPI-based, while the 2% goal is defined on PCE, so no target comparison is made here."
+
+
+  # Percentile because no defensible level exists, and DESCRIPTIVE only (see
+  # note). 5y5y-forward: excluding the next five years is what makes drift here
+  # informative.
+  T5YIFR:
+    level_from: latest_value
+    vocab_theme: inflation_compensation
+    axis: inflation
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: percentile
+      window_years: 23
+      note: "Descriptive historical position, NOT a fair value and NOT an anchoring verdict. Excluding the next five years is what makes drift here informative, but 'anchored' is a conclusion for a theme agent reading this beside T5YIE, T10YIE, realised inflation, surveys and wages."
+
+
+  # --- The curve -------------------------------------------------------------
+  # NO BENCHMARK ON A NOMINAL YIELD. It decomposes into (r* + expected inflation)
+  # + term premium, all regime-varying, so a percentile prices the regime mixture,
+  # not the economy. These rows report the LEVEL only; the judgment lives in the
+  # relational measures below plus REAL_RATE_2Y, which have real benchmarks.
+  DGS2:
+    level_from: latest_value
+    vocab_theme: nominal_yield
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "A nominal yield has no benchmark that survives a regime change; read it with T10Y2Y, THREEFYTP10 and REAL_RATE_2Y, which do."
+  DGS5:
+    level_from: latest_value
+    vocab_theme: nominal_yield
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "A nominal yield has no benchmark that survives a regime change; read it with T10Y2Y, THREEFYTP10 and REAL_RATE_2Y, which do."
+  DGS10:
+    level_from: latest_value
+    vocab_theme: nominal_yield
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "A nominal yield has no benchmark that survives a regime change; read it with T10Y2Y, THREEFYTP10 and REAL_RATE_2Y, which do."
+  DGS30:
+    level_from: latest_value
+    vocab_theme: nominal_yield
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "A nominal yield has no benchmark that survives a regime change; read it with T10Y2Y, THREEFYTP10 and REAL_RATE_2Y, which do."
+
+  # The slope, relational BY CONSTRUCTION so it needs no window: a spread is
+  # already differenced, so the level shifts that wreck a yield percentile cancel.
+  # Zero is where it inverts -- arithmetic, hence `threshold` not `neutral`.
+  # Inversion is not by itself a recession call.
+  T10Y2Y:
+    level_from: latest_value
+    vocab_theme: curve
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: pp
+      source: "zero is the mathematical inversion boundary, not an economic neutral and not a recession call"
+
+
+  # The term premium: what is left of a long yield once expected policy is out.
+  # MODEL OUTPUT, not an observable (see note). Percentile because no theoretical
+  # benchmark exists and the series is stationary enough for one to mean something.
+  THREEFYTP10:
+    level_from: latest_value
+    vocab_theme: term_premium
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: percentile
+      window_years: 25
+      note: "DESCRIPTIVE historical position, not a fair value. A model estimate, not an observable: this is Kim-Wright (Federal Reserve Board), and Adrian-Crump-Moench uses a different methodology and differs materially."
+
+  # --- Policy ----------------------------------------------------------------
+  # The instrument itself. No benchmark: a policy rate is not high or low except
+  # against a neutral rate, which is what REAL_RATE_2Y versus r* answers, and
+  # FRONT_END_SPREAD says what the market prices relative to it.
+  DFF:
+    level_from: latest_value
+    vocab_theme: nominal_yield
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: none
+      note: "The effective fed funds rate is the policy instrument. Read it beside REAL_RATE_2Y (stance versus r*) and FRONT_END_SPREAD (what the market prices from here)."
+
+  # --- Financial conditions --------------------------------------------------
+  # NFCI is CONSTRUCTED so that zero is the historical average and one unit is
+  # one standard deviation. The benchmark is built into the series, which is why
+  # it is `neutral` and not a percentile we compute ourselves.
+  NFCI:
+    level_from: latest_value
+    vocab_theme: financial_conditions
+    axis: neither
+    level_units: index_sd
+    change_from: changes.1y.abs
+    change_units: index_sd
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: index_sd
+      source: "Chicago Fed NFCI is constructed with mean 0 and unit SD; positive = tighter than average"
+  # CONDITIONS BREADTH -- NFCI's three subindexes, same construction and benchmark.
+  # They answer "one channel or all three"; being components, agreement with NFCI
+  # is arithmetic, not confirmation.
+  NFCIRISK:
+    level_from: latest_value
+    vocab_theme: financial_conditions
+    axis: neither
+    level_units: index_sd
+    change_from: changes.1y.abs
+    change_units: index_sd
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: index_sd
+      source: "Chicago Fed NFCI risk subindex, mean 0 and unit SD; positive = tighter than average"
+  NFCICREDIT:
+    level_from: latest_value
+    vocab_theme: financial_conditions
+    axis: neither
+    level_units: index_sd
+    change_from: changes.1y.abs
+    change_units: index_sd
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: index_sd
+      source: "Chicago Fed NFCI credit subindex, mean 0 and unit SD; positive = tighter than average"
+  NFCILEVERAGE:
+    level_from: latest_value
+    vocab_theme: financial_conditions
+    axis: neither
+    level_units: index_sd
+    change_from: changes.1y.abs
+    change_units: index_sd
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: index_sd
+      source: "Chicago Fed NFCI leverage subindex, mean 0 and unit SD; positive = tighter than average"
+  # CREDIT: historical POSITION comes from BAA10Y, not the ICE series -- FRED
+  # serves only a rolling ~3y of the ICE spreads, too short to hold a stress
+  # episode. The ICE pair keeps an honest `window_years: 3` (better
+  # contemporaneous measure) while BAA10Y carries the 25-year positional judgment.
+  BAMLH0A0HYM2:
+    level_from: latest_value
+    vocab_theme: credit_spread
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: percentile
+      window_years: 3
+      note: "RECENT-REGIME percentile, not a long-term one: FRED serves only a rolling ~3y of this series. A calm-period percentile: read the LEVEL and the CHANGE here, and take historical position from BAA10Y."
+  BAMLC0A0CM:
+    level_from: latest_value
+    vocab_theme: credit_spread
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: percentile
+      window_years: 3
+      note: "RECENT-REGIME percentile, not a long-term one: FRED serves only a rolling ~3y of this series. A calm-period percentile: read the LEVEL and the CHANGE here, and take historical position from BAA10Y."
+  # The deep-history credit benchmark: Moody's Baa yield minus the 10y, daily to
+  # 1986. Not option-adjusted and lowest-tier IG -- the price of a window that
+  # actually contains past stress episodes.
+  BAA10Y:
+    level_from: latest_value
+    vocab_theme: credit_spread
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: percentile
+      window_years: 25
+  # A broad trade-weighted nominal dollar index, judged on PERCENTAGE
+  # appreciation, not index points. Higher yields do not reliably mean a stronger
+  # dollar -- that varies by regime and is a theme agent's judgment.
+  DTWEXBGS:
+    level_from: latest_value
+    vocab_theme: fx
+    axis: neither
+    level_units: index
+    change_from: changes.1y.pct
+    change_units: pct
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.pct, label: "1-month"}
+    benchmark: {kind: percentile, window_years: 20}
+  # A mortgage rate is not a Treasury rate and not a financial-conditions index.
+  # MORTGAGE_SPREAD separates the Treasury-driven part of a move from the
+  # mortgage-market part, which is the question worth asking about housing.
+  MORTGAGE30US:
+    level_from: latest_value
+    vocab_theme: mortgage
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark: {kind: percentile, window_years: 25}
+
+  # Adding a measure is not a one-way door; changing an existing edge is.
+
+  # --- Labour depth ----------------------------------------------------------
+  # JOLTS begins 2000-12, so every JOLTS window here is ~25y and no longer. That
+  # is stated rather than silently truncated -- the window IS part of the claim.
+  JTSJOL:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: count_k
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  # The V/U DENOMINATOR, carried as its own measure so the ratio's inputs are
+  # both visible. No benchmark of its own: an unemployment LEVEL in thousands
+  # scales with the labour force, so its percentile would largely measure
+  # population growth.
+  UNEMPLOY:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: count_k
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark:
+      kind: none
+      note: "A raw unemployment level scales with the labour force, so its own history is not a benchmark. Read UNRATE for the rate, and VACANCIES_PER_UNEMPLOYED for the tightness this series feeds."
+  # Quits lead wage growth: people quit when confident of another job. Falling
+  # quits with low layoffs is an ORDERLY cooling -- the second half of the labour
+  # question, which no other series answers.
+  JTSQUR:
+    level_from: latest_value
+    vocab_theme: labour_demand
+    axis: growth
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  # Prime-age EPOP strips out the retirement and demographic shifts that made
+  # the headline participation rate hard to read after 2020, so it catches slack
+  # the unemployment rate misses -- someone out of the labour force is not
+  # unemployed.
+  LNS12300060:
+    level_from: latest_value
+    vocab_theme: labour_demand
+    axis: growth
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  # ECI has fixed occupation and industry weights, so it is not contaminated by
+  # the composition shifts that made average hourly earnings unreadable in 2020.
+  # Quarterly, so stale ~48 weeks in 52 -- the freshness flag says so.
+  ECIALLCIV:
+    level_from: yoy.pct
+    vocab_theme: wage_growth
+    axis: inflation
+    level_units: pct_yoy
+    # NO change_from, as GDPC1: the level IS the YoY rate, and the QoQ index
+    # change runs 0.8-1.0% every quarter, so the word would read "substantial"
+    # forever.
+    benchmark:
+      # Target + trend productivity. Trend productivity is PUBLISHED (same source
+      # as GDPPOT), so consuming not building. NOT `target`: the FOMC targets
+      # prices, not wages; this rests on a STABLE LABOUR SHARE, the assumption
+      # that can make it wrong, so `neutral` -- a reference, not a commitment.
+      kind: neutral
+      value: 3.4
+      units: pct_yoy
+      source: "2% PCE goal + CBO potential labour productivity growth of 1.4%/yr (2024-2034); assumes a stable labour share, and the productivity leg is a projection with material uncertainty"
+      note: "Compensation, not wages alone. Read beside PCEPILFE: wage growth above this pace is only inflationary if productivity does not deliver, and the same gap means different things depending on which side is moving."
+
+  # --- High-frequency --------------------------------------------------------
+  # The only labour/activity data that moves inside a weekly run interval.
+  # WINDOW CAVEAT: a claims window spanning 2020 has extreme weeks at the top of
+  # the distribution, so a high percentile here is not an ordinary tail.
+  ICSA:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    # `index`, NOT count_k: FRED serves claims as a raw count of persons, not in
+    # thousands, and count_k appends a "k" -- 199,000 would render as "199,000k".
+    level_units: index
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  CCSA:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: index
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  # WEI is scaled to GDP growth, comparable to GDPNow. Begins 2008, so 15y not
+  # 25. Built partly FROM claims, so WEI agreeing with ICSA/CCSA is not
+  # independent confirmation.
+  WEI:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 15}
+
+  # --- Inflation detail: the "broad or narrow" half --------------------------
+  # All three are ALREADY RATES (transform: rate_stats), so change_from reads
+  # `changes.<horizon>.abs` and no percent-of-a-percent appears. Only the
+  # PCE-based row carries a target.
+  #
+  # `also_changes` renders the 12-month change beside the 3-month one -- the
+  # standard momentum read. Bare number, no word: a word would need bands
+  # calibrated at 12 months, and borrowing the 3-month bands is the mixed-horizon
+  # error per-measure calibration removes.
+  MEDCPIM158SFRBCLE:
+    # THE LEVEL IS THE 3-MONTH MEAN, not the print: this is a ONE-MONTH ANNUALISED
+    # rate, and a single month swings a full point on a rounding-level move.
+    level_from: mean_3m
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct
+    change_from: changes.3m.abs
+    change_units: pp
+    change_label: "3-month change"
+    also_changes:
+      - {from: changes.12m.abs, label: "12-month"}
+    benchmark:
+      kind: none
+      note: "Median CPI is a robust central tendency but sits on the CPI basis, and the 2% goal is defined on PCE. Read it for BREADTH -- median well above core says the pressure is widespread rather than concentrated -- and read PCETRIM12M159SFRBDAL for the target comparison."
+  PCETRIM12M159SFRBDAL:
+    level_from: latest_value
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct_yoy
+    change_from: changes.3m.abs
+    change_units: pp
+    change_label: "3-month change"
+    also_changes:
+      - {from: changes.12m.abs, label: "12-month"}
+    benchmark:
+      kind: target
+      value: 2.0
+      units: pct_yoy
+      source: "FOMC 2% longer-run goal; a trimmed-mean measure on the PCE basis the goal is defined on"
+  CORESTICKM159SFRBATL:
+    level_from: latest_value
+    vocab_theme: inflation
+    axis: inflation
+    level_units: pct_yoy
+    change_from: changes.3m.abs
+    change_units: pp
+    change_label: "3-month change"
+    also_changes:
+      - {from: changes.12m.abs, label: "12-month"}
+    benchmark:
+      kind: none
+      note: "Sticky-price CPI covers goods whose prices change infrequently, so it moves with expectations rather than with current shocks -- but it is CPI-based and carries no target. Read it beside T5YIE and MICH as expectations evidence, not as an inflation level."
+
+  # --- Real yields: what policy stance is actually read from -----------------
+  # An OBSERVED real yield against a published r*. MATURITY MISMATCH: r* is a
+  # SHORT-rate concept and these are 5- and 10-year yields, so the gap also holds
+  # a real term premium -- stance indicators, not measured gaps, which the wide
+  # pp_rstar ladder encodes.
+  DFII5:
+    level_from: latest_value
+    vocab_theme: policy_stance
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: published
+      ref: HLW_RSTAR
+      source_module: published
+      units: pp_rstar
+      source: "Holston-Laubach-Williams r* (New York Fed), current one-sided estimates"
+  DFII10:
+    level_from: latest_value
+    vocab_theme: policy_stance
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: published
+      ref: HLW_RSTAR
+      source_module: published
+      units: pp_rstar
+      source: "Holston-Laubach-Williams r* (New York Fed), current one-sided estimates"
+  # The spread the recession literature actually uses (Estrella-Mishkin), and the
+  # input to the Cleveland probit consumed in published.py -- so it makes that
+  # borrowed probability legible instead of a number with no visible driver.
+  # INVERSION IS NOT A RECESSION CALL: crossing zero is a fact about arithmetic.
+  T10Y3M:
+    level_from: latest_value
+    vocab_theme: curve
+    axis: neither
+    level_units: pct
+    change_from: changes.1y.abs
+    change_units: bp
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: pp
+      source: "zero is the definitional boundary between a positively sloped and an inverted curve"
+
+  # --- Conditions: the adjusted index and the bank lending channel -----------
+  ANFCI:
+    level_from: latest_value
+    vocab_theme: financial_conditions
+    axis: neither
+    level_units: index_sd
+    change_from: changes.1y.abs
+    change_units: index_sd
+    change_label: "year-over-year"
+    also_changes:
+      - {from: changes.1m.abs, label: "1-month"}
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: index_sd
+      source: "Chicago Fed ANFCI is NFCI orthogonalised to current economic conditions; positive = tighter than the state of the economy alone would imply"
+  # SLOOS. Zero is a definitional balance point. The word table says
+  # positive/negative not tight/loose: a net percentage tightening is a diffusion
+  # of CHANGES over the quarter, not a level of standards.
+  # NO CHANGE LINE ON EITHER SLOOS ROW. The survey asks how standards changed
+  # "over the past three months", so the LEVEL is already a change and a change
+  # line is a second difference -- and the direction word would misread it:
+  # net tightening falling from +20 to +5 is still tightening, while "falling"
+  # beside a positive state reads as easing. Same precedent as ECIALLCIV and
+  # GDPC1, whose levels are already growth rates. The regional surveys ask the
+  # same way but ARE conventionally read as activity levels, so they keep theirs.
+  DRTSCILM:
+    level_from: latest_value
+    vocab_theme: survey_balance
+    axis: neither
+    level_units: net_balance
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: net_balance
+      source: "zero means equal shares of banks tightening and easing C&I standards over the quarter"
+      note: >-
+        A net percentage of banks CHANGING standards this quarter, not a level
+        of standards. Successive positive readings mean standards tightened
+        again on top of an already-tighter starting point, so read a run of them
+        cumulatively; a fall toward zero is slower tightening, not easing.
+  DRTSCIS:
+    level_from: latest_value
+    vocab_theme: survey_balance
+    axis: neither
+    level_units: net_balance
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: net_balance
+      source: "zero means equal shares of banks tightening and easing standards for SMALL firms -- the credit-constrained margin"
+      note: >-
+        As DRTSCILM, for SMALL firms. A net percentage of banks CHANGING
+        standards this quarter, not a level; a fall toward zero is slower
+        tightening, not easing.
+
+  # --- Surveys: the soft leg, and household expectations ---------------------
+  UMCSENT:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: index
+    change_from: change.abs
+    change_units: index
+    change_label: "month-over-month"
+    benchmark: {kind: percentile, window_years: 25}
+  # NO BENCHMARK, for the same reason CPI has none: Michigan 1-year expectations
+  # run persistently ABOVE realised inflation, so judging the level against 2% is
+  # biased in a knowable direction. The bias is real but not constant, so a
+  # frozen correction would be wrong too.
+  MICH:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: inflation
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: none
+      note: "Household inflation expectations run persistently above realised inflation, so the LEVEL cannot be read against 2%. What is informative is the CHANGE, and the gap to market-implied measures: MICH rising while T5YIE is flat is a household-specific move, not a repricing of inflation risk."
+  # The only free timely business surveys -- ISM is licensed. Zero is definitional.
+  # MANUFACTURING IS ~A TENTH OF THE ECONOMY: business-survey sentiment, never
+  # economy-wide, and the soft-hard gap must describe them that way.
+  GACDISA066MSFRBNY:
+    level_from: latest_value
+    vocab_theme: survey_balance
+    axis: growth
+    level_units: net_balance
+    change_from: change.abs
+    change_units: net_balance
+    change_label: "month-over-month"
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: net_balance
+      source: "zero means equal shares of Empire State respondents reporting better and worse conditions"
+  GACDFSA066MSFRBPHI:
+    level_from: latest_value
+    vocab_theme: survey_balance
+    axis: growth
+    level_units: net_balance
+    change_from: change.abs
+    change_units: net_balance
+    change_label: "month-over-month"
+    benchmark:
+      kind: threshold
+      value: 0.0
+      units: net_balance
+      source: "zero means equal shares of Philadelphia Fed respondents reporting better and worse conditions"
+
+  # --- Activity composites: consumed, not built ------------------------------
+  # CFNAI is 85 indicators reduced to one index with mean zero, where zero IS
+  # trend growth -- so the neutral band means "around trend" literally.
+  CFNAI:
+    level_from: latest_value
+    vocab_theme: growth
+    axis: growth
+    level_units: index_sd
+    change_from: change.abs
+    change_units: index_sd
+    change_label: "month-over-month"
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: index_sd
+      source: "Chicago Fed CFNAI is constructed with mean zero, where zero corresponds to trend growth; positive = above trend"
+  # BREADTH -- one of the three legs of importance. Aggregate IP up 0.4% could be
+  # one sector booming or five rising together; the aggregate cannot tell them
+  # apart. Consumed, not built: a published 85-component diffusion, already frozen.
+  CFNAIDIFF:
+    level_from: latest_value
+    vocab_theme: breadth
+    axis: growth
+    level_units: net_share
+    change_from: change.abs
+    change_units: net_share
+    change_label: "month-over-month"
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: net_share
+      source: "CFNAI diffusion is the net share of the 85 components contributing positively; zero = as many above trend as below"
+
+  # LABOUR BREADTH, ACROSS STATES -- not across industries. This is the State and
+  # Area program's index over the 50 states and DC (the 0.98-point step size is
+  # 100/102, which fixes the count); the 250-industry CES diffusion is a
+  # different series. Geographic breadth answers "how many places", which is not
+  # the question "how many industries" answers.
+  # NOT benchmarked on 50, though 50 is definitional: this index sits well above
+  # it in an expansion (most states add jobs most months), so `neutral: 50` would
+  # print "far above balance" nearly every week. The percentile discriminates;
+  # the balance point is stated in `source` as context.
+  SMS00000000000000022:
+    level_from: latest_value
+    vocab_theme: breadth
+    axis: growth
+    level_units: diffusion
+    change_from: changes.3m.abs
+    change_units: diffusion
+    change_label: "three-month"
+    benchmark:
+      kind: percentile
+      window_years: 25
+      units: diffusion
+      source: "BLS State and Area Employment: share of the 50 states and DC with rising nonfarm employment over a 3-month span; 50 = as many rising as falling, but the series runs well above it in an expansion"
+  # A PUBLISHED RULE WITH A BRIGHT LINE, no position ladder: a distance band would
+  # read a triggered 0.70 as "at the trigger", and a state word would edge toward
+  # a recession CALL, which is a forecast and not ours to make.
+  SAHMREALTIME:
+    level_from: latest_value
+    vocab_theme: default
+    axis: growth
+    level_units: pp
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      # `none`, NOT `threshold`: a pp ladder puts the at-band within +/-0.25 of
+      # the trigger, so a TRIGGERED 0.55 reads "around its benchmark". The bright
+      # line is the information and five gradations blur it. See economist-data.md.
+      kind: none
+      note: "The Sahm rule triggers at 0.50: the 3-month average unemployment rate rising half a point above its trailing 12-month low. Report the level against that trigger as a fact about the rule. A trigger is not a recession declaration, and forming our own recession view is out of scope."
+
+  # --- Capacity and the rate-transmission chain ------------------------------
+  TCU:
+    level_from: latest_value
+    vocab_theme: utilisation
+    axis: growth
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: neutral
+      value: 79.5
+      units: pp
+      source: "Federal Reserve G.17 long-run average capacity utilisation, 79.5% (1972-2024 mean)"
+  # The transmission chain: the sectors where policy bites. A CAUSAL SEQUENCE --
+  # permits lead starts -- so these carry independent information. Changes in
+  # PERCENT, not thousands: payroll-calibrated count_k bands would misread a 50k
+  # permits move.
+  PERMIT:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: count_k
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  HOUST:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: count_k
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  TOTALSA:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: index
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark: {kind: percentile, window_years: 25}
+  # Core capital goods orders -- the business-investment leg, and the most
+  # forward-looking hard series available, since an order precedes production.
+  NEWORDER:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: money_mn
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark:
+      # NOMINAL DOLLARS, so a percentile of its own level reads cumulative
+      # inflation, not order strength -- "very high by its own history" every
+      # month regardless. The YoY change is the signal. Same defect as BOPGIMP.
+      kind: none
+      note: "A nominal order book drifts up with prices, so its own history is not a benchmark. Read the year-over-year change, and read it beside PERMIT/HOUST/TOTALSA, which are unit counts and do carry a positional reading."
+  # TARIFF_RATE's DENOMINATOR, carried as its own measure so the ratio's inputs
+  # are both visible.
+  BOPGIMP:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: money_mn
+    change_from: yoy.pct
+    change_units: pct_quantity
+    change_label: "year-over-year"
+    benchmark:
+      kind: none
+      note: "A nominal import level rises with prices and with trend trade growth, so its own history is not a benchmark for the trade impulse. It is here as TARIFF_RATE's denominator; read that."
+
+  # FISCAL — the PURCHASES leg. ZERO IS A REAL REFERENCE: a contribution of zero
+  # is government adding nothing to growth. An accounting decomposition (no
+  # multiplier asserted) covering purchases only -- transfers and taxes are
+  # absent, so this does NOT close the impulse gap and the theme abstains on total.
+  A822RY2Q224SBEA:
+    level_from: latest_value
+    vocab_theme: fiscal_contribution
+    axis: growth
+    level_units: pp
+    change_from: changes.12m.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: pp
+      source: "BEA contribution of government consumption and gross investment to real GDP growth; zero = contributing nothing"
+  A823RY2Q224SBEA:
+    level_from: latest_value
+    vocab_theme: fiscal_contribution
+    axis: growth
+    level_units: pp
+    change_from: changes.12m.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: pp
+      source: "BEA federal contribution to real GDP growth; zero = contributing nothing"
+  A829RY2Q224SBEA:
+    level_from: latest_value
+    vocab_theme: fiscal_contribution
+    axis: growth
+    level_units: pp
+    change_from: changes.12m.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: neutral
+      value: 0.0
+      units: pp
+      source: "BEA state and local contribution to real GDP growth; zero = contributing nothing"

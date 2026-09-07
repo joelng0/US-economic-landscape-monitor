@@ -1,12 +1,10 @@
-"""
-news/processing/evaluate_dedup.py — scores dedup.py's two clustering
-implementations against labeled, human-verified ground truth.
+"""Scores dedup.py's two clustering implementations against labeled,
+human-verified ground truth.
 
-Two ground-truth sets (ground_truth_*.json), each 200 real articles carrying
-a human-reviewed "true_cluster_id". Metrics from sklearn.metrics.cluster:
-adjusted_rand_score (chance-corrected pairwise agreement), homogeneity (low =
-false merges), completeness (low = false splits), v_measure (their harmonic
-mean). Background + results: DEVLOG.md 2026-07-17/18.
+Two ground-truth sets of real articles carrying a human-reviewed
+`true_cluster_id`. Metrics from sklearn: adjusted_rand_score (chance-corrected
+pairwise agreement), homogeneity (low = false merges), completeness (low = false
+splits), v_measure (their harmonic mean). Results: DEVLOG 2026-07-17/18.
 """
 
 import json
