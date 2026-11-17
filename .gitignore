@@ -49,3 +49,11 @@ data/release_calendar_cache.json
 # (publishers overwrite). Local and gitignored, but durable -- do not delete it
 # with the run artifacts. See news/sources/published.py.
 data/nowcast_vintages.jsonl
+
+# THE RECORD: the durable register of what was claimed and when. NOT regenerable
+# -- a judgment made on a date from evidence available on that date cannot be
+# recreated, so this file MIGRATES rather than invalidating. Ignored because git
+# cannot merge a binary blob, not because it is disposable: do not delete it with
+# the run artifacts, and back it up (`python -m news.record backup`).
+data/record.db
+data/record_*.db
