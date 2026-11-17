@@ -5,6 +5,7 @@ paths:
   - "news/sources/article.py"
   - "news/run.py"
   - "news/interpreters/run.py"
+  - "news/record/**"
 ---
 
 # Saved runs and cached bodies are DISPOSABLE
@@ -48,6 +49,32 @@ judgment. So:
 
 - **A shape change to the record MIGRATES it in place. Never drop and rebuild.**
   The rule above inverts here; do not apply `SNAPSHOT_VERSION`'s pattern to it.
+  BUILT 2026-09-07 as `news/record/` (`data/record.db`). `store.MIGRATIONS` is
+  applied in order inside one transaction, gated on `schema_meta.record_version`.
+  A PAST version is migrated forward and logged; only a FUTURE version is
+  refused, because **rejecting a record is data loss** — there is deliberately no
+  `load_snapshot`-style rejection path. A new version APPENDS a tuple and never
+  edits an existing one, since an existing one has already run somewhere.
+- **`unchanged` is DERIVED, never stored.** Each read carries a `material_key`
+  computed from that read alone; `query.py` compares it to the prior with `LAG`.
+  So nothing derived is ever mutated, and ingesting an old edition after a newer
+  one is automatically correct rather than silently producing a wrong status.
+- **THE SEQUENCE IS ORDERED ON `editions.as_of`, NEVER ON `read_events.as_of`.**
+  The latter is a copy `ingest` writes onto every read in an edition, with no
+  constraint pinning the two together, and ordering the one derivation the Record
+  exists for on an unpinned duplicate is how a backfill or a corrected re-ingest
+  walks a different clock in silence. **Do not "fix" this by dropping the
+  column** — that needs `ALTER TABLE ... DROP COLUMN`, which `mutation_offenders`
+  forbids by design, so it would mean weakening the append-only guard to delete a
+  redundancy. `query.as_of_divergences` asserts the two cannot diverge, and a
+  self-test builds the columns in OPPOSITE orders to prove the ordering bites.
+  DEVLOG 2026-09-26.
+- **Two source guards run in `python -m news.record --self-test`** and are the
+  reason the rules hold: SQL must be STATICALLY DETERMINED (no f-string, `%`,
+  `.format()` or runtime name — the store ingests refs derived from untrusted
+  article text), and the package's own SQL carries no `UPDATE`, `DELETE` or
+  `DROP`. `ALTER TABLE ... ADD COLUMN` is allowed on purpose: banning the
+  canonical additive migration pushes the next one toward drop-and-recreate.
 - **Fix the theme set before the record ships.** A renamed theme orphans its
   history, and orphaned history is the exact loss the record exists to prevent.
 - Point-in-time nowcast values are durable for the same reason and must start

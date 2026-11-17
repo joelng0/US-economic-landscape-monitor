@@ -46,6 +46,7 @@ from news.interpreters.interpret import (
 from news.interpreters.paths import (
     INTERPRETATIONS_VERSION,
     PRODUCT,
+    SNAPSHOT_VERSION,
     interpretations_path,
     latest_run,
     load_snapshot,
@@ -153,8 +154,13 @@ def interpret_run_file(path: Path, taxonomy: dict | None = None, **kwargs) -> Pa
     not break."""
     from news.processing.themes import assemble_theme_evidence, load_themes
 
-    with open(path, "r", encoding="utf-8") as f:
-        snapshot = json.load(f)
+    # THE VERSION GATE LIVES HERE, not in __main__. This used to be a bare
+    # json.load, so the check the module docstring lists FIRST among guardrails
+    # fired only on the CLI path -- every programmatic caller (a test, a
+    # notebook, a future record pipeline) paid for a run against a stale
+    # contract. A stale snapshot does no visible damage, which is how it cost
+    # this project a paid run and a false eval finding once already.
+    snapshot = load_snapshot(path)
 
     results = run_all_themes(snapshot, **kwargs)
     # The computed envelope rides BESIDE the model's output, never inside it, so
@@ -233,6 +239,25 @@ def _run_selftest() -> bool:
 
         _check(out_path.name == "run_selftest_interpretations.json",
                "output is a sibling file, not the source")
+
+        # E5: the gate must bite for a LIBRARY caller, not only the CLI. A
+        # negative probe, because the happy path passes identically whether the
+        # check is there or not -- which is exactly how it went unnoticed.
+        stale_path = tmp_dir / "run_stale.json"
+        with open(stale_path, "w", encoding="utf-8") as f:
+            json.dump({**snap, "snapshot_version": SNAPSHOT_VERSION - 1},
+                      f, default=str)
+        _refused = False
+        try:
+            interpret_run_file(
+                stale_path,
+                research_model=fx.research_no_tool(),
+                judgment_model=fx.judgment_abstains())
+        except RuntimeError as exc:
+            _refused = "snapshot_version" in str(exc)
+        _check(_refused,
+               "interpret_run_file REFUSES an off-contract snapshot -- the gate "
+               "is in the function, not only in __main__")
         _check(tmp_path.read_bytes() == source_bytes,
                "source snapshot is left byte-for-byte immutable")
         _check("interpretations" in sibling, "interpretations written to the sibling")

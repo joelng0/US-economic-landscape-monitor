@@ -7,6 +7,9 @@ carries an `id`: Case 6 deliberately reuses one `url` across two articles to
 test the exact-URL shortcut, so `url` cannot serve as a unique test key.
 """
 
+# The stdlib-only leaf, so this stays importable without the stage-2 stack.
+from news.interpreters.paths import SNAPSHOT_VERSION
+
 FAKE_ARTICLES = [
     # --- Case 1: exact duplicate title, different source ---
     {
@@ -306,6 +309,10 @@ def _sc_article(source, tone=0.0):
 
 
 SCORING_FAKE_SNAPSHOT = {
+    # Stamped like a real snapshot, because that is what this fixture claims
+    # to be. Without it every consumer that honours the version gate has to
+    # be given a bypass, and a bypass is how the gate stops meaning anything.
+    "snapshot_version": SNAPSHOT_VERSION,
     "as_of": "2026-07-22T12:00:00Z",
     # Three windows, deliberately DIFFERENT values so a regression that collapses
     # them back into one cannot pass. `days_back` is gone, not aliased.

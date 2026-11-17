@@ -22,7 +22,7 @@
 # ONE-WAY DOOR. Changing a band edge rewrites past editions. Bump `version` and
 # record the reason in DEVLOG.
 
-version: 10
+version: 11
 
 # --- Shared CHANGE words: how it moved -----------------------------------
 # Direction and magnitude are shared across every theme, so a word means one
@@ -136,14 +136,19 @@ measures:
       - [null, substantial]
 
   # A 1-month ANNUALISED rate, and by far the widest of the inflation measures.
+  # RECUT for the mean-to-mean change (see benchmarks.yaml). The raw-difference
+  # bands were 0.12 / 0.62 / 1.11 / 1.60; on the smoothed series the same
+  # p10/p50/p75/p90 method over the same window gives these, ~40% tighter,
+  # because two averaged endpoints carry far less single-month noise. Keeping
+  # the old edges would have made every smoothed move read a rung too small.
   MEDCPIM158SFRBCLE:
-    horizon: changes.3m.abs
-    window: "1990-2026 ex 2020-21, 3-month change"
-    deadband: 0.12
+    horizon: changes.3m.mean_abs
+    window: "1990-2026 ex 2020-21, 3-month change of 3-month averages"
+    deadband: 0.07
     magnitude:
-      - [0.62, slight]
-      - [1.11, modest]
-      - [1.60, moderate]
+      - [0.38, slight]
+      - [0.65, modest]
+      - [0.99, moderate]
       - [null, substantial]
 
   PCETRIM12M159SFRBDAL:
@@ -618,6 +623,20 @@ measures:
       - [15.3, modest]
       - [26.7, moderate]
       - [null, substantial]
+  # POINTS, not percent. IURSA is a rate rounded to 0.1 at a level near 1.1, so
+  # a percent change of a percent makes one 0.1 tick an 8% move and the measured
+  # p10 comes out 0.00. In points the distribution is well behaved. Deadband is
+  # the reporting-increment floor (half of 0.1), since p10 of |52-week change|
+  # is itself 0.00 -- the series is often unchanged year over year.
+  IURSA:
+    horizon: yoy.abs
+    window: "1990-2026 ex 2020-21, 52-week change"
+    deadband: 0.05
+    magnitude:
+      - [0.20, slight]
+      - [0.40, modest]
+      - [0.80, moderate]
+      - [null, substantial]
 
   CCSA:
     horizon: yoy.pct
@@ -804,6 +823,24 @@ position:
       - [0.50, at]
       - [1.50, above]
       - [null, far_above]
+    # CAPACITY UTILISATION vs its own trailing 10-year mean. MEASURED, not
+    # chosen: the distribution of TCU minus its trailing 10y mean, 1977-2026 ex
+    # 2020-21 (n=572). Edges cut so the slot frequencies reproduce
+    # by_percentile's own 10/20/40/20/10 -- the two ladders then mean the same
+    # thing. Achieved 18.2/10.5/40.6/19.6/11.2; the fat bottom slot is crisis
+    # observations, which SHOULD read far below.
+    #
+    # Not the generic `pp` ladder: its +/-0.25 at-band contradicts TCU's own
+    # change calibration, where a 1.35pp twelve-month move is only `slight`, and
+    # it puts 59% of the distribution in the two outer slots. +/-1.0 sits above
+    # TCU's 0.2pp deadband and below that 1.35pp slight edge, so a word change
+    # needs more than noise and less than a big move.
+    pp_utilisation:
+      - [-2.50, far_below]
+      - [-1.00, below]
+      - [1.00, at]
+      - [2.50, above]
+      - [null, far_above]
     index_sd:
       - [-1.00, far_below]
       - [-0.35, below]
@@ -855,6 +892,46 @@ position:
 # state, the table just says so: unemployment far below u* is
 # `far_below: "very tight"`. DO NOT ADD an `invert` flag — the table already
 # encodes the sign, and a second mechanism cannot be kept consistent with it.
+
+# WHAT EACH TABLE'S WORDS CLAIM. Every table in `themes:` must appear here or
+# the self-test fails -- adding a table forces the decision rather than
+# inheriting one.
+#
+#   verdict  -- the words assert a position relative to an EQUILIBRIUM or an
+#               external reference ("around balance", "around full employment",
+#               "around target"). These require a benchmark that supplies such a
+#               reference: target, neutral, published or threshold.
+#   position -- the words assert only a location in the series' own distribution
+#               ("high by its own history", "around historical norms"). A
+#               percentile or a rolling mean supports these exactly.
+#
+# The invariant, asserted in levels._run_selftest: a DISTRIBUTIONAL benchmark
+# may never feed a VERDICT table. A rank at the median of a decade of slack is
+# still slack, and printing "around balance" for it asserts an equilibrium
+# nobody computed.
+theme_claims:
+  default: position
+  breadth: position              # narrow/broad are dispersion, not equilibrium
+  credit_spread: position
+  curve: verdict                 # inversion is defined at zero
+  expectations: verdict          # names the 2% goal
+  financial_conditions: position
+  fiscal_contribution: verdict   # zero contribution is a definitional boundary
+  fx: position
+  growth: verdict                # "around trend"
+  historical_position: position
+  inflation: verdict             # "around target"
+  inflation_compensation: position
+  labour: verdict                # "around full employment"
+  labour_demand: verdict         # "around balance"
+  mortgage: position
+  nominal_yield: position
+  policy_path: verdict           # against the policy rate
+  policy_stance: verdict         # "around neutral", i.e. r*
+  survey_balance: verdict        # zero is definitional on a diffusion
+  term_premium: position
+  utilisation: position          # reworded off "spare capacity" -- see DEVLOG
+  wage_growth: verdict           # "the pace consistent with 2%"
 
 themes:
   default:
@@ -1065,12 +1142,17 @@ themes:
     above: "above the pace consistent with 2%"
     far_above: "well above the pace consistent with 2%"
 
-  # SPARE CAPACITY IN THE CAPITAL STOCK — the counterpart to labour slack; not
-  # `labour_demand` because those words are about people. "long-run average" is
-  # accurate here, not loose: the benchmark IS the Fed's published long-run mean.
+  # CAPACITY UTILISATION, POSITIONALLY. These words used to be a capacity
+  # VERDICT ("substantial spare capacity") read off a 1972-2024 mean, on a series
+  # with a structural downtrend -- so 83% of post-2008 observations printed the
+  # bottom word and forty years of falling manufacturing share was charged to the
+  # cyclical account. No published capacity-equilibrium reference exists for TCU
+  # the way u* does for unemployment or 2% does for inflation, so no verdict is
+  # licensed: the benchmark is a trailing 10-year mean and the words say only
+  # where utilisation sits against it.
   utilisation:
-    far_below: "substantial spare capacity"
-    below: "some spare capacity"
-    at: "around its long-run average"
-    above: "little spare capacity"
-    far_above: "very little spare capacity"
+    far_below: "well below its recent-decade average"
+    below: "below its recent-decade average"
+    at: "around its recent-decade average"
+    above: "above its recent-decade average"
+    far_above: "well above its recent-decade average"

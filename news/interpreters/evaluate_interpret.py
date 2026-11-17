@@ -25,7 +25,8 @@ The checks, and every code each can emit:
     stale_read              hard    every numeric citation is to a stale print
   check_importance_support
     unsupported_importance  review  `high` with no supporting constituent
-  check_impulse_axis        an impulse must be read off a measure of THAT axis
+  check_impulse_axis        an impulse cites a measure of the RIGHT KIND. It is a
+                            TYPE check, not a support check -- see its docstring
     off_axis_impulse        review  cited measures are all off-axis
   check_news_only_read      the read rests on text while measures went uncited
     news_only_read          review  every citation is text, and the desk had
@@ -609,13 +610,30 @@ def check_news_only_read(output: dict, ns: RefNamespace, bucket: dict) -> tuple[
 
 
 def check_impulse_axis(output: dict, bucket: dict) -> tuple[list, dict]:
-    """An impulse must be read off a measure OF THAT AXIS.
+    """An impulse must CITE a measure of that axis.
 
     The schema already refuses an impulse with no numeric citation; this is the
     other half. A tariff rate is a number, so "tariffs are inflationary" is still
     remembered theory when the tariff rate is all that is cited. Measures tagged
     `neither` ground nothing: reading growth off a credit spread is transmission
-    logic, and that belongs in `read`."""
+    logic, and that belongs in `read`.
+
+    WHAT THIS DOES NOT GUARANTEE, stated plainly because the wording here used
+    to claim more. This is a SET-MEMBERSHIP TEST: one on-axis citation satisfies
+    it, and it never reads the cited measure's value, change or direction. So it
+    guarantees the number cited is OF THE RIGHT KIND -- never that the number
+    SUPPORTS the claim. `trade_restriction` emitted `growth_impulse: negative`
+    citing goods imports at +13.7% year over year, pointing the other way, and
+    this check passed it; the synthesis then set growth to `cant_tell` on that
+    impulse.
+
+    A support check is not cheaply possible and is deliberately not attempted.
+    It would have to know which DIRECTION each measure runs -- rising UNRATE is a
+    negative growth impulse, rising PAYEMS a positive one -- and nothing in
+    config carries that mapping. Adding one is forbidden: `a direction:
+    {higher: tighter} field is the deleted invert flag wearing a new name`
+    (`.claude/rules/economist-data.md`). This is a STATED LIMIT, not an
+    oversight; see DEVLOG."""
     levels = (bucket.get("evidence") or {}).get("levels") or []
     axis_of = {lv.get("measure"): lv.get("axis") for lv in levels if lv.get("measure")}
     cited = {((ev or {}).get("ref") or "").strip() for ev in output.get("evidence") or []}
@@ -711,9 +729,32 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
         punits = pe.get("units") if isinstance(pe.get("units"), dict) else {}
         add(pe.get("latest_value"), ref, punits.get("latest_value"))
         add(pe.get("total"), ref, punits.get("total"))
+        # A DECOMPOSED ESTIMATE NESTS, and a flat pass over `.values()` handed
+        # `add` a dict for every sector -- which `float()` rejects and `add`
+        # silently drops. So the per-sector numbers now ON the page counted as
+        # unsupplied, and a desk citing one would have scored as inventing it.
+        # Latent only because those parts reached no prompt until 09-25.
+        def deep(v, unit):
+            if isinstance(v, dict):
+                for x in v.values():
+                    deep(x, unit)
+            elif isinstance(v, (list, tuple)):
+                for x in v:
+                    deep(x, unit)
+            else:
+                add(v, ref, unit)
+
         for key in ("series", "components", "shares", "sectors"):
-            for v in (pe.get(key) or {}).values():
-                add(v, ref, punits.get(key))
+            deep(pe.get(key), punits.get(key))
+        # The band is rendered beside the point, so both are citable, and the
+        # ladder repeats the sector split at earlier dates. Its headline carries
+        # the HEADLINE's unit, not the components' -- one rung mixes the two.
+        deep(pe.get("band_68"), punits.get("latest_value"))
+        for rung in pe.get("ladder") or []:
+            if not isinstance(rung, dict):
+                continue
+            add(rung.get("point"), ref, punits.get("latest_value"))
+            deep(rung.get("sectors"), punits.get("sectors"))
     # Numbers a DERIVED or SYNTHESIS desk read in its PARENTS' prose. Unattributed
     # on purpose: they widen `supplied` but never `by_ref`, so they cannot widen
     # the difference allowance for a ref whose value we cannot pin.
@@ -1433,6 +1474,33 @@ def _run_selftest() -> bool:
     _check(not numbers("The gap is well below the 0.50 trigger.", note_bucket,
                        ("SAHMREALTIME",)),
            "a constant stated in a rendered benchmark note is supplied, not recalled")
+
+    # A DECOMPOSED ESTIMATE'S PARTS ARE ON THE PAGE, so citing one is a citation
+    # and not an invention. The flat `.values()` pass this replaced handed `add`
+    # a dict per sector, which `float()` rejects silently -- so every per-sector
+    # number scored as unsupplied. Harmless only while those parts reached no
+    # prompt; they are now the numbers `measure_breadth` is meant to cite.
+    mct_bucket = {"evidence": {"published": [{
+        "id": "nyfed_mct", "latest_value": 2.67, "band_68": [2.22, 3.09],
+        "units": {"latest_value": "pct", "sectors": "pp", "ladder": "pp",
+                  "band_68": "pct"},
+        "sectors": {"goods": {"total": 0.37, "common": 0.07,
+                              "sector_specific": 0.29}},
+        "ladder": [{"date": "2026-01-01", "point": 3.33,
+                    "sectors": {"goods": {"total": 0.71, "common": 0.38,
+                                          "sector_specific": 0.30}}}]}]},
+        "clusters": []}
+    _check(not numbers("Goods common runs 0.07 against 0.29 sector-specific, "
+                       "down from 0.38 in January; the band is 2.22 to 3.09.",
+                       mct_bucket, ("nyfed_mct",)),
+           "every per-sector and ladder number a decomposition renders is citable")
+    # THE NEGATIVE HALF. The share the desk must not form is not on the page,
+    # and must still score as recalled -- otherwise the check above would pass
+    # just as well by supplying everything.
+    _check([f["code"] for f in numbers("Some 19 percent of it is common.",
+                                       mct_bucket, ("nyfed_mct",))]
+           == ["uncited_number"],
+           "...while a SHARE over those parts was never shown, and scores as one")
 
     # MONEY scales DOWN: stored in millions, spoken in billions.
     usd_bucket = {"evidence": {"levels": [

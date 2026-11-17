@@ -54,8 +54,13 @@ cost boundary.** Anything failing that test is a function call, not a stage.
 3. **Interpret** — theme agents, base → derived → synthesis. *Complete and RUN
    (2026-08-12): eleven briefs, eleven generated schemas, three tiers with
    reserved budgets; 11/11 themes on a real model.* **The paid stage.**
-4. **Record** — the durable register. *Not built. The only irregenerable artifact
-   in the project, and therefore the only genuinely new stage.*
+4. **Record** — the durable register. *Built 2026-09-07 (`news/record/`, stdlib
+   `sqlite3` at `data/record.db`): append-only, migrating, `python -m
+   news.record`.* The only irregenerable artifact in the project. **`unchanged`
+   is DERIVED, never stored** — each read carries a `material_key` and the query
+   compares it to the prior with `LAG`, so out-of-order ingest is automatically
+   correct. **No theme prompt reads from it**; anchoring a desk on its own prior
+   read would destroy the drift detector.
 
 **Render is a VIEW over Interpret and the Record, not a stage** — the Friday
 summary regenerates from the interpretations plus the record, so nothing is lost
@@ -131,14 +136,23 @@ These are cross-cutting and safety-critical, so they live here.
   a free-form url/path/host/command parameter. Widening it must be deliberate.
 - **The model may choose WHICH of N pre-authorized destinations, never WHAT the
   destination is.** N is fixed before the model runs, from data it didn't
-  produce. This keeps two legs of the "lethal trifecta" structurally absent
-  rather than filtered.
+  produce. That holds for `read_article` (an id, resolved against a per-bucket
+  allowlist) and `extended_history` (a local slice). **IT DOES NOT HOLD FOR
+  `wikipedia_lookup`, whose `query` is free-form model text that leaves the
+  process** — the host is fixed but the content is not, and
+  `FORBIDDEN_TOOL_PARAM_TOKENS` denies parameters by NAME, so the registry
+  assertion passes over it. Narrow (no credentials in the prompt, and the
+  attacker cannot read Wikipedia's logs) but real: say "one leg structurally
+  absent, one narrowed", not two absent. `TODO.md` 12.
 - **FLAG, NEVER DROP.** Suspicious untrusted content is still shown to the model;
   the flag rides `tools_used[].result` and surfaces in `run.py` + Check A. A
   silently cleaned page looks identical to a genuinely clean one.
 - **The rendered summary must load NO remote resources.** A remote image or link
   in a rendered report is an exfiltration channel that fires when the *human*
-  opens it — the standard way injected content escapes an agent pipeline.
+  opens it — the standard way injected content escapes an agent pipeline. The
+  Record stores `read_evidence.url`/`.title` straight from GDELT and article
+  extraction, so this rule now has a concrete carrier and needs an ASSERTION
+  over rendered output, not a convention.
 - **The RECORD migrates; everything else invalidates.** Saved runs and caches are
   disposable frozen dumps, so a version mismatch regenerates them. The record
   accumulates judgments that cannot be, so a shape change must MIGRATE it. This

@@ -1,7 +1,12 @@
 # How the measure numbers were built
 
-**Version 2 · 2026-09-04** · `vocabulary.yaml` v10 · `benchmarks.yaml` v13 ·
-`derived_measures.yaml` v6
+**Version 3 · 2026-09-25** · `vocabulary.yaml` v11 · `benchmarks.yaml` v15 ·
+`derived_measures.yaml` v7
+
+`benchmarks.yaml` moved 14 → 15 on 2026-09-26 **without bumping this file**: that
+edit changed four `axis` tags and the header rule behind them, and `axis` governs
+which impulse a measure may ground, not how any level, band or window is built.
+No number in this document is affected.
 
 Bump the version and the date whenever a band edge, a benchmark or a window
 changes here. The DEVLOG carries the reasoning and the measurements; this file
@@ -176,6 +181,90 @@ These are the ones that generalise; the individual findings are in the DEVLOG.
   in their year-over-year percent, so the band is not a volume band.
 - **Don't splice a discontinued predecessor to lengthen a window.** State the
   shorter window instead.
+
+## 6b. Tier B recalibrations — 2026-09-25
+
+Three bands were rebuilt from data and one benchmark changed kind. Method is §4
+throughout; only the departures are recorded here. Measurements in DEVLOG
+2026-09-25.
+
+### `TCU` — from a fixed 1972 mean to a trailing one, and a new distance ladder
+
+`kind: neutral` at the G.17 long-run mean of 79.5 put **83.0% of post-2008
+observations in `far_below`** (measured, n=224), because the series has a
+structural downtrend. The benchmark was charging falling manufacturing share to
+the cyclical account, in a consistent direction.
+
+Now `kind: rolling, window_years: 10` — the series' own trailing mean. One-sided,
+so it is never revised; no smoothing parameter; reproducible from history. An HP
+or band-pass filter was **rejected**: two-sided, so the trend at the last
+observation — the only one a weekly read consumes — revises every month, which
+recreates an undisclosed benchmark revision on a monthly cadence. A long
+percentile was rejected too: on a trending series the early window sits
+systematically higher, which is the same disease as the 1972 mean, milder.
+
+**`pp_utilisation`** is the first per-measure position ladder after `pp_rstar`.
+Cut from the distribution of `TCU − trailing-10y-mean`, 1977–2026 ex 2020–21
+(n=572), so that slot frequencies reproduce `by_percentile`'s own 10/20/40/20/10:
+
+| ladder | far_below | below | at | above | far_above |
+|---|---|---|---|---|---|
+| generic `pp` (±0.25/1.0) | 28.7% | 11.9% | 10.5% | 18.2% | 30.8% |
+| `pp_rstar` (±0.5/1.5) | 23.3% | 13.6% | 20.8% | 19.9% | 22.4% |
+| **`pp_utilisation` (±1.0/2.5)** | 18.2% | 10.5% | **40.6%** | 19.6% | 11.2% |
+
+The residual fat bottom slot is crisis observations, which should read far below.
+The distribution is left-skewed (p10 −5.46, p90 +2.76), but that skew **halves**
+once 2008–09 and 2020–21 are excluded and reverses on 2012+, so it is a recession
+artefact rather than a property of the series — hence a symmetric ladder, keeping
+the convention of all eight existing ones. ±1.0 also sits above TCU's 0.2pp
+deadband and below its 1.35pp `slight` edge, so a word change needs more than
+noise and less than a big move.
+
+### `MEDCPIM158SFRBCLE` — the change line now matches the smoothed level
+
+`level_from: mean_3m` beside `change_from: changes.3m.abs` differenced two RAW
+prints, so the change reintroduced exactly the noise the level suppresses. Now
+`changes.3m.mean_abs` (new in `compute_rate_stats`). Measured over the same
+window, the smoothed series is materially quieter — **sd 0.375 against 0.604,
+median |change| 0.378 against 0.617** — so the bands were recut on it:
+
+| | deadband | slight | modest | moderate |
+|---|---|---|---|---|
+| old (raw) | 0.12 | 0.62 | 1.11 | 1.60 |
+| **new (mean-to-mean)** | **0.07** | **0.38** | **0.65** | **0.99** |
+
+Keeping the old edges would have made every smoothed move read a rung too small.
+The method reproduced the OLD edges to within rounding on the raw series
+(p10/p50/p75/p90 = 0.097/0.617/1.097/1.659), which is what validates the recut.
+
+### `IURSA` — new series, and why its change is in POINTS
+
+Added so claims carry a scale-free historical position; `ICSA`/`CCSA` moved to
+`kind: none`. Measured justification: the raw count and the published rate
+**disagree on the slot in 34.6% of weeks** since 1996 (n=1602, mean gap 9.0
+percentile points, max 64.9), and the count reads systematically higher — in 1996
+it said `at` (46.3) where the rate said `far_below` (9.3). This week they happen
+to agree, which is the coincidence, not the rule.
+
+`change_from: yoy.abs`, **not** `yoy.pct`, against the convention of its ICSA/CCSA
+neighbours: IURSA is a *rate* rounded to 0.1 at a level near 1.1, so one tick is
+an 8% "change" and the measured p10 comes out 0.00. In points the distribution
+behaves, and it matches `UNRATE` and `JTSQUR`, which are also rates. Deadband is
+the reporting-increment floor (half of 0.1), since p10 of |52-week change| is
+itself 0.00 — the series is frequently unchanged year over year. Bands
+0.20/0.40/0.80.
+
+### `exclude` on a percentile window, and what it is worth
+
+The percentile branch now takes `exclude: [years]`, recorded and rendered. It
+closes a real asymmetry — the change bands have excluded 2020–21 since they were
+cut, and the percentile could not — but **the measured effect is modest**:
+dropping 2020–21 shifts ranks by −1.4 to +4.3 percentile points across the book,
+and moves IURSA's own reading only 2.5 → 2.7. Applied to `IURSA` alone for now.
+Applying it to `WEI` would move it 88.7 → 93.0 and flip its word from `above` to
+`far_above`; that is a Record-affecting change on a measure the audit did not
+raise, so it is left as a decision rather than a side effect.
 
 ## 7. Known gaps
 

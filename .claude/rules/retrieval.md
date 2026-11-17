@@ -68,9 +68,33 @@ item is in `DEVLOG.md`; only the rule lives here.
   TTL, or a long TTL empties the calendar instead of showing a stale date. The
   TTL is only acceptable because the calendar is a watchlist hint — **do not
   reuse it for anything a judgment rests on.**
-- **Fix the retrieval window, not the analysis window.** Fetch ~2y + a standard
-  ladder; keep raw `history` so any custom window is computable later.
-  Which horizon is "the story" is stage 3's call, never retrieval's.
+- **Fix the retrieval window, not the analysis window.** Keep raw `history` on
+  EVERY series so any custom window is computable later; which horizon is "the
+  story" is stage 3's call, never retrieval's. For years this was honoured for
+  the 23 `ladder` series and silently broken for the other 38, so the macro
+  series a growth or labour desk most wants to look back on were the ones
+  `extended_history` could not serve.
+- **SIZE THE RETAINED WINDOW IN OBSERVATIONS, NOT CALENDAR DAYS.** One day count
+  gives a daily series ~450 points and a quarterly one 9, and below ~12 the tool
+  merely restates the anchor ladder. `HISTORY_WINDOW_DAYS` is therefore keyed on
+  each series' declared `freq`: 800d daily and weekly, 1460d monthly, 3650d
+  quarterly. The two long windows take OPPOSITE calls on 2020 for stated reasons
+  — 2020 claims hit 6.1m against a ~220k norm, so a longer weekly window would
+  flatten everything after it, while for quarterly levels and fiscal impulses
+  2020 is the reference episode. Cost is ~45KB and ZERO extra FRED requests:
+  `get_series` already pulls the series and the transform discards it.
+- **`freq` IS A CLAIM, SO IT IS CHECKED.** Median observation spacing is compared
+  against the declared frequency and a mismatch rides the entry
+  (`freq_mismatch`), surfacing in `run.py` — a WARNING, never fatal, since a
+  publisher changing cadence must not kill a Friday run. This is not
+  hypothetical: six series carrying `transform: ladder` print WEEKLY (the five
+  NFCI subindexes and `MORTGAGE30US`), so a frequency inferred from the transform
+  was wrong for all six.
+- **RETRIEVAL STAMPS THE WINDOW IT ASKED FOR (`history_window_days`); consumers
+  must not infer it from the rows.** A monthly series' first print lands up to a
+  month inside its own window, so the span between observations understates the
+  fetch — which made `extended_history` report `truncated` at exactly the window
+  we retain. A hedge that fires on every call stops carrying information.
 - **`compute_move_zscore` and `_ewma_vol` ARE DORMANT — no production caller, on
   purpose.** They measure a move against the instrument's own recent volatility,
   i.e. its distance from what was already PRICED. That is Product 2's question;

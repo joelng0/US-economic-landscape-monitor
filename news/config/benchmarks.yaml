@@ -27,17 +27,27 @@
 # grounds an axis only if it MEASURES that axis:
 #   growth    — QUANTITIES: output, employment, hours, claims, permits, orders,
 #               capacity use, and the surveys and composites built on them.
-#   inflation — PRICES: goods prices, the price of labour (ECI), and measured
-#               inflation EXPECTATIONS (breakevens, Michigan).
-#   neither   — financial prices and policy settings. A spread, a curve slope, a
-#               real yield, a tariff rate and the SLOOS balance are all real
-#               evidence, but reading an impulse off one is TRANSMISSION LOGIC,
-#               which belongs in free text.
+#   inflation — PRICES: goods prices and the price of labour (ECI). REALISED
+#               prices only.
+#   neither   — financial prices, policy settings and EXPECTATIONS. A spread, a
+#               curve slope, a real yield, a tariff rate, the SLOOS balance, a
+#               breakeven and the Michigan expectation are all real evidence, but
+#               reading an impulse off one is TRANSMISSION LOGIC, which belongs
+#               in free text.
+#
+# EXPECTATIONS ARE `neither`, and this row of the rule was reversed until v15.
+# The rule above is the test: a breakeven does not MEASURE inflation, it measures
+# what someone will pay for protection against it, risk premium and TIPS
+# liquidity included -- `T5YIE`'s own note has said so since v10. An expectations
+# move grounds a claim about EXPECTATIONS, which is `expectations`' state slot
+# and its whole job. With them on the inflation axis, that desk's impulse and the
+# inflation desk's landed in one Record column describing two different objects,
+# and moved opposite ways on 2026-09-07. DEVLOG 2026-09-26.
 # The labour market is `growth`, not both: tight labour -> wages -> inflation is
 # a mechanism, and mechanisms go in prose. `ECIALLCIV` is `inflation` because a
 # wage IS a price. There is deliberately no `both`.
 
-version: 13
+version: 15
 
 measures:
 
@@ -169,7 +179,7 @@ measures:
   T5YIE:
     level_from: latest_value
     vocab_theme: expectations
-    axis: inflation
+    axis: neither
     level_units: pct
     change_from: changes.1y.abs
     change_units: bp
@@ -183,7 +193,7 @@ measures:
   T10YIE:
     level_from: latest_value
     vocab_theme: expectations
-    axis: inflation
+    axis: neither
     level_units: pct
     change_from: changes.1y.abs
     change_units: bp
@@ -201,7 +211,7 @@ measures:
   T5YIFR:
     level_from: latest_value
     vocab_theme: inflation_compensation
-    axis: inflation
+    axis: neither
     level_units: pct
     change_from: changes.1y.abs
     change_units: bp
@@ -507,7 +517,7 @@ measures:
   # question, which no other series answers.
   JTSQUR:
     level_from: latest_value
-    vocab_theme: labour_demand
+    vocab_theme: historical_position
     axis: growth
     level_units: pct
     change_from: yoy.abs
@@ -520,7 +530,7 @@ measures:
   # unemployed.
   LNS12300060:
     level_from: latest_value
-    vocab_theme: labour_demand
+    vocab_theme: historical_position
     axis: growth
     level_units: pct
     change_from: yoy.abs
@@ -553,6 +563,15 @@ measures:
   # The only labour/activity data that moves inside a weekly run interval.
   # WINDOW CAVEAT: a claims window spanning 2020 has extreme weeks at the top of
   # the distribution, so a high percentile here is not an ordinary tail.
+  # CLAIMS CARRY NO PERCENTILE. ICSA and CCSA are raw counts of PERSONS, and
+  # covered employment grew ~20% across a 25-year window, so part of any rank is
+  # measuring how big the workforce got rather than how loose the labour market
+  # is. Measured: the count and the published RATE disagree on the slot in 34.6%
+  # of weeks since 1996 (mean gap 9.0 percentile points, max 64.9), and the count
+  # reads systematically HIGHER -- in 1996 it said "at" (46.3) where the rate said
+  # "far below" (9.3). Same reasoning that already put UNEMPLOY on `none`.
+  # The year-over-year percent change is scale-free and is unaffected, so it
+  # stays exactly as calibrated.
   ICSA:
     level_from: latest_value
     vocab_theme: historical_position
@@ -563,7 +582,9 @@ measures:
     change_from: yoy.pct
     change_units: pct_quantity
     change_label: "year-over-year"
-    benchmark: {kind: percentile, window_years: 25}
+    benchmark:
+      kind: none
+      note: "A raw count of claims scales with the labour force, so its own history is not a benchmark -- covered employment grew about 20% across a 25-year window. Read IURSA, the insured unemployment RATE, for the historical position, and read this series' level and year-over-year change for the flow."
   CCSA:
     level_from: latest_value
     vocab_theme: historical_position
@@ -572,7 +593,28 @@ measures:
     change_from: yoy.pct
     change_units: pct_quantity
     change_label: "year-over-year"
-    benchmark: {kind: percentile, window_years: 25}
+    benchmark:
+      kind: none
+      note: "A raw count of continuing claims scales with the labour force, so its own history is not a benchmark. Read IURSA, which is exactly this series over covered employment, for the historical position."
+  # THE SCALE-FREE VERSION of continuing claims: CCSA over covered employment,
+  # published by ETA so it is consumed, not built. Rounded to 0.1 at a level near
+  # 1.1, so its change is read in POINTS (like UNRATE and JTSQUR) -- a percent
+  # change of a percent would make one 0.1 tick an 8% move.
+  IURSA:
+    level_from: latest_value
+    vocab_theme: historical_position
+    axis: growth
+    level_units: pct
+    change_from: yoy.abs
+    change_units: pp
+    change_label: "year-over-year"
+    benchmark:
+      kind: percentile
+      window_years: 25
+      # The percentile branch has no other way to drop the pandemic, while this
+      # measure's CHANGE bands have excluded 2020-21 all along. Without it the
+      # two halves of one row disagree about whether the pandemic counts.
+      exclude: [2020, 2021]
   # WEI is scaled to GDP growth, comparable to GDPNow. Begins 2008, so 15y not
   # 25. Built partly FROM claims, so WEI agreeing with ICSA/CCSA is not
   # independent confirmation.
@@ -602,9 +644,13 @@ measures:
     vocab_theme: inflation
     axis: inflation
     level_units: pct
-    change_from: changes.3m.abs
+    # MEAN-TO-MEAN, matching the smoothed level. `changes.3m.abs` differences two
+    # RAW prints, so the change line reintroduced exactly the noise `mean_3m`
+    # exists to suppress, and only the level was labelled smoothed. Measured on
+    # the full series: sd 0.375 against 0.604 for the raw difference.
+    change_from: changes.3m.mean_abs
     change_units: pp
-    change_label: "3-month change"
+    change_label: "3-month change, 3-month averages"
     also_changes:
       - {from: changes.12m.abs, label: "12-month"}
     benchmark:
@@ -769,7 +815,7 @@ measures:
   MICH:
     level_from: latest_value
     vocab_theme: historical_position
-    axis: inflation
+    axis: neither
     level_units: pct
     change_from: yoy.abs
     change_units: pp
@@ -890,10 +936,20 @@ measures:
     change_units: pp
     change_label: "year-over-year"
     benchmark:
-      kind: neutral
-      value: 79.5
-      units: pp
-      source: "Federal Reserve G.17 long-run average capacity utilisation, 79.5% (1972-2024 mean)"
+      # A TRAILING MEAN, NOT THE 1972-2024 ONE. TCU has a structural downtrend
+      # -- falling manufacturing share, a capacity-intensive mix shift,
+      # offshoring -- so against the G.17 long-run mean of 79.5 the measure put
+      # 83% of post-2008 observations in the bottom slot and charged forty years
+      # of structural change to the cyclical account. A ten-year trailing mean
+      # is one-sided (never revised), carries no free smoothing parameter, and
+      # reproduces from history. It supports a POSITIONAL word only: there is no
+      # published capacity-equilibrium reference for TCU the way u* exists for
+      # unemployment, so no "spare capacity" verdict is licensed.
+      kind: rolling
+      window_years: 10
+      units: pp_utilisation
+      source: "trailing 10-year mean of TCU itself; the Federal Reserve G.17 long-run average is 79.5% (1972-2024 mean), which this deliberately does not use -- see note"
+      note: "Benchmarked to its OWN trailing 10-year mean, because capacity utilisation trends down structurally and a fixed historical mean turns that trend into permanent 'spare capacity'. Read this as position against the recent decade, not as an output gap or a capacity verdict."
   # The transmission chain: the sectors where policy bites. A CAUSAL SEQUENCE --
   # permits lead starts -- so these carry independent information. Changes in
   # PERCENT, not thousands: payroll-calibrated count_k bands would misread a 50k

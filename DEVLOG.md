@@ -7480,3 +7480,1293 @@ PARENT THEME READ is on the text axis by design, so without exempting it the
 synthesis tier fires every week for doing its job. It did exactly that on the
 first run, which is how the exemption was found. Zero findings on 08-30 —
 every desk cited numbers.
+
+## 2026-09-07 — `extended_history` covered 23 of 61 series; closing it, and what that exposed
+
+`retrieval.md` has said since the beginning: *"Fix the retrieval window, not the
+analysis window. Keep raw `history` so any custom window is computable later."*
+`fred.py` honoured it for 23 series and silently broke it for 38 — `history` was
+attached only when `transform == "ladder"`, so `extended_history('PAYEMS')`
+returned `"no history retained for this ref"`. A bug against a documented
+invariant, not a missing feature.
+
+### Why it mattered: the coverage was exactly inverted
+
+Two mechanisms give a desk historical context and they are independent. The
+**benchmark** is fixed in config, gives no choice of window, and hands back a
+positional WORD; only 18 of 61 measures are `kind: percentile` (windows 25y ×13,
+23y, 20y, 15y, 3y ×2 — none reaching 1971, contrary to §1.9's illustrative
+prose). **`extended_history`** is the desk's own runtime call returning raw
+statistics and no vocabulary.
+
+Crossing the two found **eleven measures with NEITHER**: `CPIAUCSL`, `CPILFESL`,
+`PAYEMS`, `GDPNOW`, `UNEMPLOY`, `MEDCPIM158SFRBCLE`, `CORESTICKM159SFRBATL`,
+`MICH`, `SAHMREALTIME`, `NEWORDER`, `BOPGIMP` — while the seven other
+no-benchmark measures (`DGS2/5/10/30`, `DFF`, `T5YIE`, `T10YIE`) all carried 800
+days. The series that could look back were the ones whose positional judgment the
+benchmark already handled.
+
+`economist-data.md`'s CONTESTED-IS-NOT-ABSENT rule uses `PAYEMS` as its own
+example — "declining a benchmark leaves the desk with whatever it has memorised"
+— and `PAYEMS` had neither. That is the likely mechanism behind 09-04's surviving
+`uncited_number`, *"the ~1.5% pre-2025 norm"*, logged as a genuine memorised
+figure. So this is a MEMORISATION control, not a convenience.
+
+### Sized in observations, not days
+
+One flat window gives a daily series ~450 points and a quarterly one 9. Below ~12
+the tool only restates the anchor ladder; ~40 is where a turn plus a run becomes
+visible. `HISTORY_WINDOW_DAYS` is keyed on a new per-series `freq`:
+
+    daily 800 | weekly 800 | monthly 1460 (4y) | quarterly 3650 (10y)
+
+Weekly and quarterly take **opposite calls on 2020, for stated reasons**. A
+longer weekly window is harmful: 2020 claims hit 6.1m against a ~220k norm, so
+`max` would flatten every later move. For quarterly it is a feature — `GDPC1`
+and `ECIALLCIV` are trending levels where COVID is a visible dip, and for the
+fiscal contributions 2020 IS the reference episode for sizing an impulse.
+Monthly's 4 years reaches late 2022: the disinflation path and labour cooling
+from their peaks, inside the current regime, without the reopening distortion.
+
+Cost, measured live: **56.8s against the 240s budget**, versus 54.6s at the old
+flat window. ~2 seconds and **zero extra FRED requests** — `get_series` already
+pulled the full series and `_apply_transform` discarded it.
+
+### `freq` cannot be derived from `transform`, and assuming it was wrong 6 times
+
+The plan derived frequencies from `transform` (ladder = daily). Measuring
+observation spacing in `run_20260903T224003Z.json` instead gave daily 17, not 23:
+**the five NFCI subindexes and `MORTGAGE30US` carry `transform: ladder` and print
+WEEKLY.** `NFCI` retains 114 rows over 800 days, exactly the weekly prediction.
+Every transform spans at least two frequencies, so neither field can be derived
+from the other. Monthly (27) and quarterly (8) matched the plan.
+
+Since a frequency in config is a claim, `check_freq_spacing` compares median
+observed spacing against the declared value; a mismatch rides the entry as
+`freq_mismatch` and `run.py` names the offenders. A WARNING, never fatal — a
+publisher changing cadence must not kill a Friday run. The live run reports **0
+mismatches across all 61**, which also confirms the seven `rate_stats` series
+whose spacing the saved snapshot could not expose.
+
+### The change is provably ADDITIVE
+
+Every transform anchors on the LATEST observation (`yoy` via `_as_of(latest −
+365d)`, `mean_3m` via `iloc[-3:]`), so a longer fetch adds only older rows. A
+self-test asserts `compute_release_stats` and `compute_rate_stats` return
+IDENTICAL output over an 800d and a 4380d window of the same series, and that the
+short window's retained rows are the tail of the long one's. No level moved.
+
+### A false-positive truncation warning, found by actually reading the output
+
+Step 4 of the plan required checking `truncated`/`available_days` on the eleven.
+`PAYEMS` asked for **1460 days — exactly what we retain — and came back
+`truncated: true`** with `available_days: 1430`. `tools._available_days` measures
+the span between the first and last OBSERVATIONS, and a monthly series' first
+print lands up to a month inside its own window, so the shortfall is structural:
+nearly every monthly call would have carried a "your data is incomplete" note,
+training the desk to discount the warning at 3650 days where it is real. Same
+species as A CHANGE WORD THAT NEVER VARIES IS WORSE THAN NO CHANGE LINE.
+
+Fixed by stating rather than inferring: `fetch_fred_snapshot` stamps
+`history_window_days` on each entry and `extended_history` prefers it, falling
+back to the span for price entries that carry no stamp. `PAYEMS` at 1460 is now
+clean; at 3650 it reports the true 1460, not a misleading 1430. Pre-existing
+behaviour — daily series were short by ~5 days for the same reason — but the
+change made it load-bearing, so it was fixed here rather than logged.
+
+### Verified
+
+All eleven blind-spot measures now return real statistics. `PAYEMS` over 1460
+days: n=48, 2022-09 → 2026-08, 153,582 → 159,075. Live retained rows by
+frequency: daily median 545, weekly 113, monthly 47, quarterly 40 — **no series
+with zero history**. FRED does serve ten years of `ECIALLCIV`, `GDPNOW`, SLOOS
+and the fiscal contributions, which fixtures could not have proved.
+
+`SNAPSHOT_VERSION` 8 → 9 (`history` and `history_window_days` on every non-ladder
+entry). `INTERPRETATIONS_VERSION` is gated separately, so the 08-30 sibling stays
+readable — which is what the Record work needs.
+
+---
+
+## 2026-09-07 — Stage 4: the Record is built
+
+The durable register, `news/record/`. Stdlib `sqlite3` only, `data/record.db`,
+append-only throughout, and it MIGRATES — the one place `disposable-runs.md`'s
+rule inverts, because a judgment made on a date from evidence available on that
+date cannot be regenerated.
+
+`sqlite-utils` has sat in `requirements.txt` since an early sketch and is now
+commented as superseded. It buys nothing here and would convert a stdlib leaf
+into a dependency; a durable store anything may read must not drag the stage-2
+stack or a credential-reading module behind it. The one non-stdlib import,
+`processing/themes.py` for slot validation, is deferred INSIDE the function that
+needs it and degrades to a warning if pyyaml or the config is unavailable —
+`schema_for`'s pattern, for the same reason.
+
+### `unchanged` is derived, never stored
+
+The design decision the rest follows from. Each read carries a `material_key`:
+a digest of its material fields computed from that read ALONE, with no reference
+to any prior. `query.py` derives the status with `LAG(material_key) OVER
+(PARTITION BY product, theme ORDER BY as_of)`.
+
+A stored `record_status` column would have been simpler and wrong in a specific
+way: ingesting an old edition after a newer one would leave the newer one's
+status computed against a prior that is no longer its prior, with nothing to
+notice. The self-test ingests edition two and THEN edition one and asserts both
+statuses are still right; nothing stored had to be corrected.
+
+Material: `state`, `announced_policy`, `status`, the impulse pair, `importance`.
+Immaterial: `persistence` and `rstar_sensitivity` — **excluded on measured
+grounds**, both at 60% agreement on identical input (Check B, 08-30). A field
+that disagrees with itself 40% of the time cannot signal that something changed;
+including either would report a change in roughly half of all weeks. Also
+immaterial: `measure_breadth`, and prose and evidence, which move every week by
+construction.
+
+### Two source guards, and what changed about the first one
+
+Parameterised queries are enforced by an AST scan, not intended: the store
+ingests model output and refs derived from untrusted article text, which is
+exactly where a hostile string would come from.
+
+The first version rejected any `execute` whose SQL argument was not a single
+literal — and it immediately failed on `query.py`, which composes each query
+from a shared CTE prefix. The wrong fix is to move the `+` one line up into a
+module constant, which satisfies the scan while changing nothing about the risk.
+The rule was restated instead: **the SQL text must be STATICALLY DETERMINED.**
+Literals and `+` over literals and module-level string constants pass; an
+f-string, a `%` format, `.format()`, or any other name does not. That is the
+property that actually matters, and it does not push the code into duplicating a
+25-line CTE three times — which is how a check ends up being loosened later.
+
+Loosening a guard without proving it still bites is worthless, so the self-test
+now writes a probe file containing all five refused forms and asserts the exact
+line numbers flagged.
+
+The migration runner is the one genuinely dynamic `execute` (it iterates DDL out
+of `MIGRATIONS`). It carries a `sql-guard: static` pragma at the call site, and
+the self-test asserts the FULL list of exempt sites has exactly one entry, so an
+exemption cannot accumulate quietly.
+
+The second guard scans for `UPDATE`, `DELETE` and `DROP` in the package's own SQL
+literals. `ALTER TABLE ... ADD COLUMN` is explicitly allowed: it is the canonical
+additive migration, and banning it would push a future migration toward
+drop-and-recreate — the exact thing the Record must never do.
+
+### Verified
+
+`python -m news.record --self-test`: 33 checks, ALL PASSED. Migration (rows
+written under one version survive a forward step with values intact, and the
+migration is logged); a future-version record refused; idempotent re-ingest; the
+material diff in all three directions; the out-of-order case; quarantine and its
+`review_cleared` lift; an empty-reason revert refused by the DATABASE, not the
+CLI; both states round-tripping.
+
+Then the real thing: `run_20260830T151137Z_interpretations.json` ingested — 11
+reads, one edition, 6 provisional, 0 quarantined, 0 slot warnings, 94 KB on disk.
+**165 fields compared row-by-row against the source file, zero mismatches**,
+including every `material_key` recomputed independently. Five cited article
+handles stored resolved to url + title (including a central-bank `cb2`); no
+article body column exists.
+
+`news/run.py`, `news/interpreters/run.py` and `news/processing/themes.py`
+self-tests all still pass.
+
+### The diff is fixture-verified only, and stays that way for now
+
+Verification step 5 wanted a second real edition. There is none: of the seven
+interpretation siblings on disk, five predate the version stamp entirely and one
+is `INTERPRETATIONS_VERSION` 1, so `load_interpretations` refuses all six. That
+is the disposable-runs gate working, not a defect — but it means the
+week-over-week diff is proven on fixtures and on the out-of-order test, and not
+yet on two real runs. It will be on the next paid stage-3 run. Stated here rather
+than papered over.
+
+### Also landed
+
+`run.py` now prints the benchmark cache's build date and age with the refresh
+command, every run. The cache was already stamped `built_at` and nothing surfaced
+it, so "refresh occasionally" was a rule with no reminder attached — and the
+cadence is deliberately manual, since a benchmark that drifted week to week would
+make this week's "elevated" incomparable with last week's. It reads the JSON
+directly rather than through `load_benchmark_cache`, which RAISES on a version
+mismatch: a reminder that can kill the Friday run is worse than no reminder. All
+five failure paths (missing, corrupt, absent `built_at`, unparseable `built_at`)
+degrade to a printed line and are asserted.
+
+`data/record.db` and `data/record_*.db` are gitignored with the same reasoning
+`bq_ledger.jsonl` carries — irreplaceable, but not a binary blob to keep in git.
+`python -m news.record backup` exists because git is not protecting this file.
+
+### Left for later, deliberately
+
+The revision trigger for confirm/revert stays a human (vintage-aware fetch is
+Parked). Folding `data/nowcast_vintages.jsonl` into the database is real and is
+now a Parked item — doing it here would have imported a parked decision.
+
+---
+
+## 2026-09-07 — Live verification: v9 snapshot, a paid stage-3 run, the first real diff
+
+Both phases verified end to end on live data, and one finding that inverts a
+comfortable assumption.
+
+### Stage 1/2 — `run_20260907T184747Z`, exit 0, `errors: {}`
+
+3.23 MB at `snapshot_version` 9. Retrieval 442.6s: gdelt 382.0s (86.3%), fred
+50.2s (11.3%), published 4.5s, market 3.8s, central_bank 2.1s, calendar 0.0s
+(cache hit). 9,973 of 182,866 article-rows survived the credible-source filter
+(5.5%). 66 measures placed, ZERO null levels, 7 published estimates, all 11
+themes `missing_measures: []`. One BigQuery query, 3.24 GB billed; the ledger
+stands at 49.01 GB over 16 queries, 4.90% of the free tier.
+
+**Phase 1 held, and cost nothing.** The FRED leg took **50.2s of its 240s
+budget -- FASTER than the 54.6s pre-change baseline**, despite monthly windows
+nearly doubling and quarterly windows growing 4.5x. The extra rows ride
+responses that were already being fetched, so "free in requests" was also true
+in wall clock. 61 series, **0 without history, 0 freq mismatches**. Retained
+rows: daily median 545, weekly 113, monthly 47, quarterly 40. All eleven
+blind-spot measures return real statistics against the live snapshot, with no
+spurious `truncated`.
+
+**`dedup.py`'s cost profile is RE-VERIFIED, not stale.** The rule file warned
+the n≈225 measurement might have flipped at a 7-day window, since NER is O(n)
+and the leader loop O(n × clusters). At **n=8,691** the ranking is unchanged:
+ner 140.8s (78.9%), embed 33.5s (18.8%), cluster 4.1s (2.3%) over 6,226,549
+pair comparisons. The optimisation target is NER, not the merge loop.
+
+### Stage 3 — paid, exit 0, 11/11 themes, no errors
+
+288,399 tokens of the 480,000 ceiling over 29 requests: research
+(claude-haiku-4-5) 107,230 in / 7,866 out over 18 requests; judgment
+(deepseek-v4-flash) 55,406 in / 117,897 out over 11. Output is 94% of the
+judgment leg -- the reasoning-billed-as-output fact, unchanged. 12
+`read_article` calls, 6 refusals (three Morningstar `http 202` bot-defence, one
+extractor-empty, one over the 2 MB decoded cap), every one refused loudly.
+
+### The Record's first REAL week-over-week diff
+
+The entry above said the diff was fixture-verified only, because no second
+sibling passed `load_interpretations`. **That is now false.** Edition 2
+ingested: 22 read_events, 208 read_evidence, 26 read_states, 135 KB. Re-ingest
+is a reported no-op.
+
+Four of eleven themes derive `unchanged` (`financial_conditions`,
+`soft_hard_gap`, `synthesis`, `fiscal_stance`).
+
+**`fiscal_stance` is the materiality decision earning itself in week one.** Its
+only movement was `persistence: persistent -> too_early` -- the field Check B
+measured at 60% agreement on IDENTICAL input. Had `persistence` been material,
+a reader would have been shown a changed fiscal read produced by nothing but
+model variance. It was absorbed correctly, on the first real pair of editions,
+without anyone having to notice.
+
+Material moves: `policy_stance` state `modestly_restrictive -> restrictive`;
+`supply_vs_demand` `supply_signature -> mixed_signature`; `trade_restriction`
+`announced_policy: modest_announced -> none_announced`; five themes moved
+`growth_impulse`. **None of these is attributable**: the pair spans an 8-day
+gap, a snapshot contract change and model variance at once, and Check B's floor
+is 90% categorical agreement. Recorded as a derivation that works, NOT as an
+economic finding.
+
+### THE FINDING: the history was restored, and the desks do not use it
+
+Phase 1 was justified on `extended_history` serving 23 of 61 series. Checking
+whether the desks then USED it produced better evidence than a positive result
+would have.
+
+**On 08-30 the `inflation` desk called `extended_history('MICH', 90)` and got
+back `{"error": "no history retained for this ref"}`.** The bug, hit live by a
+real desk on a paid run, on exactly the class it affected (`MICH` is
+`release_stats`, monthly). The gap was never hypothetical -- it was already
+costing a read.
+
+On 09-07 the tool was called **once**, on `CL=F`, a price ticker that always had
+history. Across both runs: **one call per run against 24 available** (3 × 8 base
+themes). The fix is real and verified; utilisation is ~4%.
+
+`read_article` was called 12 times in the same run, so the desks do reach for
+tools when they want to. The likely cause is that no brief tells a desk WHEN to
+look back, and the anchor ladder plus a benchmark percentile answers most
+positional questions without a tool call. Left as a finding, not a fix: raising
+utilisation means editing briefs, and a brief written to make a tool fire is a
+brief written for the tooling rather than for the economics.
+
+### Audit findings, recorded so they are not lost
+
+A security, engineering and economics review ran over the whole project. The
+actionable items are in `TODO.md`; the evidence is here.
+
+- **The FRED API key leaks to stdout.** `fred.py`'s two calendar calls pass
+  `api_key` as a query PARAM, and a `requests` connection or timeout exception
+  embeds the full URL; `run.py` prints the exception verbatim. Verified
+  directly -- the key appears inside `Max retries exceeded with url: ...`. Any
+  DNS blip during the calendar leg prints it to the terminal and to any log the
+  run is teed to. `_safe_call` writes the same shape of string into the
+  SNAPSHOT, which is on disk; no secret-bearing call routes through it today,
+  but that is incidental rather than structural.
+- **`wikipedia_lookup(query)` is a model-controlled egress channel the boundary
+  assertion does not cover.** `FORBIDDEN_TOOL_PARAM_TOKENS` denies parameters by
+  NAME (url/uri/path/file/dir/host/endpoint/cmd/command) and `query` is not
+  among them, so the tripwire passes while free-form model text leaves the
+  process. Narrow -- fixed host, attacker cannot read Wikipedia's logs, no
+  credentials in the prompt -- but `CLAUDE.md`'s claim that two legs of the
+  lethal trifecta are STRUCTURALLY absent is stronger than the code.
+- **The render will inherit untrusted strings from the Record.**
+  `read_evidence.url` and `.title` originate in GDELT and article extraction,
+  and the Record is the render's input, so "the rendered summary must load NO
+  remote resources" now has a concrete carrier. That needs an ASSERTION over the
+  rendered output, not a convention.
+- **GDELT SQL is built by f-string interpolation** of `taxonomy.yaml` values.
+  Not exploitable -- the config is ours -- but the project ENFORCES
+  parameterised-only in the Record while permitting interpolation here, and an
+  apostrophe in a theme code breaks the query.
+- **`material_key` carries no version.** If `MATERIAL_FIELDS` ever changes,
+  every stored key becomes incomparable with every new one and the following
+  week reports EVERY theme as changed, silently. All material fields are stored
+  as columns or `read_states` rows, so a migration can recompute -- but only if
+  the digest records which definition produced it.
+- **`load_themes()` is an uncached YAML reparse called from 18 sites**, ~17ms
+  each, and `themes.py`'s helpers DEFAULT to it when `config is None` -- so the
+  expensive path is the one you get by not thinking about it. That is how the
+  Record's ingest fell into 11 reparses per file.
+- **`data_as_of` is dominated by the single stalest series.** On the 08-30
+  edition six of eleven themes reported `2026-04-01` against a run date of
+  08-30 -- five months -- because `min()` over fifteen measures is set by one
+  quarterly print. A growth read citing WEI, ICSA and CCSA alongside `GDPC1`
+  reports itself five months stale, which misleads as badly as the run date
+  would. Worse: `supply_vs_demand` and `synthesis` carry `data_as_of: None`,
+  because they cite upstream reads rather than measures -- so the two units a
+  reader actually reads have NO cutoff date, and TODO item 3 names that field as
+  the render's stated cutoff.
+
+### Fixed in passing
+
+Two defects in the Record, both found by auditing my own code. `store.backup`
+used `with sqlite3.connect(dest)`, which COMMITS but does not CLOSE -- the
+handle leaked, and on Windows that held a lock on the backup file. And the
+`FOREIGN KEY` was claimed in three docstrings and never tested; `PRAGMA
+foreign_keys` is per-connection and OFF by default, so the constraint can be
+entirely inert with nothing to notice. It is live, and now asserted. Also:
+ingest read `themes.yaml` once per theme, and `show` ran its window query three
+times. 35 self-tests, all passing.
+
+## 2026-09-18 — CASE STUDY (M6): the axis gate is a type check, and the boundary that puts it there
+
+Found by the independent economics audit, then traced through the live 09-07
+edition. Recorded as a case study rather than a fix because the cheap remedy and
+the real remedy are different sizes, and the real one touches `Evidence` — which
+means it touches every generated schema, every prompt, and a durable table. **Do
+not act on this from one case.** The forcing function is below.
+
+### What the control claims, and what it does
+
+`check_impulse_axis` is the project's only defence against memorised macro
+theory arriving dressed as a citation. Its own docstring states the threat
+exactly: *"A tariff rate is a number, so 'tariffs are inflationary' is still
+remembered theory when the tariff rate is all that is cited."*
+
+The guarantee has two halves, implemented in different places. `NUMERIC_ROLES`
+in `schema.py` refuses an impulse standing on text alone. `check_impulse_axis`
+refuses an impulse standing on a number of the wrong axis. The second is:
+
+```python
+on_axis = [r for r in cited if axis_of.get(r) == axis]
+if on_axis:
+    continue
+```
+
+A set-membership test. Does the citation list contain at least one ref tagged
+with the right axis — yes, pass. **The value, the sign and the direction of that
+number are never examined, and nothing records which claim it was cited for.**
+
+### The live case
+
+`trade_restriction`, 09-07, emitted `growth_impulse: negative` citing four refs:
+
+| ref | axis | why the desk cited it |
+|---|---|---|
+| `TARIFF_RATE` | `neither` | the headline: ~8%, ~5x the pre-2025 norm |
+| `treasury_customs_duties` | published estimate | $24.8bn collected -- real collection |
+| `DTWEXBGS` | `neither` | dollar at the 78th percentile, cushioning pass-through |
+| `BOPGIMP` | **`growth`** | **goods imports +13.7% y/y** |
+
+`BOPGIMP` alone discharges the gate, and `BOPGIMP` was rising -- pointing the
+opposite way from `negative`.
+
+**The desk did not cite it to ground a growth call.** `TARIFF_RATE` is duties
+divided by imports, so a spike could be a collapsing denominator; the desk
+checked, found the denominator growing, and ruled out the artifact: *"goods
+imports are up 13.7% YoY, so the high ratio reflects elevated duties rather than
+an import collapse."* That is exactly the scepticism the design wants.
+
+Its growth reasoning is elsewhere, and is pure theory with no number attached:
+*"Transmission to activity runs through the 8% duty acting as a broad tax on the
+import basket."*
+
+The control worked on the other axis in the same read -- `inflation_impulse:
+cant_tell`, because `TARIFF_RATE` is `axis: neither` and nothing on the inflation
+axis was in the list to discharge the requirement. So the mechanism is sound; it
+was defeated by an accident of citation composition.
+
+**The failure is one citation doing two jobs.** A ref included for scepticism
+about measure construction silently discharged the axis requirement for an
+unrelated directional claim. The gate cannot separate them because `Evidence`
+carries `ref` (which measure) and `role` (what kind of thing it is) and nothing
+that says *which output field this citation supports*. The link the check needs
+was never recorded.
+
+It propagated one tier: the synthesis set growth to `cant_tell` partly on the
+strength of this impulse.
+
+### Why the obvious fix is refused
+
+Making it a real support check needs a table of expected signs per measure per
+axis. Two reasons not to, and the second is the stronger one:
+
+1. **It is the `invert` flag returning.** Deleted twice already -- once as
+   `invert`, once as v2's breadth-encoded-into-state-enums -- both times because
+   a second mechanism held a fact the schema already carried and nothing
+   reconciled the two.
+2. **There is no correct entry for `BOPGIMP`.** Rising imports SUBTRACT from GDP
+   arithmetically and SIGNAL domestic demand economically. A sign table forces a
+   wrong answer and then fails correct reads with confidence.
+
+### The cheap remedy (does not need this case study resolved)
+
+Surface the tension, never adjudicate it. When every on-axis `change`-role
+citation moves against the impulse, emit a `review` finding naming both.
+`direction` is already computed by `levels.py` and sits on the level entry beside
+`axis` -- no new config, no schema change, ~15 lines, and it would have caught
+this. At `review` severity a legitimate contrarian read costs a human one line.
+
+Ship this independently. It does not prejudge the redesign.
+
+### THE CASE STUDY: what this exposes about the design
+
+Every judgment control in this project is **structural** -- it asks whether a
+KIND of thing may ground a KIND of claim, and answers from the schema and the
+config without reading the content:
+
+- `NUMERIC_ROLES` -- may text ground a direction? No.
+- `check_impulse_axis` -- may an off-axis number ground an impulse? No.
+- `axis: neither` -- may a tariff rate ground an inflation impulse? No.
+- base-tier independence -- may a desk see another desk's read? No.
+
+Structural controls are cheap, they cannot be argued with, and they are why this
+project's guarantees hold under a model that has memorised the data. **They are
+also, by construction, blind to support.** "A number of the right kind was cited"
+and "that number supports this claim" are different statements, and no amount of
+structure gets from the first to the second.
+
+The project has twice chosen structure over semantics and been right both times.
+M6 is the first recorded case where that choice has a visible cost in a live
+read -- and notably, the cost landed on the ONE theme whose subject (tariffs) the
+routing already isolates from the desk that could have checked the economics
+(M5). Two independent controls degraded on the same read for unrelated reasons.
+
+The open design question, which is why this is a case study and not a ticket:
+
+> **Where should this project accept a semantic control, and what shape must one
+> take to not become the `invert` flag?**
+
+The `supports` sketch is one candidate answer: add `supports: list[str]` to
+`Evidence` so the desk states which output field each citation grounds, and let
+`check_impulse_axis` require an on-axis ref that CLAIMS to support that field.
+It is semantic but MODEL-ASSERTED rather than config-asserted -- the project
+writes down no economics, it only holds the model to a claim it made itself.
+That is a different object from a sign table and may be the shape that survives.
+
+It is also only partly effective: a model asked which field a citation supports
+will tag `BOPGIMP` as supporting `growth_impulse` and move on. What it buys is
+that the claim becomes explicit and falsifiable instead of implicit and
+unexaminable -- which is the same argument `importance_rationale` already won.
+
+**Cost, stated plainly so it is not rediscovered:** `Evidence` is on the hot
+path. A field there changes every generated schema, every prompt, every stored
+interpretation, and adds a `read_evidence.supports` column -- an additive Record
+migration, which is now atomic, but a migration.
+
+**Decide it WITH the parked full-text phase 3 item**, which independently wants
+`Evidence` to gain an evidence KIND plus a verbatim quote for body citations.
+Same object, same hot path, same migration. Two separate passes over `Evidence`
+would be the expensive way to learn they were one decision.
+
+### Forcing function: measure the rate before redesigning
+
+**n = 1.** One case in 22 recorded reads across two editions, and the mechanism
+requires a specific accident -- an on-axis ref cited for a non-axis purpose. It
+may be rare enough that the `review` flag is the whole answer, or common enough
+to justify the schema change. Nothing on disk can distinguish those yet.
+
+So: ship the tension flag, let it run, and count. Revisit when there are enough
+editions for a base rate -- and revisit it THEN as a design question about
+structural-versus-semantic controls, not as a bug in one check.
+
+### Also corrected here
+
+The documented guarantee. The rule and the docstring read as though a cited
+number SUPPORTS the claim. They guarantee only that a number of the right KIND
+was cited. I passed this code in my own security and engineering reviews while
+holding the stronger reading; an independent auditor with no such prior did not.
+
+## 2026-09-24 — Three audits reconciled: two findings that did not survive, and the order to fix the rest
+
+Independent security, engineering and economics audits over stages 1–4, merged
+into one list (S1–S8, E1–E10, M1–M12) and tiered in `TODO.md` item 0.
+
+**Two findings failed re-verification. Both were checkable on disk, and the
+correction matters more than the original finding.**
+
+**M2 — the diagnosis is wrong; do not act on it.** The claim: a `policy_stance`
+transition fired on a 7bp move because `pp_rstar`'s `at` band is too narrow. It
+did not. `position` was `above` and the vocabulary word `restrictive` in BOTH
+weeks — distance 0.8427 → 0.9614, both inside `[0.50, 1.50)`. The band flipped
+nothing; the desk's own `state` slot moved. And 0.049 of the 0.119 widening was
+not economics at all: an **undisclosed r\* benchmark revision** (HLW vintage
+2026-01-01 → 2026-04-01, 1.0573 → 1.0086). So the remedy is a
+`benchmark_revised` flag, not a wider band — widening `pp_rstar` to ±1.0 would
+put both weeks in "around neutral" and lose the read entirely.
+
+**M9 — the mechanism is wrong, and the true one is a better finding.** Not a
+column-picking error: sector cells are name-matched and there is exactly one
+`Date` column. Fetched the CSV. The header carries **four identically-named
+`MCT` columns**; `parse_nyfed_mct` takes the first three (lo, point, hi) and
+discards the fourth. Across all 799 months (1960–2026), `MCT[3] − MCT[5]` =
+**1.8278, stdev 0.0041, range 1.82–1.83**. The identity is
+
+> **MCT trend = 1.83 baseline + Σ sector contributions**
+
+— the sector decomposition is of the **excess over baseline**, not of the trend
+level. Two consequences. The 09-07 inflation desk read the common trend as broad
+when the above-baseline trend is 19% common / 81% sector-specific — **narrow**,
+the opposite call. And the parser's refusal to compute
+`common/(common+specific)` is vindicated for a better reason than the one
+recorded: the true denominator `MCT[5]` passes through zero whenever trend
+crosses 1.83. Fix: parse cols 8–10 and `MCT[5]`, emit `baseline` and
+`decomposed_total`, and assert `|point − MCT[5] − 1.83| ≤ 0.05` — a
+self-validating positional check that fails loudly if the publisher inserts a
+column, which is the failure this whole finding is about.
+
+**What gates the order.** Four tiers, A → B → C → D, but the clock is **the next
+paid stage-3 run, not calendar time**: everything in B and C changes what gets
+written to the Record, so a run before them adds editions that must later be
+caveated or migrated. Two consequences the flat ordering hides. S1/S3 (fencing
+the research digest and the upstream reads) belong before any run meant to be
+compared with later ones — fencing changes prompt text, so landing it between
+two editions confounds the comparison with our own change. And E4's pinning half
+moves up into A: pinning does not change behaviour, it freezes it, so it is safe
+immediately, and until it lands an upgrade can silently move the embeddings,
+hence the clustering, hence which headlines reach which desk, with all four
+version stamps still reading "current".
+
+Tier C's items are one-way doors that get monotonically more expensive per
+edition. Deciding them costs a sitting and nothing else, so decide early even if
+they are implemented alongside B.
+
+## 2026-09-25 — Audit tier A landed, and the one thing it found that the audit did not
+
+Seven items: S4, E2, S2, M9, E5, E7 and E4's pinning half. All offline-verified;
+24 module self-tests green, 0 failures. `SNAPSHOT_VERSION` 9 -> 10.
+
+### The finding: the inflation BREADTH ANCHOR had never reached a desk
+
+M9 was filed as a parser defect. Fixing the parser and then running the plan's
+last verification step — *render the entry as the desk would see it, and read
+it* — showed the parser was the smaller half.
+
+`_published_block` rendered `latest_value` and nothing else. `common_total`,
+`sector_specific_total` and `sectors` were parsed correctly, stored in the
+snapshot correctly, and rendered to **nothing**. What the 09-07 inflation desk
+actually received was one line:
+
+```
+  - Multivariate Core Trend (New York Fed) (nyfed_mct): 2.67 (as of 2026-07-01)
+```
+
+So the desk writing *"the MCT common trend of 2.67"* was not conflating two
+numbers it had been shown. **2.67 was the only number it was shown**, under a
+source labelled "common vs sector-specific", and it named it accordingly. The
+read was the best available from the evidence supplied.
+
+`CLAUDE.md` names MCT as the inflation breadth anchor, and **BREADTH IS
+CONSUMED, NOT COMPUTED** rests on it. That anchor has been in the config, in the
+parser and in the snapshot since 08-07, and in front of a desk never.
+
+This is the fourth instance of the class `economist-data.md` already names —
+*config written in good faith that reaches no consumer, invisible because the
+output stays plausible* — after `also_changes`, the deleted `change_window`, and
+`note` on a value benchmark. The rule that follows it ("when adding a config
+field, trace it to the render before trusting it") was right and was not
+applied to a PARSER field. **Extend it: trace a parser's output to the render
+too.** The three earlier cases were all config; this one shows the gap is not
+about config, it is about anything that enters the snapshot without a rendering
+test beside it.
+
+The fix generalises on KEYS, never on the source id, so a second decomposed
+estimate needs no second branch — and it names its denominator in the line
+itself, because the parts decompose the EXCESS and 0.16 shown beside 2.67 reads
+as narrow-of-2.67. Four render assertions pin it; a render gap is silent, which
+is the whole reason `prompt.py` carries assertions at all.
+
+Live, end to end, the desk now reads: **0.16 common of 0.84 above baseline —
+19% common, 81% sector-specific. Narrow.**
+
+### M9's parser, and the two silent neighbours found with it
+
+Fourth `MCT` column parsed as `decomposed_total`; `baseline` emitted beside it.
+Three reconciliation guards, with tolerances measured over all 799 rows rather
+than guessed: baseline identity (observed max error 0.0100, tolerance 0.05),
+sector totals against the decomposed total (0.0300 / 0.06), and each sector's
+total against its own split (0.0500 / 0.10 — the publisher rounds each component
+independently, so the split does NOT exactly tile the totals; 0.79 against 0.83
+on the July print, which is the number the audit read as a mismatch).
+
+The tolerances are loose on purpose. They exist to catch the file's SHAPE
+changing, and a shifted column moves these residuals by order 1.0, so anything a
+few times the rounding noise separates the two cleanly.
+
+Two neighbours fixed in the same function: `band_68` and `sectors` were read off
+the last row in FILE order while `latest_value` came off sorted history, so an
+out-of-order file would have paired one month's point estimate with another
+month's band; and a renamed sector column folded in as `0.0` via `or 0.0` rather
+than erroring, understating breadth with no `error` key.
+
+**Six negative probes, all of which now refuse**: each of three MCT column
+reorderings, a decomposed total that breaks the identity, a sector total that
+does not reconcile, and a blank or renamed sector cell. Worth recording that my
+first probe — inserting a column — was *correctly accepted*, because the MCT run
+is located by name before being indexed by position. The real exposure is
+reordering within that run, not insertion before it.
+
+### S4: `raise ... from None` hides the chain, it does not clear it
+
+The obvious shape for the scrubbed re-raise leaves `__context__` holding the
+original exception, whose message still carries the unredacted URL — one
+attribute access away, and `from None` only suppresses its *display*. Raising
+outside the `except` block, with no exception active, leaves `__context__`
+genuinely empty. Verified against the formatted traceback, not just the message.
+
+The scrubber lives in a new stdlib leaf, `news/redaction.py`. It could not go in
+`client.py` — stage 2 importing that would gain both model keys, which is E2's
+defect — and `client.redact` could not move out of `client.py`, which
+`interpreters.md` forbids on evidence. So the generic env scan lives in the leaf
+and `client.redact` delegates to it, keeping its own authoritative
+`KNOWN_SECRET_VALUES` loop beside its loader. One implementation, both rules
+intact.
+
+**Named `redaction.py`, not `secrets.py`.** `news/sources/sanitize.py` does
+`import secrets` for the fence nonce, and while absolute imports mean
+`news/secrets.py` would not shadow it today, one `sys.path` accident away is a
+predictable fence nonce. Not a filename worth that.
+
+### E2, measured both ways
+
+A fresh interpreter importing `news.processing.scoring` now exports **0** keys
+and loads none of dotenv/google/pandas. The same probe through `gdelt.py` still
+returns `['ANTHROPIC_API_KEY', 'DEEPSEEK_API_KEY', 'FRED_API_KEY']` and
+`['dotenv', 'google', 'pandas']` — so the assertion is known to bite, not merely
+known to pass. It runs in a SUBPROCESS: in the test interpreter something else
+has usually imported `gdelt` already, so an in-process check would pass while
+proving nothing.
+
+`source_tiers.py`'s docstring claimed `scoring.py` imported from it. That claim
+is now true.
+
+### E5, E7, E4
+
+E5's gate moved into `interpret_run_file`, which required stamping
+`SCORING_FAKE_SNAPSHOT` — a fixture whose own docstring claims "the exact shape
+a real run produces" and which carried no `snapshot_version`. The negative probe
+matters more than the fix: the happy path passes identically whether the check
+is there or not, which is exactly how it went unnoticed.
+
+E7's three modules had no `__main__` at all. Writing real checks for them found
+two things worth keeping: `paths.py` refuses a FUTURE snapshot version as well
+as a stale one (correct — this contract does not migrate in either direction),
+and my own first draft of `client.py`'s self-test contained an assertion that was
+**always true** (`all(... or True ...)`). Caught and replaced with the real
+conjunction. An always-passing assertion inside the fix for false-green
+self-tests is not an irony worth shipping.
+
+E4 pins the library versions the 09-07 verified runs used, and — the half that
+actually mattered — the **weights**: `EMBEDDING_MODEL_REVISION` pins the Hub
+commit for `all-MiniLM-L12-v2`, and `en_core_web_trf` moves from a prose "also
+run `python -m spacy download`" instruction into requirements as a release wheel
+URL with its sha256. Pinning the library while the model id resolved to whatever
+`main` pointed at would have frozen the code and left the numbers free. Not done
+here: recording the resolved stack into the snapshot, which stays in tier D.
+
+## 2026-09-26 — MCT: the parser was computing breadth, and the baseline was a word I could not defend
+
+Yesterday's M9 fix rendered MCT's decomposition to the desk for the first time.
+Asked whether the formula was economically correct and whether the usage matched
+practice, both answers came back worse than the fix. `SNAPSHOT_VERSION` 10 -> 11.
+
+### The identity is exact. Its meaning was never established.
+
+`point - MCT[4th]` takes exactly two values over all 799 rows, 1.82 and 1.83,
+with sd **0.004119** against the **0.004082** predicted by rounding two 2dp
+numbers. So the constant is exact in the underlying data and the observed spread
+is display rounding alone — a stronger claim than the "1.8278 +/- 0.0041"
+recorded on 09-24.
+
+What it *is* remains unknown. Not the sample mean (3.2787), the median (2.51),
+the first observation (1.51), or mean headline/core PCE (3.2878 / 3.2350). Not a
+demeaning either: mean common contribution is +1.1054 and mean sector-specific
++0.3188, neither near zero. Candidate sub-period means miss too (1995-2019:
+1.7767; 2000-2019: 1.7935).
+
+I had nonetheless shipped `of which 1.83 is a fixed baseline` into the prompt.
+**That asserted an economic meaning I never had.** The consequence is not
+cosmetic: because the components carry an unknown share of the constant,
+`common_total` is not "the common component of trend", and **the level share is
+not identified at all. Only changes are.**
+
+So the constant stays as a TRIPWIRE and leaves the render. Four identically-
+named columns indexed by position, where an inserted column shifts every value
+and leaves output that still looks plausible — the identity is the only thing
+that would notice. That job it does well. Economics it does not do.
+
+### The parser was computing breadth
+
+The NY Fed publishes six split columns and **no common total**. `common_total`
+and `sector_specific_total` were sums this parser formed — inventing the number
+the publisher had declined to form, then naming it as a denominator.
+
+`BREADTH IS CONSUMED, NOT COMPUTED` was written against a `levels.diffusion()`
+helper and obeyed at that level. It applies inside a parser too. Two measured
+reasons the sums are wrong, not merely unnecessary:
+
+- **Summing destroys what breadth is.** In **42% of months** the sector-specific
+  terms offset each other (one above +0.05, another below -0.05). July 2026 is
+  +0.29 / +0.38 / -0.04 and netted to "0.63", losing the sign split. Netting
+  opposing sector moves is the opposite of measuring dispersion.
+- **Any share over them is unbounded.** Across 799 months common/excess runs
+  **-2100% to +1700%**, 49 months beyond +/-200%, and **228 months where the
+  excess is negative**. The docstring refused to compute the share for exactly
+  this reason and the render then supplied numerator, denominator and a label. I
+  divided in the very next message I wrote. A control its author breaks one page
+  later is not a control.
+
+### What the desk gets instead
+
+The publisher's own per-sector numbers, unaggregated, at a mechanical 6/12/24
+month ladder, with the band on the headline. No total, no denominator, no share.
+
+**The ladder is this estimate's benchmark.** A contribution has no economic
+reference level the way a yield does — `CLAUDE.md`'s "a benchmark or a stated
+reason it cannot have one" case — so the only honest comparisons are within the
+row and against the same sectors earlier. That is also the identified half.
+
+It is also the half that was missing. Six months ago goods and services common
+contributions were +0.38 and +0.42; today they are +0.07 and +0.08. **The breadth
+picture inverted inside two quarters**, and a desk shown only July would call it
+narrow with no idea it had been broad in January. 2022-07 shows what broad looks
+like — goods common +1.11 against goods sector-specific +0.00 — and needs no
+arithmetic to see. Housing's sector-specific term running +0.70 -> +0.43 ->
++0.21 -> -0.04 is the shelter catch-up decaying, readable directly.
+
+This asks LESS of the model, not more. The old block handed it 0.16 and required
+it to work out that this was a component of an excess over a constant that is not
+the 2% goal, with 2.67 sitting beside it. That is the reasoning that failed.
+
+### The evaluator would have scored the fix as a hallucination
+
+`_supplied_numbers` walked `pe["sectors"].values()` and passed each to `add`,
+which does `float(v)` and returns silently on failure. Sector values are DICTS.
+**Every per-sector number was therefore unsupplied**, so a desk citing `+0.07`
+would have scored `uncited_number` — while citing it is precisely what
+`measure_breadth` now asks for. Latent only because those parts reached no prompt
+before 09-25. Fixed with a recursive walk, plus the ladder and the band. The
+negative half is asserted too: a 19% share still scores as recalled, so the
+check cannot pass by supplying everything.
+
+### Audit of the other parsers
+
+An AST pass over every `parse_*` for `sum/min/max/round` and arithmetic found the
+remaining MCT arithmetic confined to the two reconciliation assertions, index
+arithmetic in `parse_hlw_rstar` and `parse_nyfed_nowcast` (columns, not values),
+and a documented dollars-to-millions unit conversion in
+`parse_treasury_customs_duties`. **One real instance remains:**
+`parse_shapiro_supply_demand` forms `total = sum(components)` and
+`shares = v / total`. Milder — that denominator is core PCE inflation, it is
+meaningful, it does not cross zero in this sample, and shares are the
+publisher's own framing — so it is recorded rather than changed. `TODO.md` 0.
+
+### Also changed
+
+`themes.yaml`'s inflation brief instructed the desk to "compare the common total
+against the sector-specific total", i.e. to use the numbers now deleted. Rewritten
+to read each sector's split against itself and against the ladder, and to say
+plainly that the share is not a question this evidence answers. Briefs are not
+one-way doors; only theme ids and `state_slots` are.
+
+`_published_block` now renders `band_68` beside every point that has one —
+generic, not MCT-specific. 68% means one read in three falls outside, and this
+publisher's band is 0.87pp wide at the end of the sample against a 0.58pp
+average: the end-point uncertainty any filtered estimate carries, and a second
+reason a single print is not a reading.
+
+### Not done
+
+Whether MCT should keep the brief's "your most direct evidence" billing for
+breadth. Median and trimmed-mean are MEASUREMENTS; MCT is a model estimate with
+its widest band exactly where we read it, so a practitioner would likely lead
+with the robust statistic and use MCT to explain it. That is a judgment about
+hierarchy, not a defect, and it is not mine to take unilaterally.
+
+## 2026-09-25 — Audit remediation, TIER B (the tier that was corrupting the Record)
+
+`SNAPSHOT_VERSION` 11 → 12, `BENCHMARK_VERSION` 3 → 4, `benchmarks.yaml` 13 → 14,
+`vocabulary.yaml` 10 → 11, `derived_measures.yaml` 6 → 7. Full sweep 29 green /
+0 red. Plan: `velvety-noodling-gray.md`.
+
+Tier A was invisible plumbing; every item here changes a number, a word or a
+routing edge a desk reads, so each changes what gets written to `record.db`. The
+gate was the next paid stage-3 run, not calendar time.
+
+### Step 0 — re-verification, because two of this audit's findings already failed it
+
+M2's mechanism and M9 did not survive re-verification in September, so every
+finding was re-checked against data before being acted on.
+
+- **M1 (V/U) — confirmed, and sharper than the audit stated.** 09-03 paired
+  JTSJOL Jul 7,271 with UNEMPLOY **Jul** 6,916 → 1.0513. 09-07 paired the same
+  JTSJOL with UNEMPLOY **Aug** 7,031 → 1.0341. The legs were aligned one week and
+  ragged the next, so the recorded fall is a **pure artefact — the aligned ratio
+  did not move at all.** Not an "inverted sign". Also confirmed `TARIFF_RATE`'s
+  note was BACKWARDS: its legs are 2026-07-31 and 2026-07-01, both July, while
+  the note claimed RAGGED.
+- **M4 (TCU) — confirmed hard.** Under `kind: neutral` at 79.5 with the generic
+  `pp` ladder, **83.0% of post-2008 observations fall in `far_below`** and 93.3%
+  in the bottom two slots (n=224).
+- **M8 (median CPI) — confirmed.** Mean-to-mean change sd 0.375 vs 0.604 raw,
+  median |change| 0.378 vs 0.617. The live series makes the case better than the
+  audit did: the **6-month change flips sign**, raw −0.24pp (falling) against
+  smoothed +0.15pp (rising).
+- **M11 — confirmed EXACTLY**, traced across all saved runs. `MORTGAGE30US` 6.66
+  (p88.3, "high") → **6.71** (p90.0, "very high") on a **5bp** move;
+  `BAMLC0A0CM` 0.79 (p20.0, "narrow") → **0.81** (p30.0, "around historical
+  norms") on **2bp**. That same 09-03 run reported BAMLC0A0CM's change as
+  **`flat`**, because 2bp is inside its own 2.0bp deadband — the contradiction is
+  observable in a single row. `JTSQUR` is worse than either finding described:
+  2.0 → 1.9 moved it **20 percentile points** (50.0 → 30.0) and it kept the word
+  "around balance" only because 30.0 lands exactly on the boundary.
+- **M10(a) — confirmed, after nearly concluding the opposite.** This week ICSA
+  (5.5) and IURSA (7.3) agree, which almost settled it as immaterial. Tested
+  historically instead: the two **disagree on the SLOT in 34.6% of weeks** since
+  1996 (n=1602, mean gap 9.0 percentile points, max 64.9), systematically with
+  the count reading higher — 1996 gave ICSA `at` (46.3) against IURSA
+  `far_below` (9.3). This week's agreement is the coincidence, not the rule.
+- **M10(b) — PARTIALLY confirmed, and the plan overstated it.** The plan said the
+  2020 spike "compresses every other observation toward the bottom". Measured,
+  dropping 2020-21 shifts ranks by **−1.4 to +4.3 percentile points** across the
+  book, and moves IURSA's own reading only 2.5 → 2.7. The asymmetry with the
+  change bands is real and worth closing; the distortion is not large. Recorded
+  rather than quietly dropped, per the M2/M9 precedent.
+
+### M12 became an invariant over KINDS, not a blocklist
+
+The first design listed "absolute tables" and banned `percentile` from them. That
+hard-codes one offending kind — and the **`rolling` kind added by M4 in the same
+change would have walked straight past it**, passing the check while TCU printed
+capacity verdicts off a trailing mean. It did, in drafting.
+
+Now: `KIND_REFERENCE` marks each kind `external` or `distributional`;
+`vocabulary.yaml`'s `theme_claims` marks each table `verdict` or `position`; the
+self-test refuses the cross, with **totality on both sides** so an unclassified
+kind or table fails. Five negative probes, each seen to fail before reverting,
+including classing `utilisation` as a verdict while TCU is `rolling` — the M4
+catch, which is the whole point.
+
+Sweeping all 22 tables (not just `labour_demand`) found:
+
+- `labour_demand` is the only LIVE violation — the audit was right and complete.
+- **`utilisation` was internally inconsistent**: `at` was a position phrase
+  ("around its long-run average") while the tails were verdicts ("substantial
+  spare capacity"). The plan's M4 fix only reworded the `at`, which would have
+  left the capacity verdict firing off a rolling mean. Whole table reworded.
+- **`policy_path`'s only member is derived** (`FRONT_END_SPREAD`), so a check
+  built over `benchmarks.yaml` alone sees an empty table and passes vacuously.
+- `expectations` and `nominal_yield` are entirely `kind: none`, so their verdict
+  phrasing is inert today. Left as written and classified honestly — the
+  invariant now fires the moment anyone gives one a benchmark, which is better
+  than rewording them.
+
+**`breadth` was NOT reworded, against the plan.** The plan said to change the
+tails to "narrower/broader than usual" for unambiguity. The controlled vocabulary
+is one of the four one-way doors, and "very narrow"/"narrow" are already
+unambiguous dispersion words that classify cleanly as `position`. Changing words
+that are not wrong costs comparability for nothing. The audit's disagreement
+about `breadth` being an absolute table stands recorded and overruled.
+
+### M11 lost its threshold entirely, on review
+
+The plan proposed a `near_edge` flag fired by a fraction of band width. That was
+wrong, and the user caught it: band widths encode ECONOMIC salience while flip
+risk is STATISTICAL volatility, and their ratio varies enormously across 56
+measures, so one global fraction over-flags slow series and under-flags fast
+ones. The measured per-measure alternative (`deadband`) is better but is
+calibrated on each row's RENDER horizon, not the run cadence, and `HOUST`'s
+already exceeds its own median move so it would flag near-permanently.
+
+The threshold was then dropped altogether. The defect is not that the word is
+wrong — it is that **the word is more certain than the number behind it**,
+because `_band` computes the distance to the edge and discards it before anything
+downstream can see it. Rendering the distance repairs that exactly, with zero
+free parameters. Measured at the time: **three of eighteen percentile measures
+were sitting at distance exactly ZERO from an edge.**
+
+**Hysteresis was considered and forbidden.** It is the obvious borrowing from
+signal processing, and it makes the current word a function of the PREVIOUS word
+— so a Record entry could no longer be reproduced from the data behind it, and
+`_position` would have to read prior state, which is the anchoring the design
+forbids everywhere else. The precedent for what was built is a credit rating plus
+a separate outlook flag, never a path-dependent rating.
+
+### One fault wearing three costumes
+
+M8, M10(b) and M11(a) turned out to be the same defect: **the level half and the
+change half of one row calibrated against different standards.** A smoothed level
+with an unsmoothed change; change bands excluding 2020-21 beside a percentile
+that cannot; a level word flipping on a move inside its own change deadband. Each
+was individually plausible, which is why three separate audits found them
+separately. Worth looking for directly next time.
+
+### Smaller findings
+
+- **`inputs` reached no consumer at all.** `compute_derived` wrote it and
+  `resolve_level` never copied it, so no render could show it. That is why V/U's
+  ragged pairing was invisible for weeks. Now `inputs` + `input_dates` both ride
+  the level row and render as "computed from: JTSJOL 2026-07-01, UNEMPLOY
+  2026-07-01 (both legs the same month)".
+- **`pp_utilisation` had to be added to `_unit_family`'s exact-match tuple.**
+  Without it the family falls through to `index`, which HAS a ladder, so TCU
+  would have been silently placed on another measure's yardstick — exactly the
+  failure that tuple's own comment warns about.
+- **`benchmarks._check` used a BITWISE `&=` on a non-bool.** A check returning a
+  truthy even int (`n_observations`) zeroed the accumulator, so every assertion
+  printed PASS and the run still reported SOME FAILED. Fixed there; three modules
+  already used `bool(ok)`, so someone hit this before. **~25 other modules still
+  carry the latent pattern** — it can only cause spurious failures, never a false
+  pass, so it is recorded in TODO rather than swept mid-change.
+- **`model_sandbox` makes REAL PAID API CALLS when run bare**, and an early
+  version of the sweep script invoked it without `--self-test`. It died in
+  `_theme_setup` on the snapshot version gate before reaching the first model
+  call, so nothing was spent — but that was the version gate, not caution. The
+  sweep now invokes all five flag-requiring modules explicitly.
+
+### Deliberately NOT done
+
+- **`exclude` applied only to `IURSA`.** Sweeping it across the config would flip
+  `WEI` from `above` to `far_above` (88.7 → 93.0) — a Record-affecting change on a
+  measure the audit never raised. Left as a decision, not a side effect.
+- **M6 built nothing**, as planned. `check_impulse_axis`'s docstring and the
+  module enumeration now say it guarantees the number cited is OF THE RIGHT KIND,
+  never that it SUPPORTS the claim. A support check needs a per-measure direction
+  mapping; `economist-data.md` forbids one. Stated limit, not an oversight.
+- **`pp_rstar` was NOT widened to ±1.0**, per re-verification: the band flipped
+  nothing, and at ±1.0 both weeks would read "around neutral", discarding a
+  correct call.
+
+## 2026-09-26 — Audit tier C: four one-way doors, and what measuring them changed
+
+`themes.yaml` 3 → 4, `benchmarks.yaml` 14 → 15. No `SNAPSHOT_VERSION` bump, no
+`INTERPRETATIONS_VERSION` bump, **no Record migration**. Plan:
+`velvety-noodling-gray.md`.
+
+Tier C is not an implementation pass — it is the sitting `TODO.md` asks for,
+where doors that get monotonically more expensive per edition are decided while
+the Record holds **two editions and 22 read-events**. Three of the four are
+small edits. The work was the deciding, and the deciding was done on the two
+editions rather than on the audit's description of them.
+
+**Every one of the four moved once measured, and two moved a lot.**
+
+### M3 — the slot was a stock in its description and a flow in practice
+
+`trade_restriction` carries `announced_policy` beside `state` because announced
+and realised restriction are different objects. Nothing said over what PERIOD
+the announced reading is taken, and the three places describing it disagreed:
+the slot description said **stock** ("has been ANNOUNCED, whether or not it has
+reached the customs data"), the brief's payoff sentence required a **stock**
+("substantial announced restriction beside no material realised restriction …
+is a transmission lag"), and the desk read a **flow**.
+
+The desk settles it in its own prose, unprompted, in both editions:
+
+| Edition | `state` | `announced_policy` | the desk's own words |
+|---|---|---|---|
+| 08-30 | `substantial_restriction` | `modest_announced` | "the **fresh** announcements are narrower than the realised regime" |
+| 09-07 | `substantial_restriction` | `none_announced` | "the absence of any dated, scoped tariff announcement **in this window**" |
+
+And a stock reading is **arithmetically incoherent on both weeks**: realised
+restriction cannot exceed what was ever announced, yet `substantial` realised
+sat beside `modest` and then `none` announced. That is not a close call.
+
+**The desk is structurally incapable of reading a stock.** Its evidence is one
+news window and `query.py` forbids any theme prompt from reading the Record, so
+nothing carries an April announcement into September. It was being asked for a
+quantity it cannot observe.
+
+`announced_policy` is material, so 09-07's `modest_announced -> none_announced`
+was written as a CHANGED read. Rendered to a human that says announced trade
+restriction collapsed. What happened is that no tariff was announced in seven
+days. **Worse: a flow reading makes a frozen state slot a function of the news
+retrieval window, which is a BigQuery cost decision** — `CLAUDE.md`'s "THREE
+WINDOWS, never one constant" failure, arriving through a state enum.
+
+Fixed the way the architecture already divides the work: **flow at the desk,
+stock in the render.** Slots renamed `liberalising_new` /
+`no_new_announcements` / `modest_new` / `substantial_new` / `cant_tell`, because
+`none_announced` renders to a human as "nothing is announced" and the names are
+the interface. Description and brief rewritten to name the window and to say
+that a quiet window is not a withdrawal — only the realised leg or an explicit
+rollback can establish that. The accumulated stock is reconstructed across
+editions in the render, where history lives.
+
+**Two stored state rows now carry retired slot names and were NOT migrated.**
+The words meant something different; rewriting them would assert a read nobody
+made. `_slot_warnings` names them on re-ingest — verified, one warning per
+edition — so the discontinuity is visible rather than merely known.
+
+### M7 — the impulse pair had no scope, on three axes at once
+
+`growth_impulse` / `inflation_impulse` ask "which way is the supplied evidence
+pushing". Three things that sentence never said, all three load-bearing in the
+two editions:
+
+- **Level or change.** `inflation` stated `inflation_impulse: positive` in BOTH
+  editions while **every** on-axis `change`-role number it cited was *falling*
+  (`MEDCPIM158SFRBCLE`, `CORESTICKM159SFRBATL`). Either the field means "the
+  level is elevated" — and duplicates the state while contradicting `direction`
+  — or "prices are accelerating", and the read contradicts its own citations.
+- **Realised or expected.** `expectations` grounded its impulse on breakevens
+  and Michigan and flipped `positive -> negative` while `inflation`'s realised
+  reading held `positive`. **One column, two objects.** The synthesis is
+  required to name contradictions; that one is an artefact of the column.
+- **Horizon.** `growth` grounded `positive` on weekly series, `inflation` on
+  3-month means. Same token, different objects.
+
+Nothing caught it because every control around the impulse is about **kind** —
+`NUMERIC_ROLES` refuses text, `check_impulse_axis` refuses the wrong axis,
+`_impulses_rest_on_a_number` refuses a mechanism. **No control asks what the
+field MEANS**, because its meaning lived in one sentence of prose that nothing
+validated.
+
+Level and horizon are fixed in `Field(description=...)`, which reaches the model
+and is not a shape change, and mirrored into the three base briefs. Realised vs
+expected is fixed in config: **`T5YIE`, `T10YIE`, `T5YIFR` and `MICH` move to
+`axis: neither`.**
+
+That is an application of the existing rule, not a reversal. The header stated
+*"It grounds an axis only if it MEASURES that axis"* and then listed breakevens
+as `inflation` one line later. A breakeven does not measure inflation —
+`T5YIE`'s own note has said so since v10, and the `expectations` brief says it
+in its own words.
+
+**The axis change flips ZERO of the 14 stated impulses on the two editions**,
+and that is recorded rather than glossed. It flips nothing because
+`expectations` cited `PCEPILFE` and `CPIAUCSL` alongside the breakevens in both
+weeks, so the gate always had a realised ref to discharge it. What the change
+buys is structural and was demonstrated directly: the same citation list
+restricted to breakevens and Michigan **passed** `check_impulse_axis` under the
+old map and returns `off_axis_impulse` under the new one. Preventive, like tier
+B's M12 invariant, and honest about having changed no recorded outcome.
+
+### M6 — the standing decision was SUPERSEDED, on measurement
+
+`DEVLOG.md` 09-18 said of the `impulse_opposes_citation` review flag: *"Ship
+this independently. It does not prejudge the redesign."* `TODO.md` Parked still
+said "ship the flag first, then count". Tier B's item 8 deliberately built only
+the documentation correction. **Nobody had run the proposed rule against real
+editions.** Running it changes the answer:
+
+| Read | Impulse | on-axis `change` refs | fires | correct? |
+|---|---|---|---|---|
+| `trade_restriction` 09-07 | growth `negative` | `BOPGIMP` rising | **yes** | yes — the designed catch |
+| `inflation` 08-30 | inflation `positive` | both falling | **yes** | unknowable until M7(a) |
+| `inflation` 09-07 | inflation `positive` | both falling | **yes** | unknowable until M7(a) |
+| `growth` 09-07 | growth `positive` | WEI up, NEWORDER up, ICSA down | no | right answer, wrong reason |
+
+Two things the audit could not have seen. **The rule is uninterpretable until
+M7(a) lands**: if the impulse is a change claim the two `inflation` fires are
+true positives and the desk has misread the field twice; if it is a level claim
+they are false positives on a correct read. Same flag, same data, opposite
+verdicts.
+
+**And the rule smuggles in the sign table it claims to avoid.** "Moves against
+the impulse" presumes *rising means positive*, false for `UNRATE`, `ICSA`,
+`CCSA` and `IURSA`. The `growth` row passes only because two rising refs outvote
+a falling `ICSA` that was in fact SUPPORTING the call — the right answer for the
+wrong reason. That is the `invert` flag arriving implicitly and uniformly wrong
+rather than explicitly and occasionally wrong, which is worse because nothing
+names it.
+
+So the flag is deferred by exactly one tier, to immediately after M7 lands, and
+`economist-data.md` now closes the sign-table question **including its implicit
+spelling**. `Evidence.supports` stays parked with the full-text item; n is still
+1. Recorded as a supersession rather than a quiet drop, because a reversed
+decision that is not written down is how a project re-litigates the same
+question a fourth time.
+
+### E9 — the audit's fix would have weakened the guard it was protecting
+
+`read_events.as_of` is written from `editions.as_of` for every read in an
+edition, so it is a pure denormalised copy — and it was the **partition and
+order key of the `LAG` that derives `unchanged`**, the one derivation the Record
+exists for. Nothing constrains the two to agree.
+
+**But E9 as written cannot be implemented.** Dropping the column needs `ALTER
+TABLE ... DROP COLUMN`, which `store.mutation_offenders` forbids on purpose and
+`__main__` asserts against with an exact one-item exemption list. Satisfying the
+finding literally means weakening the Record's own append-only guard in order to
+delete a redundancy. That is the finding, and it is a strictly worse trade.
+
+Closed the other way: **derive and assert.** `_SCORED` already joined
+`editions`, so `d.as_of AS edition_as_of` costs nothing and both `LAG` windows
+now order on it. The column stays, vestigial, read by nobody.
+`query.as_of_divergences` is the invariant, asserted on the fixture record and
+on both real editions (empty).
+
+**The probe is the part worth keeping.** A record is built by hand with the two
+columns in OPPOSITE orders — which `ingest_file` cannot produce — so the test
+exercises the ordering directly rather than testing that ingest is well behaved.
+Reverting the `LAG` to the copy makes it fail with `{2: 'read', 1: 'unchanged'}`:
+the old code called the FIRST edition unchanged. Seen to fail, then restored.
+
+### Found while verifying, recorded and NOT folded in
+
+- **`axis` reaches the evaluator and never the render.** Nothing in `prompt.py`
+  prints it, so a desk learns the axis rule only from the impulse field
+  descriptions. That is defensible design — a brief carries method, not
+  prohibitions — but it means an axis retag changes what PASSES afterwards, not
+  what a desk cites. It also means M7(b)'s config half is invisible to the desk
+  and the description half is doing all the work in front of it. Milder cousin of
+  the config-reaches-no-consumer class, since `axis` does reach a consumer.
+- **`_impulse_signature` discards `steady`.** It counts a read only when BOTH
+  impulses are in `("positive", "negative")`, so "both steady" — real
+  information about the signature — is dropped. Traced over the two editions,
+  the AD/AS prior handed to `supply_vs_demand` was **absent on 08-30** (all three
+  parents dropped) and **rested on a single desk on 09-07** (`inflation`'s own
+  pair). The cross-desk signature has never once been computed from more than
+  one desk. A defect in the prior, not in the impulse; folding it in here would
+  repeat the mistake tier B nearly made with `breadth`.
+- **My own plan predicted a failure that did not occur.** It said
+  `schema.py`'s `Pair` assertions "name the old slots literally and will fail
+  until updated". They name a hand-built fixture that merely shared the word
+  `none_announced`; the block is self-contained and would have passed untouched.
+  Updated anyway to mirror the real enum, since a fixture that half-mirrors a
+  retired name is worse than one that mirrors the live one.
+
+## 2026-10-22 — The render's cheap test, run at last: the fusion pays, and the headline claim is blocked
+
+`TODO.md` item 3 has said since 08-20 to *"hand-fuse a real run and see whether
+the fusion contains anything not already in the parts"* before building the
+render. That test had never been run. It cost nothing to run — both saved
+interpretation siblings are still on-contract (`interpretations_version` 2), and
+only the SNAPSHOTS are version-gated out — so the question was never money, it
+was that nobody asked it.
+
+Method: a throwaway script fusing `run_20260907T184747Z_interpretations.json`
+with `query.current_reads` and `query.theme_history`, emitting the three
+specified sections plus an attempted announced-stock accumulation. Deliberately
+NOT in the project tree: no version gate, no assertions, no self-test, so it has
+none of the properties a module here needs. The script is gone; the findings are
+these. Re-deriving it is ~200 lines.
+
+**The answer to the question asked is YES** — four things are visible only in the
+fusion. That settles the build decision: the render is not a formatting layer
+over the interpretations.
+
+### What only the fusion shows
+
+**1. The week-over-week story is carried almost entirely by the impulse pair.**
+Tallying the fields behind the 7 material moves of 2026-09-07:
+
+| Field | Moves |
+|---|---|
+| `growth_impulse` | **5** |
+| `inflation_impulse` | 2 |
+| `state` | 2 |
+| `announced_policy` | 1 |
+| `importance` | 1 |
+
+So "what changed this week" is mostly the ONE field whose meaning was undefined
+until 2026-09-26 — after both these editions were written. The product's change
+section rests on its least-specified field, which is a reason to treat
+`impulse_opposes_citation` as due rather than merely available.
+
+**2. `growth` and `labour` both moved `steady -> positive` on `growth_impulse` in
+the same week**, independently, and both cite `WEI`. Corroboration or
+common-mode variance, and the render as drafted cannot distinguish them. The
+synthesis is required to name shared sources; the CHANGE section has no
+equivalent rule, and this is the case that argues for one.
+
+**3. The M7 contradiction renders as an economic finding.** `expectations`
+flipped `positive -> negative` on `inflation_impulse` while `inflation` held
+`positive`. Under v15 those are different axes, so a reader of this page is told
+realised and expected inflation diverged, when what happened is that one column
+held two objects. The edition predates the fix and the render would have
+published the artefact. Nothing is wrong with the stored read; the render must
+not narrate a diff whose fields have since been re-scoped.
+
+**4. The synthesiser reads `unchanged` while 7 of its 10 parents moved.** Its own
+material fields did not budge. Thinness is the design and this is not a defect,
+but "nothing changed" printed above a page where most desks moved is the first
+thing a reader will query, so the render has to say which it means.
+
+Two supporting measurements, both confirming known findings rather than new ones:
+**only `inflation` yields an AD/AS signature at all** (its pair is the sole
+same-or-opposite-sign pair in the edition), re-confirming that the prior rested
+on a single desk; and the pipeline flags do not discriminate —
+`benchmark_absent` on 7 of 11 themes, `stale_print` on 6, `revision_sensitive`
+on 2 — so rendering them per row is close to noise.
+
+### The blocker: the headline claim cannot be rendered yet
+
+**`announced_policy` cannot be accumulated from the current Record at all.** Both
+stored editions carry slots retired on 2026-09-26 — `modest_announced` (08-30)
+and `none_announced` (09-07) — from when the field was a STOCK. Those words
+asserted a running total. The new slots are a per-window FLOW. Mapping one onto
+the other would assert a read nobody made, which is the same reason the two rows
+were not migrated in the first place.
+
+So the render requirement added on 09-26 — rebuild the announced stock, because
+no desk may — is **unsatisfiable until two post-v4 editions exist**, and the
+probe refuses the accumulation rather than fudging it.
+
+This is the cost of the M3 door, arriving one tier later and in a place the
+decision did not look: the tier-C note said two stored rows were orphaned and
+`_slot_warnings` would name them. True, and the consequence not drawn at the time
+is that **the product's named headline claim is dark until the Record refills.**
+Nothing about the decision changes — a stock the desk cannot observe was
+incoherent either way — but it is an argument for the next paid run being sooner
+rather than later, and for a reason that has nothing to do with wanting to see
+the output: the Record needs to start accumulating flow.
+
+### The two cutoff gaps, now measured rather than estimated
+
+`TODO.md` has carried these since 09-07 with figures from a different edition.
+Re-measured on 09-07's own data:
+
+- **The freshness span is ~4 months**, oldest binding input 2026-04-01, newest
+  2026-08-28, 9 of 11 themes dated. A single stated cutoff would be wrong or
+  useless. (The standing note said "six of eleven themes read five months
+  stale"; on this edition it is the span that is four months, so the figure is
+  restated rather than carried.)
+- **`supply_vs_demand` and `synthesis` carry no `data_as_of` at all** — they cite
+  only upstream reads, so no cutoff is computable for them by construction, not
+  by accident. Propagation from cited parents is the only fix; a range does not
+  help a theme with no dates.
+
+### What the probe did NOT establish
+
+The no-remote-resources scan came back clean and **that proves nothing**: the
+draft renders no evidence urls at all, because it prints refs and roles rather
+than resolved citations. The assertion has to run over output that carries
+`read_evidence.url`/`.title`, which arrive from GDELT and article extraction.
+Recorded because a clean scan over the wrong surface is exactly the kind of
+result that gets mistaken for a passing check.

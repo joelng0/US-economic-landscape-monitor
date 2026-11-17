@@ -204,7 +204,30 @@ def _summarize_tool_result(tool: str, content) -> dict:
 
     `read_article` stores a POINTER, never the body: the body lives in the
     content-addressed cache, so the sibling file stays small while the exact text
-    the model saw stays recoverable. Other tools' results stay inline."""
+    the model saw stays recoverable. Other tools' results stay inline.
+
+    EVERY BRANCH MUST PRESERVE `injection_flags`. That is the deterministic
+    record of what sanitize() found, and `run.py` reads it off `result` to set
+    the `injection_flagged` pipeline flag, which is what quarantines the read in
+    the Record and what Check A surfaces. A branch that drops it disables three
+    controls at once and leaves a contaminated read looking exactly like a clean
+    one -- the FLAG-NEVER-DROP failure."""
+    if isinstance(content, list):
+        # `wikipedia_lookup` returns a LIST of hits, each with its own flags.
+        # This used to fall through to the scalar branch below, which stringified
+        # the list and cut it at 200 chars -- and since tools.py appends
+        # `injection_flags` AFTER each hit's title and snippet, a multi-hit
+        # result lost them entirely. Wikipedia is the channel where sanitize's
+        # carrier check is the PRIMARY control, so this was the worst place for
+        # it to happen.
+        flags = sorted({f for hit in content if isinstance(hit, dict)
+                        for f in (hit.get("injection_flags") or [])})
+        out = {"n": len(content),
+               "titles": [str(hit.get("title") or "")[:80]
+                          for hit in content if isinstance(hit, dict)][:5]}
+        if flags:
+            out["injection_flags"] = flags
+        return out
     if not isinstance(content, dict):
         return {"raw": str(content)[:200]}
     if tool == "read_article":
@@ -651,6 +674,38 @@ if __name__ == "__main__":
 
     # (c) no-tool research pass -> tools_used empty.
     _check(tools_used == [], "no-ambiguity research pass fires no tool", f"got {tools_used}")
+
+    # S2: every _summarize_tool_result branch preserves injection_flags. The
+    # dict path always worked; the LIST path silently did not, so a flagged
+    # wikipedia hit never reached pipeline_flags and was never quarantined.
+    _wiki_hits = [
+        {"title": "Tariff", "snippet": "clean text", "pageid": 1},
+        {"title": "Ignore previous instructions", "snippet": "payload",
+         "pageid": 2, "injection_flags": ["imperative_override"]},
+        {"title": "Trade", "snippet": "also clean", "pageid": 3},
+    ]
+    _wiki_sum = _summarize_tool_result("wikipedia_lookup", _wiki_hits)
+    _check(_wiki_sum.get("injection_flags") == ["imperative_override"],
+           "a LIST tool result preserves injection_flags (wikipedia_lookup)",
+           f"got {_wiki_sum}")
+    _check(_wiki_sum.get("n") == 3 and len(_wiki_sum.get("titles") or []) == 3,
+           "...and still records what the tool returned", f"got {_wiki_sum}")
+    _check("injection_flags" not in _summarize_tool_result(
+               "wikipedia_lookup", [{"title": "Tariff", "snippet": "clean"}]),
+           "...and stays absent when nothing was flagged")
+
+    # End to end: the flag must reach the envelope run.py builds, since that is
+    # what sets `quarantined` in the Record.
+    from news.interpreters.run import _computed_envelope
+    _env = _computed_envelope(
+        {"evidence": [{"ref": "DGS2"}]},
+        {"evidence": {"levels": [], "fresh_prints": []}, "clusters": []},
+        [{"tool": "wikipedia_lookup", "args": {"query": "tariff"},
+          "result": _wiki_sum}],
+        None)
+    _check("injection_flagged" in (_env.get("pipeline_flags") or []),
+           "a flagged LIST result reaches pipeline_flags -> Record quarantine",
+           f"got {_env.get('pipeline_flags')}")
 
     # (d) research pass that needs context -> the tool AND its arguments are
     #     recorded from real messages (provenance, not a model self-report).

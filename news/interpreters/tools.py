@@ -174,7 +174,15 @@ def extended_history(ctx: RunContext[InterpreterDeps], ref: str, lookback_days: 
 
     # A model cannot tell "flat for a decade" from "we only kept two years", so
     # the shortfall is stated -- the same discipline as read_article's truncation.
-    available = _available_days(history)
+    #
+    # Prefer the window retrieval ACTUALLY REQUESTED over the span between the
+    # first and last observations. They differ by up to one observation interval,
+    # which is nothing on a daily series and a full month on a monthly one -- so
+    # the span-based test called a monthly series truncated at exactly the window
+    # we retain, and a hedge that fires every time stops carrying information.
+    # Price entries have no stamp, so the span remains the fallback.
+    window = entry.get("history_window_days")
+    available = window if isinstance(window, int) else _available_days(history)
     if available is not None and available < lookback_days:
         out["requested_days"] = lookback_days
         out["available_days"] = available
@@ -309,6 +317,36 @@ def _run_selftest() -> bool:
     _check("3650" in note and "728" in note,
            "...with a note naming BOTH counts, not just a boolean the model may ignore",
            f"got {note!r}")
+
+    # --- the RETAINED WINDOW is stated by retrieval, not inferred from the rows.
+    # A monthly series' first print lands up to a month inside its own window, so
+    # the span between observations understates what was fetched -- which called
+    # PAYEMS truncated at exactly the 1460 days we keep for it. A hedge that
+    # fires on every call stops carrying information, so this is not cosmetic.
+    m_start = date(2022, 9, 1)
+    monthly = [[(m_start + timedelta(days=30 * i)).isoformat(), 150000.0 + i * 100]
+               for i in range(48)]
+    fred_entry = {"id": "PAYEMS_X", "freq": "monthly",
+                  "history": monthly, "history_window_days": 1460}
+
+    def _fdeps():
+        return SimpleNamespace(price_by_ticker={}, data={"g": [fred_entry]},
+                               article_index={}, tool_calls={})
+
+    _check(_available_days(monthly) < 1460,
+           "the observation SPAN is shorter than the fetched window -- the "
+           "condition that produced the false positive",
+           f"span {_available_days(monthly)}")
+    at_window = extended_history(SimpleNamespace(deps=_fdeps()), "PAYEMS_X",
+                                 lookback_days=1460)
+    _check("truncated" not in at_window,
+           "asking for EXACTLY the retained window is not truncated, even though "
+           "the first observation sits a month inside it", f"got {at_window}")
+    over = extended_history(SimpleNamespace(deps=_fdeps()), "PAYEMS_X",
+                            lookback_days=3650)
+    _check(over.get("truncated") is True and over.get("available_days") == 1460,
+           "...while a genuine overreach reports the WINDOW RETRIEVAL ASKED FOR, "
+           "not the narrower span between prints", f"got {over}")
 
     # The budget still REFUSES rather than raising, unchanged by the above.
     deps = _deps()

@@ -24,7 +24,7 @@ appear in root `CLAUDE.md` on purpose — they must survive compaction.
     being buried in the render. **Admission requires a specific factual question
     with an anchor.** *"Is policy appropriate?"* is the standing refusal — it
     looks cross-cutting but is a normative judgment edging into forecasting.
-  - **Synthesis** runs last, over all nine reads. It restates the picture in the
+  - **Synthesis** runs last, over all ten reads. It restates the picture in the
     themes' own controlled vocabulary, names contradictions and leaves them
     unresolved, says whether the picture is coherent, and traces every statement
     to a theme read. It **adds no claim a theme did not make, does not rank
@@ -156,6 +156,17 @@ fixed before they diverge. Full reasoning: `docs/product-1-landscape-monitor.md`
   *"TARIFF_RATE is 7.65%, therefore inflation is up"* passes the numeric rule
   while being pure remembered theory. **The labour market is `growth`, not both**
   — tight labour → wages → inflation is a mechanism, and mechanisms go in `read`.
+  **EXPECTATIONS ARE `neither` TOO** (v15): a breakeven measures what someone
+  will pay for protection, not the price level, so it grounds a claim about
+  expectations — which is `expectations`' state slot and its whole job.
+- **THE IMPULSE IS A CHANGE, NOT A LEVEL, over the horizon the cited change lines
+  name.** The field said only "which way is the evidence pushing", so a desk
+  could read it as either and nothing could check which: `inflation` emitted
+  `positive` in both recorded editions while every momentum number it cited was
+  FALLING. Where a level sits belongs in `state` and in `read`. `steady` is a
+  DIRECTION (looked, not moving); `cant_tell` is the abstention. All of this
+  lives in `Field(description=...)`, because that is the only text the model
+  sees. DEVLOG 2026-09-26.
 - **`unchanged` IS NOT IN `ModelStatus`, and never will be.** It compares against
   a stored prior, so only the Record can set it, and showing a desk last week's
   read would anchor this week's. Reserved in `RecordStatus` because adding a

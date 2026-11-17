@@ -24,12 +24,14 @@ from pathlib import Path
 
 import yaml
 
+from news.redaction import redact
 from news.processing.dedup import phase_profile, reset_phase_profile
 from news.processing.join import build_snapshot
 from news.processing.scoring import DEFAULT_EVENT_WINDOW, annotate_snapshot
 from news.sources.bq_ledger import format_rolling_total
 from news.sources.cbank_rss import fetch_cbank_updates
-from news.sources.fred import (count_skipped_series, fetch_fred_snapshot,
+from news.sources.fred import (FREQ_MISMATCH_KEY, count_freq_mismatches,
+                               count_skipped_series, fetch_fred_snapshot,
                                fetch_release_calendar, load_series_config)
 from news.sources.gdelt import fetch_gdelt_articles
 from news.sources.market import fetch_market_snapshot
@@ -115,12 +117,17 @@ def _safe_call(label, fn, *args, **kwargs):
     """(result, None) on success, or (None, "ExcType: msg") on any exception,
     timed under `label`, so one leg's failure does not abort the others. GDELT
     does NOT go through this -- its combined-query failure is fatal by
-    convention -- so it is timed with _leg_timer directly."""
+    convention -- so it is timed with _leg_timer directly.
+
+    The message is REDACTED because it is persisted: it lands in
+    `snapshot["errors"]`, and a library that embeds a credential in an exception
+    would otherwise write it to disk. `fred.py` scrubs its own keyed calls at
+    source; this is the backstop for every leg that has not thought about it."""
     with _leg_timer(label):
         try:
             return fn(*args, **kwargs), None
         except Exception as exc:  # noqa: BLE001 - one leg's failure must not sink the others
-            return None, f"{type(exc).__name__}: {exc}"
+            return None, redact(f"{type(exc).__name__}: {exc}")
 
 
 def _print_leg_profile() -> None:
@@ -159,6 +166,35 @@ def _print_phase_profile() -> None:
 # not wire a reader in on the assumption it was forgotten -- see TODO Parked,
 # "Vintage-aware fetch".
 VINTAGE_SOURCES = ("nyfed_nowcast", "cleveland_inflation_nowcast")
+
+
+# The benchmark cache is refreshed on its OWN manual cadence -- a benchmark that
+# drifted week to week would make this week's "elevated" incomparable with last
+# week's, which is the only reason to have one. `built_at` was already stamped
+# and nothing surfaced it, so "refresh occasionally" was a rule with no reminder
+# attached. This prints every run, which is where a weekly habit is formed.
+#
+# IT READS THE JSON DIRECTLY, not through load_benchmark_cache, which RAISES on a
+# version mismatch. A reminder that can kill the Friday run is worse than no
+# reminder, so every failure degrades to a line saying what it could not read.
+def format_benchmark_cache_age(path: Path | None = None) -> str:
+    from news.processing.benchmarks import CACHE_PATH
+
+    path = CACHE_PATH if path is None else path
+    refresh = "[run] rebuild: python -m news.processing.benchmarks --refresh"
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            built_at = json.load(f).get("built_at")
+        stamp = datetime.strptime(built_at, "%Y-%m-%dT%H:%M:%SZ").replace(
+            tzinfo=timezone.utc)
+    except FileNotFoundError:
+        return f"[run] benchmarks: NO CACHE at {path.name}\n{refresh}"
+    except Exception as exc:  # noqa: BLE001 - a reminder must never sink a run
+        return (f"[run] benchmarks: cache age unreadable "
+                f"({type(exc).__name__})\n{refresh}")
+    days = (datetime.now(timezone.utc) - stamp).days
+    return (f"[run] benchmarks: cache built {stamp.date()} ({days} days ago) "
+            f"-- refresh occasionally\n{refresh}")
 
 
 def _fetch_published_leg() -> list[dict]:
@@ -210,7 +246,8 @@ def run_full_snapshot(taxonomy: dict) -> dict:
             release_ids = [s["id"] for s in load_series_config().get("releases", [])]
             release_calendar = fetch_release_calendar(release_ids)
         except Exception as exc:  # noqa: BLE001 - the forward calendar is a nice-to-have, not fatal
-            print(f"[run] release calendar failed: {type(exc).__name__}: {exc}")
+            print("[run] release calendar failed: "
+                  + redact(f"{type(exc).__name__}: {exc}"))
 
     _print_leg_profile()
 
@@ -223,6 +260,21 @@ def run_full_snapshot(taxonomy: dict) -> dict:
                 f"budget -- their levels are ABSENT from this snapshot")
         fred_error = f"{fred_error}; {note}" if fred_error else note
         print(f"[run] WARNING: {note}")
+
+    # A series contradicting its declared `freq` gets the WRONG history window --
+    # a quarterly series labelled monthly retains a dozen points instead of forty.
+    # WARN, never fail: a publisher changing cadence must not kill a Friday run,
+    # and the levels are unaffected either way.
+    n_freq = count_freq_mismatches(fred_snapshot)
+    if n_freq:
+        offenders = [f"{e['id']} ({e[FREQ_MISMATCH_KEY]})"
+                     for entries in (fred_snapshot or {}).values()
+                     if isinstance(entries, list)
+                     for e in entries if e.get(FREQ_MISMATCH_KEY)]
+        print(f"[run] WARNING: {n_freq} series contradict their declared `freq` "
+              f"in fred_series.yaml -- their retained history is sized wrong:")
+        for line in offenders:
+            print(f"[run]          {line}")
 
     snapshot = build_snapshot(
         bucket_results,
@@ -246,8 +298,9 @@ def run_full_snapshot(taxonomy: dict) -> dict:
     try:
         snapshot = annotate_snapshot(snapshot)
     except Exception as exc:  # noqa: BLE001 - scoring is a best-effort annotation layer
-        snapshot["errors"]["scoring"] = f"{type(exc).__name__}: {exc}"
-        print(f"[run] scoring/annotation failed: {type(exc).__name__}: {exc}")
+        snapshot["errors"]["scoring"] = redact(f"{type(exc).__name__}: {exc}")
+        print("[run] scoring/annotation failed: "
+              + redact(f"{type(exc).__name__}: {exc}"))
 
     return snapshot
 
@@ -334,6 +387,37 @@ def _run_selftest() -> bool:
         globals()["fetch_gdelt_articles"] = real_fetch
         globals()["RUNS_DIR"] = real_runs_dir
         shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    # The benchmark cache-age reminder. What matters is not the wording but that
+    # EVERY path returns a string: a reminder that raises would take the Friday
+    # run with it, which is strictly worse than no reminder.
+    age_dir = Path(tempfile.mkdtemp())
+    try:
+        good = age_dir / "good.json"
+        good.write_text(json.dumps({"built_at": "2026-01-01T00:00:00Z"}),
+                        encoding="utf-8")
+        line = format_benchmark_cache_age(good)
+        _check("2026-01-01" in line and "days ago" in line
+               and "--refresh" in line,
+               "the cache-age reminder prints the build date, the age and the "
+               "refresh command", f"got {line!r}")
+
+        missing = format_benchmark_cache_age(age_dir / "absent.json")
+        _check("NO CACHE" in missing and "--refresh" in missing,
+               "a MISSING cache degrades to a plain message, not an exception",
+               f"got {missing!r}")
+
+        for label, body in (("corrupt", "{not json"),
+                            ("no built_at", "{}"),
+                            ("unparseable built_at", '{"built_at": "last Tuesday"}')):
+            broken = age_dir / "broken.json"
+            broken.write_text(body, encoding="utf-8")
+            out = format_benchmark_cache_age(broken)
+            _check("unreadable" in out and "--refresh" in out,
+                   f"a cache with {label} degrades rather than raising",
+                   f"got {out!r}")
+    finally:
+        shutil.rmtree(age_dir, ignore_errors=True)
 
     print(f"[run self-test] {'ALL PASSED' if passed else 'SOME FAILED'}")
     return passed
@@ -505,7 +589,7 @@ if __name__ == "__main__":
     try:
         snapshot = run_full_snapshot(taxonomy)
     except RuntimeError as e:
-        print(f"[run] fetch failed: {type(e).__name__}: {e}")
+        print("[run] fetch failed: " + redact(f"{type(e).__name__}: {e}"))
         sys.exit(1)
 
     out_path = save_run(snapshot)
@@ -513,3 +597,4 @@ if __name__ == "__main__":
     # The Sandbox quota is otherwise invisible between runs -- no API reports a
     # monthly total. Printing it every run is what makes the raised cap safe.
     print(format_rolling_total())
+    print(format_benchmark_cache_age())

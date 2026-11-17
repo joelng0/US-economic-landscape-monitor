@@ -30,6 +30,16 @@ from sentence_transformers import SentenceTransformer
 from sklearn.neighbors import NearestNeighbors
 
 EMBEDDING_MODEL_NAME = "all-MiniLM-L12-v2"
+# PIN THE WEIGHTS, NOT JUST THE LIBRARY. A Hub model id resolves to whatever
+# `main` points at today, so pinning sentence-transformers in requirements.txt
+# freezes the CODE and leaves the numbers free to move. New weights change the
+# embeddings, hence the clustering, hence which headlines reach which desk --
+# with every version stamp in the project still reading "current". DEFAULT_EPS
+# and the threshold sweep below are calibrated against exactly this commit.
+EMBEDDING_MODEL_REVISION = "a50ef00143b4d5391434df20ae11632588ac25be"
+# The NER weights are pinned in requirements.txt instead: spaCy models install
+# as packages, so the pin is a release wheel URL and `spacy.load` takes the
+# installed package by name with no revision argument to give it.
 NER_MODEL_NAME = "en_core_web_trf"
 NER_ENTITY_LABELS = {"ORG", "GPE", "PERSON"}
 
@@ -131,7 +141,8 @@ def reset_phase_profile() -> None:
 def _get_embedding_model() -> SentenceTransformer:
     global _embedding_model
     if _embedding_model is None:
-        _embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+        _embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME,
+                                              revision=EMBEDDING_MODEL_REVISION)
     return _embedding_model
 
 

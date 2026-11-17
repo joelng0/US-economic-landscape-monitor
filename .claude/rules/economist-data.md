@@ -37,9 +37,21 @@ below were measured or sourced on 2026-08-03 and 2026-08-06 — see `DEVLOG.md`.
   history is fetched, used and **discarded** — never serialised into the snapshot
   — and only the resulting statistic is cached, stamped `BENCHMARK_VERSION`.
   Recompute infrequently: benchmark statistics are near-static, and that
-  stability is a feature, not staleness. A benchmark that shifted every run would
-  make this week's "elevated" incomparable with last week's, which is the
+  stability is a feature, not staleness. A benchmark that shifted every run
+  would make this week's "elevated" incomparable with last week's, which is the
   one-way-door rule above restated as an implementation constraint.
+  **This governs the BENCHMARK path, not the retained snapshot window.** The
+  target is multi-decade DAILY history for a percentile — thousands of rows per
+  series. The snapshot separately retains a per-frequency window sized in
+  OBSERVATIONS (`fred.HISTORY_WINDOW_DAYS`), which reaches 10 years for the
+  quarterly series and is ~40 rows, not thousands. Those two are different
+  mechanisms answering different questions: the benchmark is fixed in config and
+  hands the desk a positional WORD, while `extended_history` is the desk's OWN
+  runtime call returning raw statistics and no vocabulary. Cross them and the
+  coverage used to be exactly inverted — eleven measures (`PAYEMS`, `CPIAUCSL`,
+  `GDPNOW`, `SAHMREALTIME`, `NEWORDER`, `BOPGIMP`, `MICH`, `UNEMPLOY`,
+  `CPILFESL`, `MEDCPIM158SFRBCLE`, `CORESTICKM159SFRBATL`) had NEITHER, which is
+  CONTESTED-IS-NOT-ABSENT below with no way for the desk to answer it.
 - **THREE WINDOWS, never one constant.** News crawl (BigQuery cost and coverage),
   print freshness (the run interval), and event co-occurrence (~3 days, market
   mechanics) are unrelated questions. `DAYS_BACK` once answered all three, which
@@ -91,6 +103,14 @@ below were measured or sourced on 2026-08-03 and 2026-08-06 — see `DEVLOG.md`.
   to pick a partition: `IPMAN`/`IPMINE`/`IPUTIL` is the INDUSTRY cut while
   `IPBUSEQ`/`IPCONGD` is the MARKET-GROUP one — two cuts of the same total, so a
   diffusion over all five double-counts and either alone gives three components.
+  **THE RULE APPLIES INSIDE A PARSER TOO, and that is where it was broken.**
+  `parse_nyfed_mct` summed the publisher's six split columns into a
+  `common_total` and a `sector_specific_total` — the one number the NY Fed
+  declines to form — and rendered them beside a denominator, which the desk (and
+  the author, one page after writing the docstring forbidding it) duly divided.
+  Aggregating across components is computing breadth. **Render what the
+  publisher published, per component, unaggregated, at several dates**, and let
+  the desk compare. See DEVLOG 2026-09-26.
 - **A DIFFUSION INDEX'S BALANCE POINT IS OFTEN NOT ITS BENCHMARK.** 50 is
   definitional on a 0-100 diffusion, but the BLS employment diffusion sits ABOVE
   50 in 85% of months (median 86.3, measured 1991-2026) because most industries
@@ -137,10 +157,29 @@ below were measured or sourced on 2026-08-03 and 2026-08-06 — see `DEVLOG.md`.
     - **NY Fed MCT** — the chart's own `.csv`, full history from 1960 in ~70KB,
       splitting trend inflation into a COMMON component and SECTOR-SPECIFIC ones.
       That split is the inflation BREADTH anchor. Its four identically-named
-      `MCT` columns are `[lower68, POINT, upper68, unidentified]`, verified
+      `MCT` columns are `[lower68, POINT, upper68, DECOMPOSED TOTAL]`, verified
       against the publisher's own prose ("2.8 percent... band is (2.4, 3.2)")
-      rather than guessed; the fourth is not parsed. NOT the GitHub mirror, which
-      is MATLAB source last pushed 2024-02.
+      rather than guessed. `point - MCT[4th]` takes exactly two values across
+      all 799 rows, 1.82 and 1.83, sd 0.004119 against the 0.004082 predicted by
+      rounding two 2dp numbers -- so `trend = 1.8278 + sum(sector contributions)`
+      holds EXACTLY and the observed spread is display rounding alone.
+      **WHAT THAT CONSTANT MEANS IS NOT ESTABLISHED**: not the sample mean
+      (3.2787), the median (2.51), the first observation (1.51), or mean headline
+      or core PCE (3.2878 / 3.2350), and neither component is zero-mean, so not a
+      demeaning either. It is therefore a TRIPWIRE AND NOTHING ELSE -- the four
+      MCT columns are indexed by position, and the identity is what fails loudly
+      if the publisher reorders them. `baseline` and `decomposed_total` are
+      parsed for that assertion and **never rendered**: a denominator nobody can
+      interpret is one a desk should not divide by, and the share it invites is
+      unbounded (common/excess runs -2100% to +1700% over the sample, with 228
+      months where the excess is negative).
+      **THE LEVEL SHARE IS NOT IDENTIFIED; THE PATH IS.** The components carry an
+      unknown part of the constant, so how much of the headline is common is not
+      a question this file answers — how the common contributions have MOVED is.
+      The desk gets the publisher's per-sector numbers at a fixed 6/12/24-month
+      ladder, which is also this estimate's only reference frame, a contribution
+      having no benchmark level the way a yield does. NOT the GitHub mirror,
+      which is MATLAB source last pushed 2024-02.
   DEFERRED, failed verification: **Hutchins FIM** — Brookings date-stamps the CSV
   path and filename quarterly, and the GitHub route is dead. No stable route that
   is not HTML scraping. DROPPED: the **NY Fed recession probability** — legacy
@@ -290,10 +329,99 @@ below were measured or sourced on 2026-08-03 and 2026-08-06 — see `DEVLOG.md`.
   a percentile is a position in a distribution, not a mean, and "average" invites
   reading it as fair value. `inflation.at` is "around target", not "at target":
   the band is a ±0.3pp tolerance and the stronger word overstates it.
+- **A DISTRIBUTIONAL BENCHMARK MAY NEVER FEED A VERDICT TABLE.** A word table
+  makes one of two claims: a POSITION ("high by its own history") or a VERDICT
+  about equilibrium ("around balance", "around full employment", "substantial
+  spare capacity"). A rank supports the first exactly and **cannot support the
+  second** — a level at the median of a decade of slack is still slack. The rule
+  is stated over the KINDS, not as a blocklist: `benchmarks.KIND_REFERENCE` marks
+  each kind `external` (target/neutral/published/threshold) or `distributional`
+  (percentile/rolling), `vocabulary.yaml`'s `theme_claims` marks each table
+  `verdict` or `position`, and `levels._run_selftest` refuses the cross. **Both
+  sides are TOTAL** — an unclassified kind or table fails — which is what makes
+  this preventive rather than a one-time cleanup. A blocklist naming `percentile`
+  would have let the new `rolling` kind walk straight past it, and did, in
+  drafting. `JTSQUR` and `LNS12300060` were printing "around balance" off a rank.
+- **`kind: rolling` IS THE ANSWER TO A STRUCTURAL TREND, AND HP IS NOT.** A
+  two-sided filter's trend at the LAST observation — the only one a weekly read
+  consumes — is revised every month, which recreates an undisclosed benchmark
+  revision on a monthly cadence, and λ is a free parameter reproducible only
+  against a data vintage that itself revises. A trailing mean is one-sided,
+  never revised, parameter-light and reproducible. It is `distributional`, so it
+  licenses a position word and no verdict.
+- **A PERCENTILE WINDOW MAY EXCLUDE YEARS, AND THE EXCLUSION IS PART OF THE
+  CLAIM** — recorded on the cache, carried into `position_detail`, rendered.
+  Without it the two halves of one row disagree about whether the pandemic
+  counts, since the change bands have excluded 2020-21 since they were cut. The
+  measured effect is small (−1.4 to +4.3 percentile points across the book), so
+  apply it where it is part of a measure's definition rather than sweeping it
+  across the config: it can flip a word for anything sitting near an edge.
+- **A CATEGORY WITHOUT ITS DISTANCE IS MORE CERTAIN THAN THE NUMBER BEHIND IT.**
+  `_band` computes where a level sits and DISCARDED the distance, so a desk got
+  "very high" with no sign that 5bp would have made it "high" — inside that
+  measure's own 10bp deadband, and the Record keys history on the word. Three of
+  eighteen percentile measures were sitting at distance exactly ZERO from an edge
+  when measured. Render the distance; add NO threshold and NO flag. Hysteresis is
+  **forbidden**: it makes the word depend on the previous word, so a Record entry
+  could no longer be reproduced from the data behind it, and `_position` would
+  have to read prior state. The precedent is a credit rating plus a separate
+  outlook, never a path-dependent rating.
+- **A PUBLISHED BENCHMARK IS RESTATED, SO CARRY ITS PRIOR VINTAGE.** `--refresh`
+  overwrites the cache wholesale, so the outgoing copy is the only record of the
+  previous value: `carry_prior_vintages` reads before writing and `_position`
+  sets `benchmark_revised`. 0.049 of a 0.119 widening in `REAL_RATE_2Y` was the
+  HLW r* vintage advancing, with nothing saying so. Do NOT add a store for this
+  — the Record holds no benchmark statistic and growing one is a migration.
+- **THE LEVEL HALF AND THE CHANGE HALF OF A ROW MUST BE CALIBRATED THE SAME WAY.**
+  Three separate findings turned out to be this one fault: a smoothed level with
+  an unsmoothed change (`mean_3m` beside `changes.3m.abs`), change bands that
+  exclude 2020-21 beside a percentile that cannot, and a level word flipping on a
+  move inside its own change deadband. When adding or auditing a measure, read
+  the two halves against each other — each was individually plausible.
+- **`fred_series.yaml` AND `benchmarks.yaml` MUST HOLD THE SAME IDS**, asserted
+  in `levels._run_selftest`. Nothing checked this, and it fails silently in BOTH
+  directions: a series in the fetch config only is fetched every run, retained
+  with history, and reaches no desk — no error, no warning, just an absence
+  nobody can see.
+- **ALIGN A DERIVED MEASURE'S LEGS, AND COMPARE MONTHS, NOT DATE STRINGS.**
+  `compute_derived` took each leg's `latest_value` unconditionally and dated the
+  result by the OLDEST, so V/U divided July vacancies by August unemployment and
+  reported the mismatch as a fall — 1.0513 to 1.0341, where the aligned ratio had
+  not moved at all. `align: reference_month` reads every leg for one month and
+  **errors** if a leg lacks it; a missing value is an error, never a fallback.
+  Compare `(year, month)`: customs duties arrive month-END and BOPGIMP
+  month-START, so a string match calls an aligned pair ragged. This is only
+  possible because the snapshot retains per-series history.
 - **NO PER-SERIES DIRECTION FLAG, EVER.** A `direction: {higher: tighter}` field
   is the deleted `invert` flag wearing a new name. The word table already carries
   the sign; a second mechanism is what double-applied and called a slack labour
   market very tight. Rejected again on external review.
+    - **CLOSED 2026-09-26, including the IMPLICIT spelling.** The proposal keeps
+      returning as a *support check* on the impulse pair — "flag when the cited
+      number moves against the claim" — which reads as needing no config because
+      `direction` is already computed. It does need one: "against" presumes
+      *rising ⇒ positive*, which is false for `UNRATE`, `ICSA`, `CCSA` and
+      `IURSA`, so the rule carries a uniform sign table rather than a per-series
+      one. That is worse, not better — nothing names it and nothing can correct
+      it. And `BOPGIMP` has no right entry in any such table: rising imports
+      subtract from GDP arithmetically and signal domestic demand economically.
+      Measured on the two recorded editions the naive rule fires 3 times, once
+      correctly. A support check is MODEL-ASSERTED or it does not exist; see
+      `Evidence.supports`, parked. DEVLOG 2026-09-26.
+- **`axis` IS A CHECK, NOT A RENDER — the desk is never shown it.** Every
+  `axis` tag reaches `evaluate_interpret` and NOTHING in `prompt.py` prints it,
+  so a desk learns the rule only from the impulse field descriptions. That is the
+  design (a brief carries method, not prohibitions), but it means an axis change
+  is invisible to the desk and shows up only at review. Do not assume retagging a
+  measure changes what a desk cites; it changes what passes afterwards.
+- **EXPECTATIONS ARE `axis: neither`, NOT `inflation`.** A breakeven or a survey
+  measures belief about prices, not prices, and the rule is that a measure grounds
+  an axis only if it MEASURES it. Until v15 the header stated that rule and then
+  listed breakevens and Michigan as `inflation`, so the `expectations` desk's
+  impulse and the `inflation` desk's landed in one Record column describing two
+  different objects — and moved OPPOSITE ways on 2026-09-07. The desk keeps
+  `PCEPILFE`, `CPIAUCSL` and `ECIALLCIV`, so it can still ground a REALISED
+  impulse, which is why no abstention instruction was added.
 - **STATE WORDS SAY WHERE, THE DIRECTION LINE SAYS HOW IT MOVED.** `resolve_level`
   returns `state` AND `direction`/`magnitude`, rendered as separate lines, so a
   change word in a state table both duplicates the second line and can contradict

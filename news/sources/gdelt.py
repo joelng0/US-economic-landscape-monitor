@@ -22,13 +22,13 @@ from google.auth import exceptions as auth_exceptions
 from google.cloud import bigquery
 
 from news.sources.bq_ledger import record_query
-from news.sources.source_tiers import (  # noqa: F401 - re-exported for existing callers
-    SOURCE_TIERS_PATH,
-    _normalize_domain,
-    load_primary_domains,
-    load_source_allowlist,
-    load_source_weights,
-)
+# Only what THIS module uses. These were once re-exported for other callers,
+# which let `scoring.py` reach the stdlib-only leaf through a module that runs
+# load_dotenv at import -- putting every project secret into the process that
+# fetches untrusted web content. Import the leaf directly; never widen this
+# back into a pass-through.
+from news.sources.source_tiers import (_normalize_domain, load_source_allowlist,
+                                       load_source_weights)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TAXONOMY_PATH = PROJECT_ROOT / "news" / "config" / "taxonomy.yaml"

@@ -32,7 +32,7 @@ ENV_PATH = PROJECT_ROOT / ".env"
 #
 # Lives in this stdlib-only leaf rather than join.py, because the interpreters
 # must never import the stage-2 stack and join.py pulls spaCy via dedup.py.
-SNAPSHOT_VERSION = 8
+SNAPSHOT_VERSION = 12
 
 # The STAGE-3 sibling's contract and the product that wrote it. Same
 # invalidate-never-migrate rule; bump on any shape change to what
@@ -135,3 +135,95 @@ def latest_interpretations() -> Path:
             "no data/runs/run_*_interpretations.json found -- "
             "run `python -m news.interpreters.run` first")
     return files[-1]
+
+
+def _run_selftest() -> bool:
+    """Offline. Both gates are REJECTION paths, and a rejection path is only
+    known to work when it has been seen to reject -- the happy path passes
+    identically whether the check is present or not, which is how the library
+    entry point went years without one (DEVLOG 2026-09-24)."""
+    import tempfile
+
+    passed = True
+
+    def _check(ok: bool, label: str, detail: str = "") -> None:
+        nonlocal passed
+        passed &= ok
+        print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
+
+    def _refuses(fn, path, why: str) -> bool:
+        try:
+            fn(path)
+        except RuntimeError as exc:
+            return why in str(exc)
+        return False
+
+    tmp = Path(tempfile.mkdtemp())
+
+    def _write(name: str, payload: dict) -> Path:
+        q = tmp / name
+        with open(q, "w", encoding="utf-8") as f:
+            json.dump(payload, f)
+        return q
+
+    good = _write("run_ok.json", {"snapshot_version": SNAPSHOT_VERSION, "as_of": "x"})
+    _check(load_snapshot(good).get("as_of") == "x",
+           "a current snapshot loads")
+    _check(_refuses(load_snapshot,
+                    _write("run_old.json", {"snapshot_version": SNAPSHOT_VERSION - 1}),
+                    "snapshot_version"),
+           "a STALE snapshot_version is refused")
+    _check(_refuses(load_snapshot,
+                    _write("run_ahead.json", {"snapshot_version": SNAPSHOT_VERSION + 1}),
+                    "snapshot_version"),
+           "a FUTURE snapshot_version is refused too -- this contract does not "
+           "migrate in either direction")
+    _check(_refuses(load_snapshot, _write("run_none.json", {"as_of": "x"}),
+                    "snapshot_version"),
+           "an UNSTAMPED snapshot is refused -- absent is not the same as valid")
+
+    ok_interp = {"interpretations_version": INTERPRETATIONS_VERSION,
+                 "product": PRODUCT, "interpretations": {}}
+    _check(load_interpretations(_write("i_ok.json", ok_interp)) is not None,
+           "a current sibling loads")
+    _check(_refuses(load_interpretations,
+                    _write("i_old.json", {**ok_interp,
+                                          "interpretations_version":
+                                              INTERPRETATIONS_VERSION - 1}),
+                    "interpretations_version"),
+           "a STALE interpretations_version is refused")
+    _check(_refuses(load_interpretations,
+                    _write("i_other.json", {**ok_interp, "product": "shadow_book"}),
+                    "product"),
+           "a sibling the OTHER product wrote is refused -- the two share a "
+           "field shape and not a meaning")
+    _check(_refuses(load_interpretations, _write("i_bare.json", {"x": 1}),
+                    "interpretations_version"),
+           "an unstamped sibling is refused")
+
+    # The sibling names must not collide with what `latest_run` globs, or a
+    # sibling gets read back as a snapshot and fails the gate above.
+    run = Path("data/runs/run_20260101T000000Z.json")
+    sib = interpretations_path(run)
+    sand = sandbox_path(run, "consistency", "growth")
+    _check(sib.name == "run_20260101T000000Z_interpretations.json",
+           f"interpretations_path names the sibling predictably", sib.name)
+    _check(sib != run and sand != run,
+           "neither sibling is ever the source snapshot -- a failed write must "
+           "not corrupt a paid-for run")
+    _check("_sandbox_" in sand.name and sand.name.endswith(".json"),
+           f"sandbox_path is distinguishable from the interpretations sibling",
+           sand.name)
+
+    print(f"[paths self-test] {'ALL PASSED' if passed else 'SOME FAILED'}")
+    return passed
+
+
+if __name__ == "__main__":
+    import sys
+
+    if [a for a in sys.argv[1:] if a != "--self-test"]:
+        print("usage: python -m news.interpreters.paths [--self-test]",
+              file=sys.stderr)
+        sys.exit(2)
+    sys.exit(0 if _run_selftest() else 1)

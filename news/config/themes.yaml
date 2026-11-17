@@ -27,7 +27,7 @@
 # checked against config: "read the three-month mean" requires
 # `level_from: mean_3m`.
 
-version: 3
+version: 4
 
 # --- BASE TIER: eight themes, run INDEPENDENTLY on evidence -------------------
 # Independence is the point. A base theme that could see another's READ is the
@@ -92,13 +92,15 @@ base:
       Below-trend growth is not a contraction. This slot carries LEVEL ONLY: how
       widely the level is shared goes in `measure_breadth`, read off CFNAIDIFF,
       and that is what separates a soft patch in a few sectors from a downturn.
-      Not which way it is moving -- growth_impulse carries that.
+      Not which way it is moving -- growth_impulse carries that, and what it
+      carries is a CHANGE: the direction your cited change lines moved, over the
+      horizon those lines name, never where the level sits.
     measures: [GDPC1, GDPNOW, WEI, CFNAI, CFNAIDIFF, TCU,
                PERMIT, HOUST, TOTALSA, NEWORDER,
                # + shared: the weekly activity reads and the housing channel's
                # price. PERMIT/HOUST cannot be discussed without the rate that
                # moves them.
-               ICSA, CCSA, UMCSENT, MORTGAGE30US]
+               ICSA, CCSA, IURSA, UMCSENT, MORTGAGE30US]
     published: [nyfed_nowcast, cleveland_recession_prob]
     buckets: [growth_and_labor]
 
@@ -164,10 +166,12 @@ base:
       workers compete for jobs. Whether a deteriorating balance is arriving
       through vacancies falling or through unemployment rising is the orderly
       question and belongs in `read` -- no single field can carry it. Not which
-      way it is moving; growth_impulse carries that.
+      way it is moving; growth_impulse carries that, and it carries a CHANGE --
+      the direction your cited change lines moved, over the horizon they name,
+      never where the level sits.
     measures: [UNRATE, PAYEMS, SMS00000000000000022,
                VACANCIES_PER_UNEMPLOYED, JTSQUR, JTSJOL,
-               UNEMPLOY, LNS12300060, ICSA, CCSA, SAHMREALTIME, ECIALLCIV,
+               UNEMPLOY, LNS12300060, ICSA, CCSA, IURSA, SAHMREALTIME, ECIALLCIV,
                # + shared: WEI's inputs include claims and payroll proxies, so it
                # is a weekly read on this question too.
                WEI]
@@ -196,10 +200,20 @@ base:
       The MCT decomposition is your most direct evidence here, because it splits
       trend inflation into a COMMON component shared across sectors and
       SECTOR-SPECIFIC components -- which is the broad-versus-narrow question
-      answered by an estimate rather than inferred. Compare the common total
-      against the sector-specific total and cite it in `measure_breadth`. It is a
-      named model's output: attribute it, and report its probability band rather
-      than the point alone.
+      answered by an estimate rather than inferred. Read each sector's common
+      contribution against that same sector's sector-specific contribution, and
+      read both against the same sectors six, twelve and twenty-four months
+      earlier. Cite those numbers in `measure_breadth`.
+
+      Read the PATH, not the print. Two traps sit in this source. Its levels do
+      not carry a share -- the components decompose an excess over a constant
+      whose meaning the publisher does not state, so how much of the headline is
+      common is NOT a question this evidence answers; how the common
+      contributions have MOVED is. And it is a filtered estimate re-fitted every
+      month, so the latest point is the least reliable in the series and its
+      band is widest exactly there. Attribute it, report the band, and if the
+      sectors point opposite ways say so rather than netting them in your
+      head -- offsetting sector moves are dispersion, not balance.
 
       The median and trimmed measures corroborate that from a different angle --
       if the middle of the distribution has moved, breadth has -- but they
@@ -219,6 +233,17 @@ base:
 
       The inflation nowcast is a named model's current-month estimate. Report it
       beside the realised print, never folded into it.
+
+      YOU CAN NOW SEE THE EFFECTIVE TARIFF RATE, AND IT IS NOT ON YOUR AXIS. It
+      is here because a tariff regime several times its pre-2025 norm is part of
+      what you are trying to explain, and until now no desk in this pipeline
+      could state a relationship between the two at all. But "tariffs are
+      inflationary" is a textbook mechanism, and asserting it as a structured
+      inflation reading is the memorised-theory failure the axis rule exists to
+      catch. Put the transmission argument in your written read, name what you
+      would need to see in the price data to confirm it, and ground every
+      structured inflation reading on a price measure. The trade desk reads this
+      same series, so your agreement with it is not independent confirmation.
 
       Then look outside the series. Your news covers price and energy stories,
       and the thing this desk is for is noticing a price change being reported
@@ -243,12 +268,20 @@ base:
       LIKELY to persist, but a tariff or a currency move hits many components at
       once and can fade, while shelter is one component and is the most persistent
       thing in the index. Persistence goes in `persistence`. Not which way it is
-      moving -- inflation_impulse carries that.
+      moving -- inflation_impulse carries that, and it carries a CHANGE: the
+      direction your cited change lines moved, over the horizon they name, never
+      how far the level sits from the goal.
     measures: [CPIAUCSL, CPILFESL, PCEPI, PCEPILFE, MEDCPIM158SFRBCLE,
                PCETRIM12M159SFRBDAL, CORESTICKM159SFRBATL,
                # + shared: the wage leg (a wage is a price -- this measure's axis
                # is `inflation`) and the capacity-pressure channel.
-               ECIALLCIV, TCU]
+               ECIALLCIV, TCU,
+               # + shared with trade_restriction, and `axis: neither` so it can
+               # be SEEN without becoming citable. Without this edge no desk
+               # anywhere could relate a tariff regime to prices: this one held
+               # the price data and could not see tariffs, and that one saw
+               # tariffs and held no price data.
+               TARIFF_RATE]
     published: [cleveland_inflation_nowcast, shapiro_supply_demand, nyfed_mct]
     buckets: [inflation, commodities_energy]
 
@@ -489,12 +522,21 @@ base:
     # TWO STATES, ONE DESK. Announced and realised restriction are different
     # objects and the GAP between them is the finding. Two themes could not
     # express it: base themes cannot see each other's reads.
+    #
+    # THEY ARE ALSO DIFFERENT KINDS OF QUANTITY. `state` is a STOCK -- a level
+    # built from every duty already collected. `announced_policy` is a FLOW,
+    # scoped to the evidence window, because a desk holds one window of news and
+    # no memory of earlier weeks, so the outstanding announced-but-uncollected
+    # total is not something it can observe. That total is reconstructed across
+    # editions in the render, which is where accumulated history lives.
     brief: >
       You are the trade desk, and you carry TWO readings of two different objects.
       `state` is the restriction ACTUALLY REACHING the economy, measured in
-      customs data. `announced_policy` is what has been announced but may not have
-      arrived yet. The gap between them is this desk's most valuable output, and
-      it is why both are structured fields rather than a sentence.
+      customs data: a level, built from everything collected so far.
+      `announced_policy` is what was announced IN YOUR EVIDENCE WINDOW and may
+      not have arrived yet: what came in, not a running total. Saying how the two
+      relate is this desk's most valuable output, and it is why both are
+      structured fields rather than a sentence.
 
       Your anchor for the realised reading is the effective tariff rate: gross
       customs duties collected
@@ -525,16 +567,23 @@ base:
       the desk holding price data.
 
       Now the announced reading, which is what this desk is for, because trade
-      policy is announced before it is measured. Read the stories and judge
-      `announced_policy` on measures that have been ANNOUNCED with a date and a
-      stated scope -- not proposed, floated or speculated about. Name the date and
-      the scope in your read; an announcement you cannot date is not one you can
-      score.
+      policy is announced before it is measured. `announced_policy` is scoped to
+      YOUR EVIDENCE WINDOW: the size of restriction announced within it, never a
+      running total of everything announced and not yet collected. That total is
+      not something you can see -- you hold one window of news and no memory of
+      earlier weeks -- so reporting one would be an estimate rather than a
+      reading. Judge it on measures ANNOUNCED with a date and a stated scope, not
+      proposed, floated or speculated about. Name the date and the scope in your
+      read; an announcement you cannot date is not one you can score.
 
       Then say explicitly how the two readings relate, because that sentence is
-      the product. Substantial announced restriction beside no material realised
-      restriction is not a contradiction -- it is a transmission lag, and naming
-      its size is more informative than either reading alone.
+      the product, and they are different kinds of quantity. The realised rate is
+      a level built from duties already collected; the announced reading is what
+      arrived this window. New announcements beside an unchanged realised rate
+      are restriction still in transit. A quiet window beside a high realised
+      rate means the regime already in the customs data is doing the work -- say
+      that, rather than reading the quiet as restriction being withdrawn, which
+      only the realised leg or an explicit rollback can establish.
     state_slots: [liberalising, no_material_restriction, modest_restriction,
                   substantial_restriction, cant_tell]
     state_description: >
@@ -543,22 +592,28 @@ base:
       near the historical norm; 'liberalising' means measured restriction is
       unwinding, including through refunds of duties previously collected. AN
       ANNOUNCED TARIFF IS NOT A RESTRICTION HERE UNTIL GOODS CLEAR CUSTOMS --
-      that gap can run for months, and `announced_policy` is where it goes.
+      that gap can run for months, and `announced_policy` records each
+      announcement in the window it was made.
       Choosing THIS slot from the news rather than from the rate is reasoning
       from salience, which is the failure this whole design exists to avoid.
     extra_states:
       announced_policy:
-        slots: [liberalising_announced, none_announced, modest_announced,
-                substantial_announced, cant_tell]
+        slots: [liberalising_new, no_new_announcements, modest_new,
+                substantial_new, cant_tell]
         description: >
-          The size of trade restriction that has been ANNOUNCED, whether or not
-          it has reached the customs data. This slot's subject is the
-          ANNOUNCEMENT, so the news is the right evidence for it and citing the
-          news here is not reasoning from salience -- the announcement is the
-          fact being measured. It must be dated and its scope stated; a proposal,
-          a threat or a report that something is under consideration is
-          'none_announced'. Report the SIZE announced, never your estimate of its
-          eventual effect, which would be a forecast.
+          The size of trade restriction NEWLY ANNOUNCED WITHIN YOUR EVIDENCE
+          WINDOW -- not a running total of everything announced and not yet
+          collected at the border. The window is the subject, so
+          'no_new_announcements' means nothing was announced in it and says
+          NOTHING about how much announced restriction is still in transit from
+          earlier weeks. It is not a reading that restriction has been withdrawn:
+          only 'liberalising_new', or the realised leg, can establish that. This
+          slot's subject is the ANNOUNCEMENT, so the news is the right evidence
+          for it and citing the news here is not reasoning from salience -- the
+          announcement is the fact being measured. It must be dated and its scope
+          stated; a proposal, a threat or a report that something is under
+          consideration is 'no_new_announcements'. Report the SIZE announced,
+          never your estimate of its eventual effect, which would be a forecast.
     measures: [TARIFF_RATE, BOPGIMP,
                # + shared: the trade-weighted dollar offsets or compounds a
                # tariff before it reaches import prices.
@@ -750,7 +805,7 @@ derived:
     measures: [UMCSENT, GACDISA066MSFRBNY, GACDFSA066MSFRBPHI]
     reads: [growth, labour, financial_conditions]
 
-# --- SYNTHESIS TIER: one synthesiser over all nine reads -----------------------
+# --- SYNTHESIS TIER: one synthesiser over all ten reads ------------------------
 # Thinness is the discipline -- it is what makes the output comparable across
 # weeks. Every one of the four prohibitions below is a way this tier fails
 # softly rather than loudly.

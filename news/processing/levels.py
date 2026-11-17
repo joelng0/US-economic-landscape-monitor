@@ -72,6 +72,32 @@ def _band(value: float, ladder: list) -> str | None:
     return ladder[-1][1]
 
 
+def _edge_distance(value: float, ladder: list) -> tuple[float, float] | None:
+    """Distance from `value` to the nearest CLOSED edge of the slot it lands in,
+    as (edge, distance). Returns None if the ladder has no closed edge.
+
+    WHY THIS IS RENDERED. `_band` computes exactly this and throws it away, so a
+    level sitting a hair from a breakpoint reaches the desk as a bare category
+    with no sign of how close it came to being a different one. MORTGAGE30US
+    went "high" -> "very high" on a 5bp weekly move -- inside its own 10bp
+    deadband -- and the Record wrote that down as a state transition.
+
+    NO THRESHOLD AND NO FLAG. Any cut point would be a second discretisation on
+    top of the first, and the defect is not that the word is wrong -- it is that
+    the word is more certain than the number behind it. Rendering the distance
+    repairs that with nothing to calibrate. Hysteresis was rejected outright: it
+    makes the word depend on the PREVIOUS word, so a Record entry could no
+    longer be reproduced from the data behind it.
+    """
+    if value is None or not ladder:
+        return None
+    edges = [e for e, _ in ladder if e is not None]
+    if not edges:
+        return None
+    nearest = min(edges, key=lambda e: abs(value - e))
+    return nearest, abs(value - nearest)
+
+
 def _position(level: float, bench: dict, vocab: dict) -> tuple[str | None, dict]:
     """Place `level` against its benchmark. Returns (slot, detail) where detail
     carries the numbers behind the word, so a reader can always check it."""
@@ -92,18 +118,36 @@ def _position(level: float, bench: dict, vocab: dict) -> tuple[str | None, dict]
             "window_end": bench.get("window_end"),
             "window_years_actual": bench.get("window_years_actual"),
         }
+        # An exclusion narrows what "25-year percentile" means, so it travels
+        # with the number rather than sitting in config.
+        if bench.get("exclude_years"):
+            detail["exclude_years"] = bench["exclude_years"]
+            detail["n_excluded"] = bench.get("n_excluded")
         if bench.get("window_short"):
             detail["window_short"] = True
             detail["window_short_note"] = bench.get("window_short_note")
         # A configured caveat must travel WITH the number, not sit in config.
         if bench.get("note"):
             detail["note"] = bench["note"]
-        return _band(pct, pos_cfg.get("by_percentile") or []), detail
+        _ladder = pos_cfg.get("by_percentile") or []
+        _edge = _edge_distance(pct, _ladder)
+        if _edge is not None:
+            from news.processing.benchmarks import value_at_percentile
+            _edge_pct, _ = _edge
+            # In the measure's OWN units, which is the form the desk can act on.
+            _edge_value = value_at_percentile(_edge_pct, bench.get("quantiles") or {})
+            detail["nearest_edge_percentile"] = round(_edge_pct, 1)
+            if _edge_value is not None:
+                detail["nearest_edge_value"] = round(float(_edge_value), 4)
+                detail["distance_to_edge"] = round(level - float(_edge_value), 4)
+        return _band(pct, _ladder), detail
 
-    # These four share the arithmetic but not the claim: zero on a curve slope is
+    # These five share the arithmetic but not the claim: zero on a curve slope is
     # a mathematical boundary, 2% on PCE a policy commitment, NFCI's zero how the
-    # index was built. Same subtraction, so the kind is carried to the render.
-    if kind in ("target", "neutral", "published", "threshold"):
+    # index was built, a rolling mean the series' own recent past. Same
+    # subtraction, so the kind is carried to the render -- and `rolling` is
+    # `distributional` in KIND_REFERENCE, so it may not feed a verdict table.
+    if kind in ("target", "neutral", "published", "threshold", "rolling"):
         ref_value = bench.get("value")
         if ref_value is None:
             return None, {"reason": "benchmark has no resolved value"}
@@ -132,11 +176,24 @@ def _position(level: float, bench: dict, vocab: dict) -> tuple[str | None, dict]
             detail["benchmark_ref"] = bench["ref"]
         if bench.get("value_date"):
             detail["benchmark_as_of"] = bench["value_date"]
+        # THE BENCHMARK MOVED, NOT (only) THE ECONOMY. A published estimate is
+        # restated, so part of a change in `distance` can be the reference
+        # shifting underneath. Undisclosed, that reads as an economic change.
+        if bench.get("prior_value") is not None and bench["prior_value"] != ref_value:
+            detail["benchmark_revised"] = True
+            detail["benchmark_prior_value"] = bench["prior_value"]
+            detail["benchmark_prior_as_of"] = bench.get("prior_value_date")
+            detail["benchmark_revision"] = round(float(ref_value) - float(bench["prior_value"]), 4)
         # A caveat travels with the number here too. It once reached only the
         # percentile and `none` branches, so a note on a VALUE benchmark was
         # config nobody read.
         if bench.get("note"):
             detail["note"] = bench["note"]
+        _edge = _edge_distance(distance, ladder)
+        if _edge is not None:
+            _edge_at, _edge_gap = _edge
+            detail["nearest_edge"] = _edge_at
+            detail["distance_to_edge"] = round(_edge_gap, 4)
         return _band(distance, ladder), detail
 
     if kind == "none":
@@ -175,8 +232,8 @@ def _unit_family(units: str) -> str:
     # "do not substring-match me", nothing more.
     # `money_mn`, not `usd_mn`: "usd" contains "sd" and would reband as index_sd.
     if u in ("pct_yoy", "pct_mom", "pct", "pct_qoq_saar", "bp", "pp", "pp_rstar",
-             "index_sd", "index", "ratio", "count_k", "net_share", "net_balance",
-             "pct_quantity", "diffusion", "money_mn"):
+             "pp_utilisation", "index_sd", "index", "ratio", "count_k",
+             "net_share", "net_balance", "pct_quantity", "diffusion", "money_mn"):
         return u
     if "yoy" in u:
         return "pct_yoy"
@@ -310,6 +367,15 @@ def resolve_level(
         # reads the snapshot the model saw and never opens stage-2 config.
         "axis": bench.get("axis"),
     }
+    # A DERIVED MEASURE'S LEGS, and the month each was read for. `inputs` was
+    # written by compute_derived and copied nowhere, so it reached no consumer
+    # and no render -- which is why V/U could pair July vacancies with August
+    # unemployment for weeks without anything showing it.
+    if entry.get("inputs"):
+        out["inputs"] = entry["inputs"]
+    if entry.get("input_dates"):
+        out["input_dates"] = entry["input_dates"]
+
     if entry.get("error"):
         out["error"] = entry["error"]
         return out
@@ -385,6 +451,34 @@ def load_derived_config(path: Path = DERIVED_PATH) -> dict:
         return yaml.safe_load(f)
 
 
+def _month_key(iso: str | None) -> tuple[int, int] | None:
+    """(year, month) from an ISO date. Comparing MONTHS, never the date string:
+    the same month arrives stamped month-START from one publisher and month-END
+    from another, so an exact match would call an aligned pair ragged."""
+    if not iso:
+        return None
+    parts = str(iso).split("-")
+    if len(parts) < 2:
+        return None
+    try:
+        return int(parts[0]), int(parts[1])
+    except ValueError:
+        return None
+
+
+def _value_for_month(src: dict, key: tuple[int, int]) -> tuple[float | None, str | None]:
+    """A leg's observation for one month, from the retained history. Returns
+    (value, date) or (None, None) -- the caller REFUSES on a miss rather than
+    falling back to `latest_value`, which is the bug this exists to fix."""
+    for obs_date, obs_value in (src.get("history") or []):
+        if _month_key(obs_date) == key and obs_value is not None:
+            return obs_value, obs_date
+    # A leg may carry no retained history yet still be the month we want.
+    if _month_key(src.get("latest_date")) == key:
+        return src.get("latest_value"), src.get("latest_date")
+    return None, None
+
+
 def compute_derived(snapshot_data: dict, config: dict | None = None) -> dict:
     """Compute every configured derived measure -> {id: entry}, where each entry
     has the same shape a fetched series would, so resolve_level cannot tell the
@@ -392,6 +486,12 @@ def compute_derived(snapshot_data: dict, config: dict | None = None) -> dict:
 
     A missing input yields an entry carrying an `error`, never a silently absent
     measure: a measure that vanishes looks identical to one nobody configured.
+
+    `align: reference_month` divides LIKE BY LIKE. Without it each leg
+    contributes its own latest print while the entry is dated by the oldest, so
+    a ratio can pair one month's numerator with another month's denominator and
+    report the mismatch as a move. Only meaningful for monthly legs; a daily
+    pair must not set it.
     """
     config = config if config is not None else load_derived_config()
     out = {}
@@ -403,7 +503,7 @@ def compute_derived(snapshot_data: dict, config: dict | None = None) -> dict:
             if op is None:
                 raise ValueError(f"unknown op {spec.get('op')!r}; "
                                  f"known: {sorted(DERIVED_OPS)}")
-            vals, dates = [], []
+            legs, dates = [], []
             for inp in spec.get("inputs") or []:
                 src = None
                 for e in snapshot_data.get(inp["group"], []):
@@ -412,17 +512,48 @@ def compute_derived(snapshot_data: dict, config: dict | None = None) -> dict:
                         break
                 if src is None or src.get("error"):
                     raise ValueError(f"input {inp['id']} unavailable")
-                vals.append(dig(src, inp.get("from", "latest_value")))
+                legs.append((inp, src))
                 if src.get("latest_date"):
                     dates.append(src["latest_date"])
+
+            align = spec.get("align")
+            input_dates = {}
+            if align == "reference_month":
+                if not dates:
+                    raise ValueError("align: reference_month needs dated inputs")
+                target = _month_key(min(dates))
+                vals = []
+                for inp, src in legs:
+                    # History holds the LEVEL, so an aligned leg can only be read
+                    # from `latest_value`. Refuse rather than align the wrong number.
+                    if inp.get("from", "latest_value") != "latest_value":
+                        raise ValueError(
+                            f"align: reference_month requires from: latest_value, "
+                            f"but {inp['id']} reads {inp.get('from')!r}")
+                    val, obs_date = _value_for_month(src, target)
+                    if val is None:
+                        raise ValueError(
+                            f"{inp['id']} has no observation for "
+                            f"{target[0]:04d}-{target[1]:02d}; refusing to pair it "
+                            f"with another month")
+                    vals.append(val)
+                    input_dates[inp["id"]] = obs_date
+            elif align is not None:
+                raise ValueError(f"unknown align {align!r}; known: reference_month")
+            else:
+                vals = [dig(src, inp.get("from", "latest_value")) for inp, src in legs]
+
             value = op(vals)
             if value is None:
                 raise ValueError("an input had no value")
             entry["latest_value"] = value
             # The OLDEST input date: a derived measure is only as current as its
-            # stalest leg.
+            # stalest leg. Under alignment every leg IS that month, so the stamp
+            # now names a month all of them came from.
             entry["latest_date"] = min(dates) if dates else None
             entry["inputs"] = [f"{i['id']}" for i in spec.get("inputs") or []]
+            if input_dates:
+                entry["input_dates"] = input_dates
         except Exception as exc:  # noqa: BLE001 - see docstring
             entry["error"] = f"{type(exc).__name__}: {exc}"
         out[mid] = entry
@@ -649,6 +780,49 @@ def _run_selftest() -> bool:
     _check(not _dangling, "every configured vocab_theme exists in vocabulary.yaml",
            f"dangling {_dangling}")
 
+    # A DISTRIBUTIONAL BENCHMARK MAY NOT FEED A VERDICT TABLE.
+    #
+    # A percentile says where a level sits in its OWN history; it cannot say
+    # where equilibrium is. So a rank must never print "around balance" or
+    # "substantial spare capacity" -- that asserts a quantity nobody computed.
+    # Stated once, over the KINDS, so it binds every measure and table that
+    # exists now or is added later; a blocklist naming `percentile` would have
+    # let `rolling` walk straight past it.
+    from news.processing.benchmarks import KIND_REFERENCE, VALID_KINDS
+    _claims = vocab.get("theme_claims") or {}
+    _kinds = {}
+    for _cfg in _cfgs:
+        with open(_cfg, "r", encoding="utf-8") as _f:
+            for _mid, _spec in (_yaml.safe_load(_f)["measures"] or {}).items():
+                _kinds[_mid] = (_spec.get("benchmark") or {}).get("kind", "none")
+
+    # TOTALITY, BOTH SIDES. An unclassified table or kind is the gap this check
+    # exists to close, so it must fail rather than be skipped over.
+    _unclassed_t = sorted(_defined - set(_claims))
+    _check(not _unclassed_t,
+           "every vocabulary table is classified verdict/position in theme_claims",
+           f"unclassified: {_unclassed_t}")
+    _stray_t = sorted(set(_claims) - _defined)
+    _check(not _stray_t, "theme_claims names no table that does not exist",
+           f"stray: {_stray_t}")
+    _bad_claim = {t: c for t, c in _claims.items() if c not in ("verdict", "position")}
+    _check(not _bad_claim, "every theme_claims value is verdict or position",
+           f"bad: {_bad_claim}")
+    _unclassed_k = sorted(VALID_KINDS - set(KIND_REFERENCE))
+    _check(not _unclassed_k,
+           "every benchmark kind declares what reference it supplies",
+           f"unclassified: {_unclassed_k}")
+
+    _violations = {
+        _mid: f"{_kinds[_mid]}({KIND_REFERENCE.get(_kinds[_mid])}) -> {_t}"
+        for _mid, _t in _refs.items()
+        if KIND_REFERENCE.get(_kinds.get(_mid)) == "distributional"
+        and _claims.get(_t) == "verdict"
+    }
+    _check(not _violations,
+           "no distributional benchmark feeds a verdict table -- a rank cannot "
+           "support a claim about equilibrium", f"violations: {_violations}")
+
     # EVERY measure needs an `axis`. Without one it cannot ground any impulse, so
     # a missing tag silently makes the measure unusable rather than erroring.
     # Asserted here, not in schema.py, because the interpreter package must not
@@ -864,6 +1038,29 @@ def _run_selftest() -> bool:
     _check(not _dangling_m,
            "every calibrated measure exists in benchmarks.yaml or "
            "derived_measures.yaml", f"unknown: {_dangling_m}")
+
+    # THE TWO CONFIGS MUST HOLD THE SAME SERIES. Nothing asserted this, and the
+    # failure is silent in BOTH directions: a series in fred_series.yaml only is
+    # fetched every run, retained with history, and reaches no desk -- no error,
+    # no warning, just an absence nobody can see. A series in benchmarks.yaml
+    # only resolves a benchmark for a level that never arrives.
+    with open(PROJECT_ROOT / "news" / "config" / "fred_series.yaml", "r",
+              encoding="utf-8") as _f:
+        _fred_cfg = _yaml.safe_load(_f) or {}
+    _fred_ids = {_e["id"] for _k, _v in _fred_cfg.items()
+                 if isinstance(_v, list)
+                 for _e in _v if isinstance(_e, dict) and _e.get("id")}
+    _bench_ids = set(real_cfg.get("measures") or {})
+    _derived_ids = set((load_derived_config().get("measures") or {}))
+    _unbenchmarked = sorted(_fred_ids - _bench_ids)
+    _check(not _unbenchmarked,
+           "every fetched FRED series has a benchmarks.yaml entry -- one that "
+           "does not is fetched and retained but reaches no desk",
+           f"fetched but unbenchmarked: {_unbenchmarked}")
+    _unfetched = sorted(_bench_ids - _fred_ids - _derived_ids)
+    _check(not _unfetched,
+           "every benchmarked measure is either fetched or derived",
+           f"benchmarked but never fetched: {_unfetched}")
 
     for _mid, _spec in per_measure.items():
         _lad = _spec.get("magnitude") or []

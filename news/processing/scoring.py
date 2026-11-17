@@ -37,7 +37,10 @@ Reasoning for every rule above: `.claude/rules/scoring.md`.
 
 from datetime import date, timedelta
 
-from news.sources.gdelt import _normalize_domain, load_primary_domains, load_source_weights
+# The stdlib-only leaf, NOT via gdelt.py -- see its import block. Reaching these
+# through gdelt.py runs load_dotenv and loads bigquery+pandas here.
+from news.sources.source_tiers import (_normalize_domain, load_primary_domains,
+                                       load_source_weights)
 
 # --- Tunable priors (documented, not fitted -- no labeled importance truth) ---
 TOP_N = 10                  # news clusters surfaced per bucket after triage
@@ -472,6 +475,38 @@ if __name__ == "__main__":
     # Purity: the input snapshot was not mutated.
     _check("evidence" not in SCORING_FAKE_SNAPSHOT["buckets"]["inflation"],
            "input snapshot is not mutated (annotate builds a new dict)")
+
+    # CREDENTIAL SURFACE. This module runs in the process that handles untrusted
+    # RSS and web content, so importing it must not pull a module that calls
+    # load_dotenv -- which would copy every project secret, the two MODEL keys
+    # included, into exactly that process. It did, for months, through a
+    # re-export in gdelt.py: documented in three places and asserted in none.
+    #
+    # A SUBPROCESS is required. In this interpreter something else has usually
+    # imported gdelt already, so an in-process check passes while proving
+    # nothing about a fresh one.
+    import json
+    import subprocess
+
+    probe = (
+        "import news.processing.scoring, os, sys, json;"
+        "print(json.dumps({"
+        "  'keys': sorted(k for k in os.environ if k.endswith('_API_KEY')),"
+        "  'heavy': sorted({m.split('.')[0] for m in sys.modules}"
+        "                  & {'dotenv', 'google', 'pandas'})}))"
+    )
+    proc = subprocess.run([sys.executable, "-c", probe],
+                          capture_output=True, text=True)
+    if proc.returncode != 0:
+        _check(False, "credential-surface probe runs", proc.stderr[-300:])
+    else:
+        surface = json.loads(proc.stdout.strip().splitlines()[-1])
+        _check(not surface["keys"],
+               "importing scoring.py exports NO api key into the environment",
+               f"leaked {surface['keys']}")
+        _check(not surface["heavy"],
+               "importing scoring.py pulls no dotenv/bigquery/pandas stack",
+               f"pulled {surface['heavy']}")
 
     print(f"\n{'ALL PASSED' if passed else 'SOME FAILED'}")
     sys.exit(0 if passed else 1)

@@ -1,4 +1,4 @@
-# OVERVIEW.md — the plain-language guide to this project
+## OVERVIEW.md — the plain-language guide to this project
 
 **Who this is for:** a human (very possibly future-you, returning after a
 break) who wants to understand *what this project does and how the pieces fit*
@@ -15,14 +15,14 @@ It's an **agentic macroeconomic tracker**: you trigger it, and it produces a
 buy-side "morning note" style summary of what's going on in the macro world —
 key data releases, central-bank actions, market moves, and the economically
 relevant news. The guiding rule is **run only when triggered, no background
-polling**. Today the "retrieval + processing" half is fully built (it fetches
-everything and organizes it into one structured file). The "agent" half (LLMs
-that read that file and *write* the actual report) is underway: **stage 3, the
-per-bucket interpreter sub-agents, is built and live-tested** — it has run for
-real against real snapshots, and an eval battery now checks its output quality
-(no absolute answer key exists for "good macro judgment," so it checks honesty
-and consistency instead — see §4 and §5). The write-up and the durable record are
-still to come.
+polling**. **All four stages are built and have run on real data**: retrieval
+and measurement produce one structured snapshot; eleven LLM "desk analysts" read
+it and write structured judgments; and a durable append-only register records
+every judgment with its date and evidence. An eval battery checks the judgments
+for honesty and stability, since no absolute answer key exists for "good macro
+judgment" (see §4 and §5). **What is still missing is the part a human reads** —
+the Friday write-up, which is a view over the last two stages rather than a
+stage of its own.
 
 ## 2. The core idea (the thing to internalize)
 
@@ -68,9 +68,10 @@ from the pieces it was built out of.
    **✅ built** *(66 measures placed; every one of the 56 that reports a change
    has its own calibrated bands)*
 3. **Interpret** — LLMs that read the evidence and write structured judgments.
-   **✅ built + live-tested** *(being re-pointed from buckets to themes)*
+   **✅ built + live-tested** *(eleven themes in three tiers: 8 base → 2 derived
+   → 1 synthesis)*
 4. **Record** — a database of every read we've ever made, with its date and its
-   evidence. *(not built)*
+   evidence. **✅ built** *(SQLite, append-only, two real editions in it)*
 
 **The Friday summary is a *view* over Interpret and the Record, not a stage**
 — delete it and it regenerates.
@@ -106,7 +107,17 @@ flavours (not enough evidence / the evidence disagrees / nothing changed). The
 last of those is the record's to say, not the model's, because it means "same as
 last week" and showing a desk last week's answer would just anchor this week's.
 
-Next up is pointing stage 3 at the **themes** rather than the news buckets.
+**Stage 4 landed 2026-09-07** and holds two real editions, so "has this read
+actually moved, or has it said the same thing for a month?" is now answerable
+from stored data rather than by eye. "Same as last week" is *derived* when the
+record is read, never written down — which means ingesting an old edition after
+a newer one sorts itself out instead of silently recording a wrong answer.
+
+**Then four audit passes** (2026-09-25 to 09-26) over everything above: three
+independent reviews produced 31 findings, and working them through changed four
+decisions that would have been expensive to change later — including what
+"which way is this being pushed" actually means, which had never been pinned
+down and which two desks had been reading differently. §9 has where it stands.
 
 ## 4. How one run works (the pipeline, plainly)
 
@@ -328,6 +339,23 @@ how many were dropped.
   One **synthesiser** goes last and states the overall picture — deliberately
   thin: it repeats the themes' own words, names any contradictions and leaves
   them unresolved, and is forbidden from adding anything no theme said.
+- **Impulse** — the field that says *which way* growth or inflation is being
+  pushed, as opposed to *where* it currently sits (that is the "state"). Two
+  separate fields, one per axis, and the pair carries extra meaning: pushed the
+  same way on both is a demand story, opposite ways is a supply story, which is
+  how the supply-vs-demand desk gets a starting guess instead of being asked to
+  assert one. Three rules make it hard to answer from memory rather than from
+  the evidence. It is a claim about a **change**, not a level — "high but no
+  longer rising" is not a push. It must **cite a number**, not a mechanism, so
+  "tariffs are inflationary" cannot be entered here (it goes in the prose,
+  where it belongs). And the number has to **measure the thing being judged** —
+  a tariff rate is a real number but it measures policy, not prices, and a
+  breakeven measures what someone will pay for inflation protection rather than
+  inflation itself. What this does *not* check is whether the cited number
+  points the *right* way; that needs a per-measure "which direction is good"
+  table, which is permanently refused because rising imports (for one) have no
+  correct entry in it. (The three rules were only written down on 2026-09-26;
+  before that two desks were reading the field differently.)
 - **Benchmark** — the reference a level is judged against. A number on its own
   ("core PCE is 2.7%") means nothing without one. An *economic* reference is
   always preferred (the Fed's 2% target, a published estimate of the neutral
@@ -411,18 +439,44 @@ how many were dropped.
 
 ## 9. Where things stand / what's next
 
-Stages 1–2 (retrieval + processing) are complete and tested end-to-end, and
-**stage 3 (the interpreter agents) is built and has run for real** — one desk
-agent per bucket, each reading its evidence + shortlisted news and writing "here's
-what matters and why," with a small capped toolbox for closing genuine gaps.
-An **eval battery** now sits alongside it, since there's no way to machine-check
-whether a judgment is *correct* (no absolute answer key exists for "good macro
-judgment"): it checks honesty (do citations trace to real evidence, does
+**All four stages are built and have run on real data.** Retrieval and
+measurement produce a snapshot of 66 benchmarked measures; eleven desk agents
+read it and write structured judgments; a durable register holds two real
+editions and derives what changed between them. An **eval battery** sits
+alongside stage 3, since there is no way to machine-check whether a judgment is
+*correct*: it checks honesty (do citations trace to real evidence, does
 confident language match how well-sourced a claim is) and stability (does the
 same input get the same answer twice).
 
-**What's next, in order.** First the levels-and-benchmarks layer inside stage 2 —
-the single biggest gap, since today the pipeline computes the inflation rate and
-then drops it before the inflation desk ever sees it. Then the switch from seven
-buckets to the three-tier theme structure. Then the record. See `TODO.md` for the
-live task list.
+Three things are worth knowing about how well it works, because all three are
+measured rather than assumed:
+
+- **The model disagrees with itself about 10% of the time** on identical input,
+  and on two specific fields it disagrees 40% of the time. Those two are
+  excluded from "did this read change", because otherwise half of all weeks
+  would report a change that is just noise.
+- **On a deliberately quiet week the desk does not invent a story** — it
+  abstained on direction in all three trials. That was the main worry about
+  handing a memorised-everything model a thin week.
+- **Whether the judgments are actually right is not established**, and may not
+  be establishable on history: the model has memorised pre-2026 macro data, so
+  grading it on an old snapshot measures recall, not judgment.
+
+**What's next, in order.**
+
+1. **The Friday write-up** — the one piece a human reads, and the only stage
+   still missing. It must rebuild the running total of announced tariffs (no
+   single desk can, by design), present "I can't tell" as information rather
+   than as breakage, and load no remote content, since a link in a rendered
+   report is an escape hatch that fires when *you* open it.
+   A draft was fused by hand from the 09-07 run on 2026-10-22 to check it was
+   worth building, and it is: the fused page says four things neither half says
+   alone. It also found that **the announced-tariff running total cannot be
+   built yet** — the only two weeks on record were written before that field was
+   re-scoped, and the old numbers meant something different, so they cannot
+   honestly be added up. It needs two more real runs before that section works.
+2. **The last audit pass** — fencing the text handed between agents, which has
+   to land before any run is meant to be compared with later ones.
+3. **Nothing is committed yet.** Roughly 33 changed files plus two new modules
+   span four audit passes and the record build. See `TODO.md` for the live task
+   list and `DEVLOG.md` for why each decision went the way it did.

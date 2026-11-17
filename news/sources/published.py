@@ -74,6 +74,31 @@ _MAGIC = {
     "json": None,
 }
 
+# NY Fed MCT: the constant its sector decomposition is taken as an excess OVER.
+# The publisher does not name it; it is recovered from the file's own fourth
+# `MCT` column, which is the point estimate minus this. Measured across all 799
+# monthly rows (1960-2026): mean 1.8278, sd 0.0041, range 1.82-1.83.
+#
+# The tolerances exist to catch the publisher CHANGING THE FILE'S SHAPE, since
+# the four identically-named MCT columns are indexed by position and a shift
+# would otherwise leave every value plausible. A shift moves these residuals by
+# order 1.0, so a tolerance a few times the observed rounding noise separates
+# the two cleanly. Observed maxima were 0.0100 and 0.0300 respectively.
+MCT_BASELINE = 1.83
+MCT_BASELINE_TOL = 0.05
+MCT_RECONCILE_TOL = 0.06
+# A sector's published TOTAL does not exactly equal its own common +
+# sector-specific parts: measured over the same 799 rows, the residual reaches
+# 0.05 per sector and 0.09 summed, which is more than 2dp rounding alone. So
+# this tolerance is loose ON PURPOSE -- it is still two orders below the ~1.0
+# error a shifted column produces, which is the only thing it is here to catch.
+MCT_SPLIT_TOL = 0.10
+# HOW FAR BACK THE DESK IS SHOWN. The level share of the decomposition is not
+# identified -- the components carry an unknown share of the baseline constant
+# -- but CHANGES in them are. So the path is the readable object, and these
+# offsets are fixed and mechanical so that choosing them carries no judgment.
+MCT_LADDER_MONTHS = (6, 12, 24)
+
 # ---------------------------------------------------------------------------
 # THE REGISTRY. Every URL is a literal; nothing here is built at runtime. Adding
 # an entry is a security review -- see the module docstring and
@@ -132,8 +157,12 @@ PUBLISHED_SOURCES = {
         "publisher": "Federal Reserve Bank of New York",
         "cadence": "monthly",
         "attribution": "Multivariate Core Trend (New York Fed)",
-        "units": {"latest_value": "pct", "sectors": "pp",
-                  "common_total": "pp", "sector_specific_total": "pp"},
+        # `baseline` and `decomposed_total` are carried for the positional
+        # tripwire and deliberately never rendered; they keep units so that the
+        # per-key map stays TOTAL over the parser's output.
+        "units": {"latest_value": "pct", "sectors": "pp", "ladder": "pp",
+                  "band_68": "pct", "baseline": "pct",
+                  "decomposed_total": "pp"},
         "buckets": ["inflation"],
     },
     "shapiro_supply_demand": {
@@ -392,6 +421,29 @@ def parse_cleveland_recession_prob(body: bytes) -> dict:
     }
 
 
+def _ym_shift(iso: str, months: int) -> tuple[int, int]:
+    """`(year, month)` a whole number of months before an ISO date."""
+    t = int(iso[:4]) * 12 + (int(iso[5:7]) - 1) - months
+    return t // 12, t % 12 + 1
+
+
+def _mct_sectors(row: list, sector_cols: dict, cell) -> dict | str:
+    """One row's per-sector split, or a message naming what was missing.
+
+    A MISSING VALUE IS AN ERROR, NOT A ZERO -- these used to fold in via
+    `or 0.0`, understating breadth with nothing raised. Returns a message
+    rather than raising so the caller can name the row it was reading.
+    """
+    out = {}
+    for name, (ti, ci, si) in sector_cols.items():
+        total, common, specific = cell(row, ti), cell(row, ci), cell(row, si)
+        if total is None or common is None or specific is None:
+            return f"MCT sector {name} is missing a value"
+        out[name] = {"total": total, "common": common,
+                     "sector_specific": specific}
+    return out
+
+
 def parse_nyfed_mct(body: bytes) -> dict:
     """MCT: trend inflation split into a COMMON component and SECTOR-SPECIFIC
     components, which is what makes "broad or narrow" an identified reading
@@ -400,16 +452,46 @@ def parse_nyfed_mct(body: bytes) -> dict:
     The header is the row whose first cell is `column name`, anchored on that
     text rather than a row number, since a chart gaining a section shifts it.
 
-    THE FOUR `MCT` COLUMNS ARE IDENTICALLY NAMED, so they are taken by position
-    within that run: [lower68, POINT, upper68, unknown], verified against the
-    publisher's own prose rather than guessed (see DEVLOG). The fourth is not
-    identified and therefore not parsed -- a number nobody can name is not
-    evidence.
+    THE FOUR `MCT` COLUMNS ARE IDENTICALLY NAMED and are taken by position
+    within that run: [lower68, POINT, upper68, DECOMPOSED TOTAL].
 
-    NO COMMON SHARE IS COMPUTED. The obvious ratio common/(common+specific) has a
-    denominator that passes through zero, since housing's sector-specific term is
-    already negative, so it would swing wildly on a quiet month. The totals go in
-    front of the desk instead.
+    THE FOURTH COLUMN IS PLUMBING, NOT ECONOMICS. Over all 799 months
+    (1960-2026) `point - MCT[4th]` takes exactly two values, 1.82 and 1.83, with
+    a standard deviation of 0.004119 against the 0.004082 predicted by rounding
+    two 2dp numbers -- so the constant is EXACT in the underlying data and:
+
+        MCT trend  =  MCT_BASELINE  +  sum(sector contributions)
+
+    What that constant MEANS is not established. It is not the sample mean
+    (3.2787), the median (2.51), the first observation (1.51), or mean headline
+    or core PCE (3.2878 / 3.2350), and neither component is zero-mean, so it is
+    not a demeaning either. `baseline` and `decomposed_total` are therefore kept
+    for the assertion below and NEVER RENDERED: naming a constant we cannot
+    interpret puts a denominator in front of a desk that should not divide by
+    it. See DEVLOG 2026-09-26.
+
+    THE BASELINE IDENTITY IS ALSO THE POSITIONAL CHECK. Indexing four same-named
+    columns by position is only safe while the file keeps its shape, and nothing
+    else here would notice a publisher inserting a column -- every value would
+    shift and stay plausible. The identity is asserted on every fetch, so that
+    shift fails loudly instead.
+
+    NOTHING HERE IS AGGREGATED ACROSS SECTORS. The publisher reports six split
+    columns -- three sectors by common/sector-specific -- and DOES NOT publish a
+    common total. This parser used to sum them into `common_total` and
+    `sector_specific_total`, which invented the one number the publisher had
+    declined to form and then invited a ratio over it. Two reasons it is gone:
+
+    The sum destroys what breadth is about. In 42% of months the sector-specific
+    terms OFFSET each other (one above +0.05, another below -0.05), and netting
+    opposing sector moves is the opposite of measuring dispersion. July 2026
+    reads +0.29 / +0.38 / -0.04 and would net to "0.63", losing the sign split.
+
+    Any share over them is unbounded. Across 799 months common/excess runs
+    -2100% to +1700%, with 49 months beyond +/-200% and 228 months where the
+    excess is negative. `BREADTH IS CONSUMED, NOT COMPUTED` (economist-data.md)
+    applies inside a parser too: what goes to the desk is what the publisher
+    published, per sector, unaggregated, at several dates.
     """
     text = body.decode("utf-8-sig", "replace")
     rows = list(csv.reader(io.StringIO(text)))
@@ -422,7 +504,7 @@ def parse_nyfed_mct(body: bytes) -> dict:
     mct_cols = [i for i, c in enumerate(header) if c == "MCT"]
     if len(mct_cols) != 4:
         return {"error": f"expected 4 MCT columns, found {len(mct_cols)}"}
-    lo_i, point_i, hi_i = mct_cols[0], mct_cols[1], mct_cols[2]
+    lo_i, point_i, hi_i, decomp_i = mct_cols
 
     def col(name: str) -> int | None:
         return header.index(name) if name in header else None
@@ -431,25 +513,43 @@ def parse_nyfed_mct(body: bytes) -> dict:
     if date_i is None:
         return {"error": "MCT date column not found"}
 
-    # Each sector contributes a common and a sector-specific part.
+    # Each sector publishes a TOTAL contribution and its common/sector-specific
+    # split. The totals reconcile against `decomposed_total`; the split is what
+    # answers broad-versus-narrow.
     sector_cols = {
-        "goods": (col("Goods: Common"), col("Goods: Sector-specific")),
-        "services_ex_housing": (col("Services ex. housing: Common"),
+        "goods": (col("Goods"), col("Goods: Common"),
+                  col("Goods: Sector-specific")),
+        "services_ex_housing": (col("Services ex. housing"),
+                                col("Services ex. housing: Common"),
                                 col("Services ex. housing: Sector-specific")),
-        "housing": (col("Housing: Common"), col("Housing: Sector-specific")),
+        "housing": (col("Housing"), col("Housing: Common"),
+                    col("Housing: Sector-specific")),
     }
+    # A MISSING SECTOR COLUMN IS AN ERROR, NOT A ZERO. These used to fold in via
+    # `or 0.0`, so a renamed heading understated breadth with nothing raised and
+    # no `error` key -- the quietest possible failure, in the one measure this
+    # project holds to answer how broad inflation is.
+    missing = sorted(name for name, idxs in sector_cols.items()
+                     if any(i is None for i in idxs))
+    if missing:
+        return {"error": f"MCT sector columns not found for: {', '.join(missing)}"}
 
     def cell(row, i):
         return _as_float(row[i]) if i is not None and i < len(row) else None
 
-    history, latest = [], None
+    # ONE ROW SUPPLIES EVERY FIELD. The band and the sectors used to be read off
+    # the last row in FILE order while `latest_value` came off sorted history,
+    # so an out-of-order file would have described two different months with
+    # nothing able to notice.
+    by_date, by_ym, history = {}, {}, []
     for row in rows[header_idx + 1:]:
         d = _as_date(row[date_i] if date_i < len(row) else None)
         v = cell(row, point_i)
         if not d or v is None:
             continue
         history.append([d, v])
-        latest = (d, row)
+        by_date[d] = row
+        by_ym[(int(d[:4]), int(d[5:7]))] = d
     history.sort()
 
     out = {
@@ -457,22 +557,74 @@ def parse_nyfed_mct(body: bytes) -> dict:
         "latest_value": history[-1][1] if history else None,
         "latest_date": history[-1][0] if history else None,
     }
-    if latest is None:
+    if not history:
         return out
 
-    _, row = latest
-    out["band_68"] = [cell(row, lo_i), cell(row, hi_i)]
-    sectors, common_total, specific_total = {}, 0.0, 0.0
-    for name, (ci, si) in sector_cols.items():
-        c, s = cell(row, ci), cell(row, si)
-        sectors[name] = {"common": c, "sector_specific": s}
-        common_total += c or 0.0
-        specific_total += s or 0.0
+    latest_date, point = history[-1]
+    row = by_date[latest_date]
+
+    lo, hi = cell(row, lo_i), cell(row, hi_i)
+    out["band_68"] = [lo, hi]
+    if lo is not None and hi is not None and not lo <= point <= hi:
+        return {**out, "error": f"MCT point {point} outside its own 68% band "
+                                f"[{lo}, {hi}] on {latest_date}"}
+
+    decomposed_total = cell(row, decomp_i)
+    out["baseline"] = MCT_BASELINE
+    out["decomposed_total"] = decomposed_total
+    if decomposed_total is None:
+        return {**out, "error": f"MCT decomposed total is empty on {latest_date}"}
+
+    implied = point - decomposed_total
+    if abs(implied - MCT_BASELINE) > MCT_BASELINE_TOL:
+        return {**out, "error": (
+            f"MCT baseline identity broken on {latest_date}: point {point} - "
+            f"decomposed_total {decomposed_total} = {implied:.4f}, expected "
+            f"{MCT_BASELINE} +/- {MCT_BASELINE_TOL}. The four MCT columns are "
+            f"taken by POSITION, so the publisher has most likely changed the "
+            f"file's shape.")}
+
+    sectors = _mct_sectors(row, sector_cols, cell)
+    if isinstance(sectors, str):
+        return {**out, "error": f"{sectors} on {latest_date}"}
+
+    # THE TWO RECONCILIATIONS ARE TRIPWIRES, and the only reason the sums below
+    # are formed at all. They are not emitted: four identically-named columns
+    # indexed by position leave a shifted file looking entirely plausible, and
+    # nothing else here would notice.
+    for name, parts in sectors.items():
+        if abs(parts["total"] - (parts["common"] + parts["sector_specific"])) \
+                > MCT_SPLIT_TOL:
+            return {**out, "error": (
+                f"MCT sector {name} total {parts['total']} does not reconcile "
+                f"with its common {parts['common']} + sector-specific "
+                f"{parts['sector_specific']} on {latest_date}")}
+    totals = sum(p["total"] for p in sectors.values())
+    if abs(totals - decomposed_total) > MCT_RECONCILE_TOL:
+        return {**out, "error": (
+            f"MCT sector totals sum to {totals:.4f} against a decomposed total "
+            f"of {decomposed_total} on {latest_date}")}
+
     out["sectors"] = sectors
-    # THE BREADTH READING: how much of trend is shared across sectors versus
-    # specific to one. Totals, never a ratio.
-    out["common_total"] = round(common_total, 4)
-    out["sector_specific_total"] = round(specific_total, 4)
+    # THE PATH, NOT THE POINT. This is a filtered estimate, so the latest month
+    # is the least reliable in the series -- the published band is 0.87pp wide
+    # there against a 0.58pp sample mean. The level share is not identified
+    # either, because the components carry an unknown part of the baseline. What
+    # IS identified is how the split has moved, so the same sectors are carried
+    # at fixed offsets and the desk reads a trajectory rather than one print.
+    ladder = []
+    for months in MCT_LADDER_MONTHS:
+        d = by_ym.get(_ym_shift(latest_date, months))
+        if d is None:
+            continue
+        prior, point_then = by_date[d], cell(by_date[d], point_i)
+        parts = _mct_sectors(prior, sector_cols, cell)
+        # A rung is CONTEXT, not contract: early in the series it simply is not
+        # there, which is not a reason to fail the current read.
+        if point_then is None or isinstance(parts, str):
+            continue
+        ladder.append({"date": d, "point": point_then, "sectors": parts})
+    out["ladder"] = ladder
     return out
 
 
@@ -824,6 +976,130 @@ def _run_selftest() -> bool:
         nonlocal passed
         passed &= ok
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
+
+    # --- NY FED MCT: the baseline identity and its reconciliations ---
+    # A hand-built file with the publisher's real column layout and its real
+    # July-2026 values. The four `MCT` columns are identically named and taken
+    # by POSITION, so these checks are what stand between a shape change and a
+    # plausible-looking wrong number. See DEVLOG 2026-09-24.
+    _mct_header = ["column name", "Date", "MCT", "MCT", "MCT", "MCT",
+                   "Headline PCE inflation (YoY)", "Core PCE inflation (YoY)",
+                   "Goods", "Services ex. housing", "Housing",
+                   "Goods: Common", "Goods: Sector-specific",
+                   "Services ex. housing: Common",
+                   "Services ex. housing: Sector-specific",
+                   "Housing: Common", "Housing: Sector-specific"]
+    _mct_rows = [
+        ["", "7/1/2024", "2.5", "2.81", "3.12", "0.98", "3.4", "3.2",
+         "0.17", "0.57", "0.25", "0.1", "0.05", "0.12", "0.44", "0.02", "0.21"],
+        ["", "7/1/2025", "2.61", "2.93", "3.25", "1.1", "3.6", "3.3",
+         "0.47", "0.61", "0.02", "0.23", "0.21", "0.26", "0.33", "0.05", "-0.05"],
+        ["", "1/1/2026", "2.98", "3.33", "3.68", "1.5", "3.9", "3.5",
+         "0.71", "0.82", "-0.03", "0.38", "0.3", "0.42", "0.36", "0.1", "-0.13"],
+        ["", "6/1/2026", "2.42", "2.81", "3.2", "0.98", "3.72", "3.34",
+         "0.44", "0.54", "0", "0.08", "0.36", "0.09", "0.45", "0.01", "-0.01"],
+        ["", "7/1/2026", "2.22", "2.67", "3.09", "0.84", "3.7", "3.34",
+         "0.37", "0.48", "-0.02", "0.07", "0.29", "0.08", "0.38", "0.01", "-0.04"],
+    ]
+
+    def _mct_csv(rows=None, header=None):
+        buf = io.StringIO()
+        csv.writer(buf, lineterminator="\n").writerows(
+            [["NY Fed MCT"], [], [], header or _mct_header] + (rows or _mct_rows))
+        return buf.getvalue().encode()
+
+    _mct = parse_nyfed_mct(_mct_csv())
+    _check("error" not in _mct, "MCT: a well-formed file parses clean",
+           _mct.get("error", ""))
+    _check(_mct.get("latest_value") == 2.67 and _mct.get("latest_date") == "2026-07-01",
+           "MCT: the point estimate is the FOURTH-named column's neighbour, by position")
+    _check(_mct.get("decomposed_total") == 0.84 and _mct.get("baseline") == MCT_BASELINE,
+           "MCT: the fourth MCT column is parsed as the decomposed total",
+           f"got {_mct.get('decomposed_total')}")
+    _check(abs((_mct.get("baseline", 0) + _mct.get("decomposed_total", 0))
+               - _mct.get("latest_value", 0)) < 1e-9,
+           "MCT: trend == baseline + decomposed total -- the identity holds")
+    _check(_mct.get("sectors", {}).get("goods") ==
+           {"total": 0.37, "common": 0.07, "sector_specific": 0.29},
+           "MCT: each sector carries the publisher's own three numbers",
+           f"got {_mct.get('sectors', {}).get('goods')}")
+
+    # NOTHING IS AGGREGATED. These keys were this parser's own invention -- the
+    # publisher forms no common total -- and every misreading of this source
+    # traced back to them. Their absence is part of the contract, so it is
+    # asserted rather than left to the next person's judgment.
+    _check(not ({"common_total", "sector_specific_total", "sector_total"}
+                & set(_mct)),
+           "MCT: emits NO total across sectors, and so no denominator to divide by",
+           f"got {sorted(set(_mct))}")
+
+    # The ladder is this estimate's only reference frame: a contribution has no
+    # benchmark level, so the comparison is against the same sectors earlier.
+    _ladder = _mct.get("ladder") or []
+    _check([r["date"] for r in _ladder] == ["2026-01-01", "2025-07-01", "2024-07-01"],
+           "MCT: the ladder is 6 / 12 / 24 months back, mechanically",
+           f"got {[r.get('date') for r in _ladder]}")
+    _check(_ladder and _ladder[0]["sectors"]["goods"]["common"] == 0.38
+           and _ladder[0]["point"] == 3.33,
+           "MCT: a rung carries that month's headline AND its full sector split")
+    # The move is the readable object: goods' common contribution fell 0.38 ->
+    # 0.07 over two quarters while its sector-specific term barely moved. A
+    # single print shows none of that.
+    _check(_ladder and _ladder[0]["sectors"]["goods"]["common"]
+           > _mct["sectors"]["goods"]["common"],
+           "MCT: the path is visible -- common contributions are below their "
+           "level six months earlier")
+
+    # A rung is CONTEXT, not contract. Early in the series there is nothing to
+    # show, and that must not fail the current read.
+    _short = parse_nyfed_mct(_mct_csv(_mct_rows[-2:]))
+    _check("error" not in _short and _short.get("ladder") == [],
+           "MCT: too short a history yields an EMPTY ladder, not an error",
+           _short.get("error", ""))
+
+    def _mutated(fn, header=None):
+        rows = [list(r) for r in _mct_rows]
+        for r in rows:
+            fn(r)
+        return parse_nyfed_mct(_mct_csv(rows, header))
+
+    # NEGATIVE PROBES. Each is a way the publisher could change the file while
+    # leaving every value looking plausible. A guard that is never seen to fire
+    # is not known to work.
+    def _swapped(i, j):
+        def fn(r):
+            r[i], r[j] = r[j], r[i]
+        return fn
+
+    for _label, _mut in (
+        ("point and lower68 reordered", _swapped(2, 3)),
+        ("point and the decomposed total reordered", _swapped(3, 5)),
+        ("the decomposed total and upper68 reordered", _swapped(4, 5)),
+    ):
+        _check("error" in _mutated(_mut), f"MCT: REFUSES {_label}")
+
+    _check("error" in _mutated(lambda r: r.__setitem__(5, "0.10")),
+           "MCT: REFUSES a decomposed total that breaks the baseline identity")
+    _check("error" in _mutated(lambda r: r.__setitem__(8, "9.99")),
+           "MCT: REFUSES a sector total that does not reconcile with its split")
+    _check("error" in _mutated(lambda r: r.__setitem__(8, "")),
+           "MCT: a blank sector cell is an ERROR, never a silent 0.0")
+
+    _renamed = list(_mct_header)
+    _renamed[8] = "Goods contribution"
+    _check("error" in parse_nyfed_mct(_mct_csv(header=_renamed)),
+           "MCT: a RENAMED sector column is an error, never a silent 0.0")
+
+    _five = _mct_header[:6] + ["MCT"] + _mct_header[6:]
+    _check("error" in _mutated(lambda r: r.__setitem__(slice(6, 6), ["0.0"]), _five),
+           "MCT: REFUSES a fifth MCT column")
+
+    # One row supplies every field: an out-of-order file must not pair one
+    # month's point estimate with another month's band.
+    _rev = parse_nyfed_mct(_mct_csv(list(reversed(_mct_rows))))
+    _check(_rev.get("latest_date") == "2026-07-01" and _rev.get("band_68") == [2.22, 3.09],
+           "MCT: newest-first input still pairs the point with ITS OWN band",
+           f"got {_rev.get('latest_date')} {_rev.get('band_68')}")
 
     # --- THE SECURITY BOUNDARY: the registry is literal and closed ---
     for sid, spec in PUBLISHED_SOURCES.items():

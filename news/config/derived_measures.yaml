@@ -18,7 +18,7 @@
 # a policy SETTING, not a price index, so it cannot ground an inflation impulse
 # on its own. That case is why the tag exists.
 
-version: 6
+version: 7
 
 measures:
 
@@ -30,6 +30,7 @@ measures:
     label: "Vacancies per unemployed person (V/U)"
     buckets: [growth_and_labor, monetary_policy]
     op: divide
+    align: reference_month
     inputs:
       - {group: releases, id: JTSJOL, from: latest_value}
       - {group: releases, id: UNEMPLOY, from: latest_value}
@@ -37,8 +38,11 @@ measures:
     vocab_theme: labour_demand
     axis: growth
     note: >-
-      Both legs are JOLTS/CPS monthly and land together, so the ratio is not
-      ragged. It measures labour DEMAND per available worker: falling V/U with
+      RAGGED, and aligned to JOLTS' month. JOLTS publishes about five weeks
+      after month end -- after the CPS for the FOLLOWING month -- so in most
+      weeks the two legs' latest prints are different months. Both legs are read
+      for the same month, and the measure refuses rather than pairing across
+      months. It measures labour DEMAND per available worker: falling V/U with
       stable unemployment is cooling demand, while falling V/U with rising
       unemployment is something worse.
     benchmark:
@@ -50,12 +54,15 @@ measures:
   # THE EFFECTIVE TARIFF RATE: gross customs duties over goods imports.
   # GROSS, NOT NET -- MTS table 4, never table 9: table 9 nets out refunds, and a
   # refund repays an earlier period, so charging it against this month's imports
-  # is a timing error. RAGGED: the legs publish weeks apart and compute_derived
-  # dates by the OLDEST input, so this often reads a month behind the numerator.
+  # is a timing error. The legs publish weeks apart, so both are read for the
+  # same month and the measure refuses rather than pairing across months. The
+  # date stamps are not comparable as strings -- customs duties arrive month-END
+  # and BOPGIMP month-START -- so alignment compares (year, month).
   TARIFF_RATE:
     label: "Effective tariff rate (gross duties / goods imports, ratio)"
     buckets: [trade_policy, fiscal_policy]
     op: divide
+    align: reference_month
     inputs:
       - {group: published, id: treasury_customs_duties, from: latest_value}
       - {group: releases, id: BOPGIMP, from: latest_value}

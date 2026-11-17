@@ -153,9 +153,23 @@ def _levels_block(evidence: dict) -> str:
         d = lv.get("position_detail") or {}
         if lv.get("state"):
             if d.get("percentile") is not None:
-                lines.append(
-                    f"      {lv['state']} -- {_ordinal(d['percentile'])} percentile "
-                    f"since {d.get('window_start')}")
+                pct_line = (f"      {lv['state']} -- {_ordinal(d['percentile'])} percentile "
+                            f"since {d.get('window_start')}")
+                # DROPPED YEARS ARE PART OF THE CLAIM: "25-year percentile" means
+                # something different once the pandemic is out of the window.
+                if d.get("exclude_years"):
+                    pct_line += (f", excluding {', '.join(str(y) for y in d['exclude_years'])}"
+                                 f" ({d.get('n_excluded')} observations dropped)")
+                lines.append(pct_line)
+                # HOW CLOSE THE WORD CAME TO BEING A DIFFERENT ONE. Without this
+                # the desk gets a category and no way to see that a rounding-scale
+                # move would change it -- MORTGAGE30US went "high" to "very high"
+                # on 5bp, inside its own 10bp deadband.
+                if d.get("distance_to_edge") is not None:
+                    lines.append(
+                        f"      band edge: {d['distance_to_edge']:+,.3f}{u} from the "
+                        f"{_ordinal(d.get('nearest_edge_percentile'))} percentile "
+                        f"breakpoint ({d.get('nearest_edge_value'):,.3f}{u})")
                 if d.get("window_short"):
                     lines.append(f"      NOTE: {d.get('window_short_note')}")
                 if d.get("note"):
@@ -183,12 +197,37 @@ def _levels_block(evidence: dict) -> str:
                 if tail:
                     bits += f" ({'; '.join(tail)})"
                 lines.append(bits)
+                if d.get("distance_to_edge") is not None:
+                    lines.append(
+                        f"      band edge: {d['distance_to_edge']:,.3f}{u} from the "
+                        f"nearest boundary at {d.get('nearest_edge'):+,.2f}{u}")
+                # THE BENCHMARK MOVED. Part of a change in `distance` can be the
+                # reference being restated, which reads as an economic change
+                # unless the row says otherwise.
+                if d.get("benchmark_revised"):
+                    lines.append(
+                        f"      NOTE: this benchmark was REVISED since the last "
+                        f"build -- {d.get('benchmark_prior_value')} as of "
+                        f"{d.get('benchmark_prior_as_of')}, now "
+                        f"{d.get('benchmark_value')} as of {d.get('benchmark_as_of')} "
+                        f"({d.get('benchmark_revision'):+,.4g}). Part of any change in "
+                        f"the distance above is this revision, not the economy.")
                 if d.get("note"):
                     lines.append(f"      NOTE: {d['note']}")
         elif d.get("reason"):
             # Say WHY. A measure that silently loses its benchmark looks
             # identical to one that never had one.
             lines.append(f"      no benchmark position: {d['reason']}")
+
+        # WHICH MONTHS MADE A DERIVED MEASURE. `inputs` was written by
+        # compute_derived and read by nobody, so a ratio's legs were invisible --
+        # and V/U was pairing one month's vacancies with another month's
+        # unemployment, reporting the mismatch as a move. The dates are the check.
+        if lv.get("input_dates"):
+            legs = ", ".join(f"{k} {v}" for k, v in lv["input_dates"].items())
+            lines.append(f"      computed from: {legs} (both legs the same month)")
+        elif lv.get("inputs"):
+            lines.append(f"      computed from: {', '.join(lv['inputs'])}")
 
         if lv.get("direction"):
             mag = f" {lv['magnitude']}" if lv.get("magnitude") else ""
@@ -247,6 +286,76 @@ def _levels_block(evidence: dict) -> str:
     return "\n".join(lines)
 
 
+def _pp(v) -> str:
+    """A contribution in percentage points, signed. Sign is load-bearing here:
+    sectors pulling opposite ways is the dispersion the read is about."""
+    return f"{v:+.2f}" if isinstance(v, (int, float)) else "n/a"
+
+
+def _sector_table_lines(e: dict) -> list[str]:
+    """A published decomposition, rendered as its publisher reports it.
+
+    GENERIC ON THE KEYS, never on the source id: a second decomposed estimate
+    must not need a second branch here.
+
+    NOTHING IS SUMMED AND NOTHING IS DIVIDED. This block used to render a
+    common total, a sector-specific total and the denominator they belonged
+    over -- three numbers the publisher does not publish, formed here by summing
+    across sectors. The sum nets opposing sector moves, which is the opposite of
+    the dispersion `measure_breadth` asks for, and naming a denominator invites
+    a share whose value is unbounded. What the desk gets is the publisher's own
+    per-sector numbers, at several dates, and it does the comparing.
+
+    THE LADDER IS THIS ESTIMATE'S BENCHMARK. A contribution has no economic
+    reference level the way a yield does, so there is nothing to place it
+    against except the same sectors earlier. That is also the part that is
+    IDENTIFIED: the components carry an unknown share of the model's baseline
+    constant, so their levels are not comparable across a decomposition but
+    their movements are. See DEVLOG 2026-09-26.
+    """
+    sectors = e.get("sectors")
+    if not isinstance(sectors, dict):
+        return []
+    names = [n for n, v in sectors.items() if isinstance(v, dict)]
+    if not names:
+        return []
+    label = {n: n.replace("_", " ") for n in names}
+    w = max(len(v) for v in label.values())
+
+    out = ["      (a MODEL ESTIMATE, re-estimated in full every month. The "
+           "latest point is the least",
+           "       reliable in the series -- read the path, not the point.)",
+           "      CONTRIBUTIONS TO THE TREND, as the publisher reports them, "
+           "in percentage points:",
+           f"        {'':{w}}  {'total':>7}{'common':>9}{'sector-specific':>18}"]
+    for n in names:
+        parts = sectors[n]
+        out.append(f"        {label[n]:{w}}  {_pp(parts.get('total')):>7}"
+                   f"{_pp(parts.get('common')):>9}"
+                   f"{_pp(parts.get('sector_specific')):>18}")
+
+    ladder = [r for r in (e.get("ladder") or [])
+              if isinstance(r, dict) and isinstance(r.get("sectors"), dict)
+              and isinstance(r.get("date"), str)]
+    if ladder:
+        out.append("      THE SAME SPLIT EARLIER -- common / sector-specific, "
+                   "in the same units:")
+        out.append(f"        {'':{w}}  "
+                   + "".join(f"{r['date'][:7]:>16}" for r in ladder))
+        for n in names:
+            cells = ""
+            for r in ladder:
+                parts = r["sectors"].get(n) or {}
+                cells += (f"{_pp(parts.get('common'))}/"
+                          f"{_pp(parts.get('sector_specific'))}").rjust(16)
+            out.append(f"        {label[n]:{w}}  {cells}")
+        pts = "  ".join(f"{r['date'][:7]} {r['point']:,.2f}"
+                        for r in ladder if isinstance(r.get("point"), (int, float)))
+        if pts:
+            out.append(f"        {'the headline then:':{w}}  {pts}")
+    return out
+
+
 def _published_block(evidence: dict) -> str:
     """This bucket's PUBLISHED ESTIMATES -- somebody else's model output.
 
@@ -261,6 +370,15 @@ def _published_block(evidence: dict) -> str:
     uses. Attribution alone leaves no citable token, so a desk paraphrases the
     prose or invents an uppercase id by analogy with the FRED measures -- both
     unresolvable at review while the read itself is correct. See DEVLOG 2026-08-12.
+
+    A DECOMPOSED ESTIMATE RENDERS ITS PARTS, UNAGGREGATED. Some published
+    estimates split their headline into components -- MCT's common-versus-
+    sector-specific split is the project's inflation BREADTH anchor, named as
+    such in `CLAUDE.md`. Those parts were parsed and stored and reached no
+    prompt at all, so the desk saw only the headline and duly called it the
+    common trend. What replaced that is the publisher's own per-sector numbers
+    over several dates and nothing else: no total across sectors, no
+    denominator, no share. See `_sector_table_lines` and DEVLOG 2026-09-26.
     """
     entries = (evidence or {}).get("published") or []
     if not entries:
@@ -280,6 +398,15 @@ def _published_block(evidence: dict) -> str:
         val, when = e.get("latest_value"), e.get("latest_date")
         if val is not None:
             head = f"  - {name}: {val:,.2f}"
+            # THE BAND TRAVELS WITH THE POINT. A 68% interval means one read in
+            # three falls outside it, and this publisher's is 0.87pp wide at the
+            # end of the sample against a 0.58pp average -- the end-point
+            # uncertainty any filtered estimate carries, and the reason a single
+            # print is not a reading.
+            band = e.get("band_68")
+            if (isinstance(band, (list, tuple)) and len(band) == 2
+                    and all(isinstance(b, (int, float)) for b in band)):
+                head += f", 68% band [{band[0]:,.2f}, {band[1]:,.2f}]"
             for key, label in (("reference_quarter", "for"), ("period", "for")):
                 if e.get(key):
                     head += f" {label} {e[key]}"
@@ -296,6 +423,7 @@ def _published_block(evidence: dict) -> str:
             lines.append(f"  - {name} [{basis}], contributions in pp:")
             for k, v in e["components"].items():
                 lines.append(f"      {k}: {v:,.2f}")
+        lines.extend(_sector_table_lines(e))
         if e.get("forecast_is_third_party") and e.get("forecast"):
             lines.append(f"      (this publisher also projects forward; that is "
                          f"THEIR forecast and is not a current reading)")
@@ -819,6 +947,98 @@ def _run_selftest() -> bool:
            and "policy target" not in contested,
            "a contested model estimate does NOT render as a policy commitment",
            contested)
+
+    # --- (b2) tier B's four new level keys. `_levels_block` is an ALLOWLIST of
+    # `lv.get(...)` reads, so a key computed and not rendered produces no prompt
+    # text and fails no test. Each one is asserted on the text it must produce.
+    edge = _levels_block({"levels": [dict(
+        pct, measure="MORTGAGE30US", label="30y mortgage", units="pct", level=6.71,
+        state="very high", position_detail={
+            "percentile": 90.0, "window_start": "2001-09-07",
+            "nearest_edge_percentile": 90.0, "nearest_edge_value": 6.71,
+            "distance_to_edge": 0.0})]})
+    _check("band edge:" in edge and "90th percentile breakpoint" in edge,
+           "a percentile level renders its DISTANCE TO THE BAND EDGE -- the word "
+           "is otherwise more certain than the number behind it", edge)
+
+    excl = _levels_block({"levels": [dict(
+        pct, measure="IURSA", label="Insured unemployment rate", units="pct",
+        level=1.1, state="very low by its own history", position_detail={
+            "percentile": 2.7, "window_start": "2001-09-01",
+            "exclude_years": [2020, 2021], "n_excluded": 104})]})
+    _check("excluding 2020, 2021" in excl and "104 observations dropped" in excl,
+           "an EXCLUDED year is part of the percentile's claim and renders with "
+           "it -- '25-year percentile' means something else without it", excl)
+
+    revised = _levels_block({"levels": [dict(
+        pct, measure="REAL_RATE_2Y", label="2y real rate", units="pp", level=2.05,
+        state="restrictive", position_detail={
+            "benchmark_value": 1.0086, "distance": 1.0414,
+            "benchmark_kind": "published", "benchmark_source": "HLW r*",
+            "benchmark_as_of": "2026-04-01", "benchmark_revised": True,
+            "benchmark_prior_value": 1.0573, "benchmark_prior_as_of": "2026-01-01",
+            "benchmark_revision": -0.0487})]})
+    _check("REVISED" in revised and "2026-01-01" in revised and "-0.0487" in revised,
+           "a benchmark restated between builds SAYS SO, with both vintages -- "
+           "otherwise the desk reads a revision as an economic change", revised)
+
+    derived = _levels_block({"levels": [dict(
+        pct, measure="VACANCIES_PER_UNEMPLOYED", label="V/U", units="ratio",
+        level=1.0513, state="around balance",
+        inputs=["JTSJOL", "UNEMPLOY"],
+        input_dates={"JTSJOL": "2026-07-01", "UNEMPLOY": "2026-07-01"})]})
+    _check("computed from: JTSJOL 2026-07-01, UNEMPLOY 2026-07-01" in derived,
+           "a derived measure renders WHICH MONTH each leg came from -- the "
+           "ragged pairing was invisible for exactly this reason", derived)
+
+    # A DECOMPOSED published estimate renders its parts AND its denominator.
+    # These were parsed into the snapshot and reached no prompt at all: the
+    # inflation desk was shown only the 2.67 headline and duly called that "the
+    # MCT common trend". Fourth instance of config written in good faith that
+    # reaches no consumer, invisible because the output stays plausible.
+    mct_e = {"id": "nyfed_mct", "attribution": "Multivariate Core Trend (NY Fed)",
+             "latest_value": 2.67, "latest_date": "2026-07-01",
+             "band_68": [2.22, 3.09],
+             # Carried for the parser's positional tripwire and asserted BELOW
+             # to be absent from the rendering.
+             "baseline": 1.83, "decomposed_total": 0.84,
+             "sectors": {"goods": {"total": 0.37, "common": 0.07,
+                                   "sector_specific": 0.29},
+                         "housing": {"total": -0.02, "common": 0.01,
+                                     "sector_specific": -0.04}},
+             "ladder": [{"date": "2026-01-01", "point": 3.33,
+                         "sectors": {"goods": {"total": 0.71, "common": 0.38,
+                                               "sector_specific": 0.30},
+                                     "housing": {"total": -0.03, "common": 0.10,
+                                                 "sector_specific": -0.13}}}]}
+    mct_block = _published_block({"published": [mct_e]})
+    _check("+0.07" in mct_block and "+0.29" in mct_block,
+           "a decomposed published estimate RENDERS its per-sector split at all",
+           mct_block)
+    _check("68% band [2.22, 3.09]" in mct_block,
+           "...with the band beside the point, never the point alone", mct_block)
+    _check("2026-01" in mct_block and "+0.38" in mct_block,
+           "...and the same sectors EARLIER, which is this estimate's only "
+           "reference frame", mct_block)
+    _check("-0.04" in mct_block and "-0.13" in mct_block,
+           "...signed, so a sector pulling the other way is visible rather than "
+           "netted away", mct_block)
+
+    # NOTHING SUMMED, NOTHING DIVIDED. The totals this block used to render were
+    # formed here by summing across sectors; the publisher forms no such number.
+    # Their absence is the fix, so it is asserted, not assumed.
+    _check("1.83" not in mct_block and "baseline" not in mct_block.lower(),
+           "the model's baseline constant is NOT rendered -- its meaning is not "
+           "established, and naming it invites a share over it", mct_block)
+    # The only legitimate `%` here is the band's own label; any other is a
+    # share, which is the thing this block must never form.
+    _check("0.16" not in mct_block and "0.63" not in mct_block
+           and mct_block.count("%") == mct_block.count("68% band"),
+           "no total across sectors and no share reaches the desk", mct_block)
+    _check(_published_block({"published": [
+               {"id": "x", "attribution": "A", "latest_value": 1.0}]})
+           .count("CONTRIBUTIONS") == 0,
+           "an estimate with no decomposition renders no contribution table")
 
     none_bench = _levels_block({"levels": [dict(
         pct, measure="CPIAUCSL", label="CPI", position_detail={

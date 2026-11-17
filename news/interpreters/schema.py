@@ -193,11 +193,23 @@ class InterpreterOutput(BaseModel):
                     "Otherwise report dispersion across your own measures and "
                     "say that is what you did.")
     growth_impulse: Impulse = Field(
-        description="Which way is the supplied evidence pushing GROWTH? Read it "
-                    "off a measure that moved -- never off a mechanism you know. "
-                    "'cant_tell' is correct when no measure speaks to it.")
+        description="Which way is the supplied evidence pushing GROWTH? THIS IS A "
+                    "CLAIM ABOUT A CHANGE, NOT A LEVEL, and about the horizon the "
+                    "change lines you cite actually name: it is the direction in "
+                    "which those measures moved. A level that is high but no "
+                    "longer rising is not a positive impulse -- where the level "
+                    "SITS belongs in `state` and in `read`. Read it off a measure "
+                    "that moved, never off a mechanism you know. 'steady' is a "
+                    "DIRECTION -- you looked and it is not moving -- while "
+                    "'cant_tell' is the abstention, correct when no measure "
+                    "speaks to it.")
     inflation_impulse: Impulse = Field(
-        description="Same, for INFLATION. Same rule: a measure, not a mechanism.")
+        description="Same, for INFLATION, and the same three rules: the direction "
+                    "of a change rather than the position of a level, over the "
+                    "horizon your change lines name; read off a measure rather "
+                    "than a mechanism; 'steady' a direction and 'cant_tell' the "
+                    "abstention. A measure of what inflation is EXPECTED to be "
+                    "grounds a claim about expectations, not about inflation.")
     importance: Importance = Field(
         description="How much does this matter to the ECONOMY -- level, "
                     "persistence and breadth. NOT how surprising it was, NOT how "
@@ -514,8 +526,9 @@ if __name__ == "__main__":
     Pair = build_theme_schema(
         "trade_restriction", ["no_material_restriction", "cant_tell"],
         "What duties actually collected show.",
-        {"announced_policy": {"slots": ["none_announced", "substantial", "cant_tell"],
-                              "description": "What has been announced, dated."}})
+        {"announced_policy": {"slots": ["no_new_announcements", "substantial_new",
+                                        "cant_tell"],
+                              "description": "What was announced in this window."}})
 
     _check(list(Pair.model_fields)[-2:] == ["state", "announced_policy"],
            "both states generate LAST, primary first",
@@ -527,7 +540,7 @@ if __name__ == "__main__":
     _p = {"theme": "trade_restriction", "importance_rationale": "r", "read": "r"}
     try:
         Pair(**_p, evidence=[], status="too_thin", **_abstained,
-             state="cant_tell", announced_policy="substantial")
+             state="cant_tell", announced_policy="substantial_new")
     except ValidationError:
         _check(True, "THE SAME POINT, PER ENUM: `too_thin` with a confident "
                      "SECOND state is rejected")
@@ -537,8 +550,8 @@ if __name__ == "__main__":
 
     _check(Pair(**_p, evidence=_num, status="read",
                 **{**_abstained, "importance": "low"}, state="cant_tell",
-                announced_policy="substantial").announced_policy.value
-           == "substantial",
+                announced_policy="substantial_new").announced_policy.value
+           == "substantial_new",
            "...while a real read may abstain on one state and name the other -- "
            "the announced/realised GAP this pair exists to express")
 

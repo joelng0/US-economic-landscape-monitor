@@ -47,7 +47,7 @@ CACHE_PATH = PROJECT_ROOT / "data" / "benchmark_cache.json"
 # The cache CONTRACT. Bump when the cached dict's shape changes. INVALIDATES
 # rather than migrates -- the cache is regenerable, so a mismatch means refresh,
 # not compatibility code. (The Record is the one place that rule inverts.)
-BENCHMARK_VERSION = 3
+BENCHMARK_VERSION = 4
 
 # Quantile breakpoints retained per percentile benchmark: deciles plus the tails.
 # Enough to place a level to ~1 percentile by interpolation, small enough that
@@ -55,7 +55,31 @@ BENCHMARK_VERSION = 3
 QUANTILES = [0.0, 0.01, 0.05, 0.10, 0.20, 0.30, 0.40, 0.50,
              0.60, 0.70, 0.80, 0.90, 0.95, 0.99, 1.0]
 
-VALID_KINDS = {"target", "neutral", "published", "threshold", "percentile", "none"}
+VALID_KINDS = {"target", "neutral", "published", "threshold", "percentile", "rolling", "none"}
+
+# WHAT EACH KIND SUPPLIES, and therefore which WORDS it can support.
+#
+# `external` kinds carry a reference point from outside the series -- a policy
+# target, a published r*, a definitional boundary. Only these can support a
+# VERDICT ("around balance", "around full employment", "substantial spare
+# capacity"), because a verdict is a claim about equilibrium.
+#
+# `distributional` kinds carry only the series' own history, so they can support
+# a POSITION ("high by its own history") and nothing more. A rank at the median
+# of a decade of slack is still slack.
+#
+# Keyed by KIND, never by series: six entries, not a per-measure flag. A
+# per-series direction/reference field is the deleted `invert` flag wearing a new
+# name -- see `.claude/rules/economist-data.md`.
+KIND_REFERENCE = {
+    "target": "external",
+    "neutral": "external",
+    "published": "external",
+    "threshold": "external",
+    "percentile": "distributional",
+    "rolling": "distributional",
+    "none": "silent",          # emits no position word at all
+}
 
 # Below this share of the requested window a percentile is flagged
 # `window_short`. Not an error -- a shorter percentile is still a fact -- but a
@@ -126,6 +150,30 @@ def compute_quantiles(values: list[float], quantiles: list[float] = QUANTILES) -
         frac = pos - lo
         out[f"{q:.2f}"] = vals[lo] + (vals[hi] - vals[lo]) * frac
     return out
+
+
+def value_at_percentile(pct: float, quantiles: dict) -> float | None:
+    """The inverse of `percentile_of`: the series value at rank `pct` (0-100),
+    interpolated on the same cached grid.
+
+    Exists so a percentile measure's distance to a band edge can be stated in
+    the measure's OWN units. "6.71%, 0.00pp above the p90 breakpoint of 6.71%"
+    is checkable; "at the 90th percentile, 0.0 percentile points from the edge"
+    is not a quantity anyone can act on.
+    """
+    if pct is None or not quantiles:
+        return None
+    pts = sorted((float(q) * 100.0, v) for q, v in quantiles.items())
+    if pct <= pts[0][0]:
+        return pts[0][1]
+    if pct >= pts[-1][0]:
+        return pts[-1][1]
+    for (p_lo, v_lo), (p_hi, v_hi) in zip(pts, pts[1:]):
+        if p_lo <= pct <= p_hi:
+            if p_hi == p_lo:
+                return v_lo
+            return v_lo + (v_hi - v_lo) * (pct - p_lo) / (p_hi - p_lo)
+    return None
 
 
 def percentile_of(value: float, quantiles: dict) -> float | None:
@@ -224,24 +272,51 @@ def build_benchmark_cache(
                 entry["value"] = float(latest[1])
                 entry["value_date"] = latest[0]
 
-            elif kind == "percentile":
+            elif kind in ("percentile", "rolling"):
                 years = bench.get("window_years")
                 if not years:
                     # No silent default: a percentile without a stated window is
                     # an unfalsifiable claim.
-                    raise ValueError("percentile benchmark requires `window_years`")
+                    raise ValueError(f"{kind} benchmark requires `window_years`")
                 start = date(as_of.year - int(years), as_of.month, 1).isoformat()
                 hist = fetch_history(mid, start)
                 rows = [r for r in hist
                         if r and r[1] is not None and str(r[0])[:10] <= as_of.isoformat()]
+                # DROPPING YEARS IS PART OF THE CLAIM, so it is recorded and
+                # rendered, never applied quietly. The change bands in
+                # vocabulary.yaml have excluded 2020-21 since they were cut; a
+                # percentile that cannot do the same makes the two halves of one
+                # row disagree about whether the pandemic counts.
+                excl = bench.get("exclude") or []
+                if excl:
+                    excl_years = {int(y) for y in excl}
+                    kept = [r for r in rows if int(str(r[0])[:4]) not in excl_years]
+                    if not kept:
+                        raise ValueError(f"exclude {sorted(excl_years)} removed every observation")
+                    entry["exclude_years"] = sorted(excl_years)
+                    entry["n_excluded"] = len(rows) - len(kept)
+                    rows = kept
                 if len(rows) < 30:
                     raise ValueError(
-                        f"only {len(rows)} observations in a {years}y window -- too few for a percentile")
+                        f"only {len(rows)} observations in a {years}y window -- too few for a {kind}")
                 entry["window_years"] = int(years)
                 entry["window_start"] = str(rows[0][0])[:10]
                 entry["window_end"] = str(rows[-1][0])[:10]
                 entry["n_observations"] = len(rows)
-                entry["quantiles"] = compute_quantiles([float(r[1]) for r in rows])
+                values = [float(r[1]) for r in rows]
+                if kind == "percentile":
+                    entry["quantiles"] = compute_quantiles(values)
+                else:
+                    # A TRAILING MEAN, ONE-SIDED BY CONSTRUCTION. The alternative
+                    # for a trending series is a two-sided filter (HP and
+                    # friends), whose trend at the LAST observation -- the only
+                    # one a weekly read consumes -- is revised every time the
+                    # window extends. That recreates the undisclosed-benchmark-
+                    # revision problem on a monthly cadence, and adds a free
+                    # smoothing parameter. This has neither property.
+                    if not bench.get("units"):
+                        raise ValueError("rolling benchmark needs `units` for its distance ladder")
+                    entry["value"] = sum(values) / len(values)
 
                 # ASKING FOR 25 YEARS AND GETTING 3 IS NOT THE SAME BENCHMARK.
                 # The percentile still computes and still reads as authoritative
@@ -309,6 +384,42 @@ def _fred_fetch_history(series_id: str, start: str | None) -> list[list]:
     return _series_history(series)
 
 
+def carry_prior_vintages(built: dict, path: Path = CACHE_PATH) -> dict:
+    """Fold the OUTGOING cache's published vintages into the incoming one, as
+    `prior_value` / `prior_value_date`.
+
+    A `published` benchmark is somebody else's estimate and it is RESTATED. The
+    HLW r* vintage advanced 2026-01-01 -> 2026-04-01 (1.0573 -> 1.0086) between
+    two runs, and 0.049 of REAL_RATE_2Y's 0.119 widening was that revision rather
+    than anything the economy did -- with nothing in the row saying so, the desk
+    reads a restatement as an economic change.
+
+    READ-BEFORE-OVERWRITE, deliberately, instead of a new store. `--refresh`
+    rewrites this file wholesale, so the outgoing copy is the only place the
+    previous vintage exists; the Record holds no benchmark statistic and must not
+    grow a table for one (that is a migration, and tier C's decision).
+    """
+    if not path.exists():
+        return built
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            old = json.load(f)
+    except (OSError, json.JSONDecodeError):
+        # A corrupt or unreadable previous cache must not block a rebuild: the
+        # carry is additive context, never a precondition.
+        return built
+    prev = old.get("measures") or {}
+    for mid, entry in (built.get("measures") or {}).items():
+        if entry.get("kind") != "published":
+            continue
+        was = prev.get(mid) or {}
+        if was.get("kind") != "published" or was.get("value") is None:
+            continue
+        entry["prior_value"] = was["value"]
+        entry["prior_value_date"] = was.get("value_date")
+    return built
+
+
 def save_benchmark_cache(cache: dict, path: Path = CACHE_PATH) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
@@ -353,7 +464,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     # --- quantiles round-trip ---
@@ -403,6 +514,13 @@ def _run_selftest() -> bool:
     hist_3y = [[f"2023-{(i % 12) + 1:02d}-{(i % 28) + 1:02d}", float(i)] for i in range(40)] + \
               [[f"{2024 + i // 12}-{i % 12 + 1:02d}-15", float(i)] for i in range(30)]
     fake_cfg["measures"]["SHORT"] = {"benchmark": {"kind": "percentile", "window_years": 25}}
+    # A rolling mean over a KNOWN series, so the arithmetic is checkable rather
+    # than eyeballed: hist_25y is 0..N, whose mean is exact.
+    fake_cfg["measures"]["ROLL"] = {"benchmark": {
+        "kind": "rolling", "window_years": 25, "units": "pp_utilisation",
+        "source": "its own trailing mean"}}
+    fake_cfg["measures"]["ROLL_NOUNITS"] = {"benchmark": {
+        "kind": "rolling", "window_years": 25, "source": "x"}}
 
     def fake_fetch(sid, start):
         if sid == "REF":
@@ -431,6 +549,21 @@ def _run_selftest() -> bool:
     _check(m["PUB"]["value"] == 4.1 and m["PUB"]["value_date"] == "2025-01-01",
            "a published benchmark resolves to the latest NON-FUTURE observation",
            f"got {m['PUB']}")
+    # ROLLING: the mean of the retained window, and a `value` + `units` so it
+    # flows through _position's DISTANCE branch with no levels.py change.
+    _roll_rows = [r for r in hist_25y if str(r[0])[:10] <= "2026-08-07"]
+    _expect = sum(float(r[1]) for r in _roll_rows) / len(_roll_rows)
+    _check(abs(m["ROLL"]["value"] - _expect) < 1e-9,
+           "a rolling benchmark resolves to the mean of its retained window",
+           f"got {m['ROLL'].get('value')}, expected {_expect}")
+    _check(m["ROLL"].get("units") == "pp_utilisation" and bool(m["ROLL"].get("n_observations")),
+           "...and carries units plus the window it was cut from", f"got {m['ROLL']}")
+    _check("quantiles" not in m["ROLL"],
+           "a rolling benchmark stores no quantiles -- it is a value, not a rank")
+    _check("error" in m["ROLL_NOUNITS"],
+           "a rolling benchmark without `units` REFUSES -- the distance ladder is "
+           "keyed on them, and `index` would silently accept it",
+           f"got {m['ROLL_NOUNITS']}")
     _check("quantiles" in m["PCT"] and "window_start" in m["PCT"] and m["PCT"]["window_years"] == 25,
            "a percentile benchmark caches breakpoints AND states its window", f"got {m['PCT']}")
     # Store shallow: the deep history must not survive into the cache.
@@ -461,15 +594,24 @@ def _run_selftest() -> bool:
                 if (s.get("benchmark") or {}).get("kind") not in VALID_KINDS]
     _check(not bad_kind, "every measure in benchmarks.yaml uses a known kind", f"got {bad_kind}")
     missing_window = [mid for mid, s in real["measures"].items()
-                      if (s.get("benchmark") or {}).get("kind") == "percentile"
+                      if (s.get("benchmark") or {}).get("kind") in ("percentile", "rolling")
                       and not (s.get("benchmark") or {}).get("window_years")]
     _check(not missing_window,
-           "every percentile benchmark in the real config states its window", f"got {missing_window}")
+           "every percentile/rolling benchmark in the real config states its window",
+           f"got {missing_window}")
     unsourced = [mid for mid, s in real["measures"].items()
-                 if (s.get("benchmark") or {}).get("kind") in ("target", "neutral", "published")
+                 if (s.get("benchmark") or {}).get("kind") in ("target", "neutral", "published", "rolling")
                  and not (s.get("benchmark") or {}).get("source")]
     _check(not unsourced,
-           "every target/neutral/published benchmark NAMES its source", f"got {unsourced}")
+           "every target/neutral/published/rolling benchmark NAMES its source", f"got {unsourced}")
+    # A rolling mean is placed on a DISTANCE ladder, which is keyed on the
+    # benchmark's units -- omit them and the measure falls through to another
+    # family's yardstick.
+    unitless = [mid for mid, s in real["measures"].items()
+                if (s.get("benchmark") or {}).get("kind") == "rolling"
+                and not (s.get("benchmark") or {}).get("units")]
+    _check(not unitless, "every rolling benchmark declares its distance units",
+           f"got {unitless}")
 
     print(f"\n[benchmarks self-test] {'ALL PASSED' if passed else 'SOME FAILED'}")
     return passed
@@ -480,6 +622,9 @@ if __name__ == "__main__":
 
     if "--refresh" in sys.argv:
         built = build_benchmark_cache()
+        # BEFORE the overwrite: the outgoing cache is the only record of the
+        # previous published vintage.
+        built = carry_prior_vintages(built)
         out = save_benchmark_cache(built)
         ok = [m for m, e in built["measures"].items() if "error" not in e]
         bad = {m: e["error"] for m, e in built["measures"].items() if "error" in e}
