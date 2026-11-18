@@ -737,6 +737,11 @@ derived:
       You have a computed prior in front of you. Use it as something to confirm or
       dispute, never as the answer. If the base reads you were given are thin or
       abstaining, you inherit that -- say which read you were missing.
+
+      Leave both impulses at `cant_tell`. Your question is the SIGNATURE, and the
+      directions you would state are the growth and inflation desks' -- the
+      computed prior already reads them from their reads. Restating them here
+      adds a second copy you cannot ground on a number of your own.
     state_slots: [supply_signature, demand_signature, mixed_signature,
                   indeterminate, cant_tell]
     state_description: >

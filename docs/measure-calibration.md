@@ -1,6 +1,6 @@
 # How the measure numbers were built
 
-**Version 3 · 2026-09-25** · `vocabulary.yaml` v11 · `benchmarks.yaml` v15 ·
+**Version 4 · 2026-11-17** · `vocabulary.yaml` v12 · `benchmarks.yaml` v15 ·
 `derived_measures.yaml` v7
 
 `benchmarks.yaml` moved 14 → 15 on 2026-09-26 **without bumping this file**: that
@@ -266,13 +266,26 @@ Applying it to `WEI` would move it 88.7 → 93.0 and flip its word from `above` 
 `far_above`; that is a Record-affecting change on a measure the audit did not
 raise, so it is left as a decision rather than a side effect.
 
+## 6c. PCE recut on the post-revision vintage — 2026-11-17
+
+BEA's 2026-09-30 annual revision restated three deflators back to 2021. Recut
+with the §4 method (|1-month % change|, 1990-2026 ex 2020-21, n=417, through
+2026-09):
+
+| measure | p10 | p50 | p75 | p90 | deadband | edges (was) |
+|---|---|---|---|---|---|---|
+| `PCEPI` | 0.048 | 0.181 | 0.280 | 0.389 | 0.05 | 0.18/0.28/0.39 (0.18/0.29/0.40) |
+| `PCEPILFE` | 0.066 | 0.164 | 0.234 | 0.324 | 0.07 | 0.16/0.23/0.32 (0.16/0.23/0.33) |
+
+Three edges moved down by 0.01; both deadbands held. The window also gained the
+months since the first cut, so not all of the shift is the revision.
+
 ## 7. Known gaps
 
 Carried in `TODO.md` items 0 and 0c:
 
-- **`PCEPI`/`PCEPILFE` are cut from the pre-revision vintage.** BEA's 2026-09-30
-  annual revision changes three deflators back to 2021 (~−0.1pp on core y/y).
-  Recut after it lands.
+- **PCE bands describe the 2026-09 vintage.** Recut after BEA's next annual
+  revision (§6c).
 - **Two published intervals remain unobtained**, both blocked by the publisher:
   the per-category CPI variance table (bls.gov returns 403 — a core-CPI standard
   error should replace `CPILFESL`'s percentile) and Michigan's index figure. Both

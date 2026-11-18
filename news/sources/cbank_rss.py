@@ -122,7 +122,7 @@ if __name__ == "__main__":
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         global all_passed
-        all_passed &= ok
+        all_passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     # Fed fixture carries a UTF-8 BOM (bozo=True) -- must still parse.

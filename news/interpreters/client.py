@@ -46,11 +46,16 @@ _DOTENV = dotenv_values(ENV_PATH)
 # never written out, never logged.
 KNOWN_SECRET_VALUES: set[str] = set()
 
-RESEARCH_MODEL_NAME = "claude-haiku-4-5-20251001"
-# v4-flash in its default NON-thinking mode. Moving to v4-pro or a thinking mode
-# is an eval-sweep decision, not a config edit -- a thinking model needs
-# PromptedOutput(schema). See DEVLOG 2026-08-02.
-JUDGMENT_MODEL_NAME = "deepseek-v4-flash"
+# Chosen on the 2026-11-17 sweep (DEVLOG): Haiku 5.5 carried article ids into
+# the digest that Haiku 4.5 dropped, at ~1/10 the price; v4-pro held every
+# material field identical across 15 repeats where Sonnet 5.5 split 6-4.
+RESEARCH_MODEL_NAME = "claude-haiku-5-5"
+# DeepSeek serves FLOATING names only -- there is no dated snapshot to pin, and
+# `deepseek-v4-flash` was silently re-pointed at V4.1. So the model the provider
+# reports serving is recorded per call (`usage.<pass>.served_models`). Thinking
+# is ON by default; pydantic-ai keys its tool_choice rules on the `deepseek-v4-`
+# prefix, which this name carries.
+JUDGMENT_MODEL_NAME = "deepseek-v4-pro"
 
 # Low temperature: run-to-run stability, not a note that flip-flops day to day
 # on the same facts.
@@ -59,6 +64,21 @@ DEFAULT_TEMPERATURE = 0.0
 
 def default_model_settings() -> ModelSettings:
     return ModelSettings(temperature=DEFAULT_TEMPERATURE)
+
+
+# Claude 5-generation models reject ANY non-default sampling value with a 400,
+# and the installed pydantic-ai's profiles predate Haiku 5.5 and Opus 5.5, so it
+# cannot strip `temperature` for them itself.
+_NO_SAMPLING_PREFIXES = ("claude-haiku-5", "claude-sonnet-5", "claude-opus-5",
+                         "claude-fable-5", "claude-mythos-5")
+
+
+def model_settings_for(model_name: str) -> ModelSettings:
+    """The settings a given model accepts: low temperature where it is allowed,
+    none at all where sampling parameters are rejected."""
+    if model_name.startswith(_NO_SAMPLING_PREFIXES):
+        return ModelSettings()
+    return default_model_settings()
 
 
 def _require(env_var: str) -> str:
@@ -115,16 +135,21 @@ def deepseek_model(model_name: str) -> OpenAIChatModel:
     """Build any DeepSeek model by id (deepseek-v4-flash, deepseek-v4-pro).
     Generic builder behind get_judgment_model and model_sandbox.py."""
     provider = DeepSeekProvider(api_key=_require("DEEPSEEK_API_KEY"))
-    return OpenAIChatModel(model_name, provider=provider)
+    # pydantic-ai keys DeepSeek's thinking rules (no forced tool_choice) on the
+    # `deepseek-v4-` prefix. `deepseek-flash` is DeepSeek's floating Flash name,
+    # thinking by default, so without the V4 profile every structured call 400s.
+    profile = (provider.model_profile("deepseek-v4-flash")
+               if model_name == "deepseek-flash" else None)
+    return OpenAIChatModel(model_name, provider=provider, profile=profile)
 
 
 def get_research_model() -> AnthropicModel:
-    """The cheap tool-loop / evidence-gathering model (Claude Haiku 4.5)."""
+    """The cheap tool-loop / evidence-gathering model (Claude Haiku 5.5)."""
     return anthropic_model(RESEARCH_MODEL_NAME)
 
 
 def get_judgment_model() -> OpenAIChatModel:
-    """The strong final-judgment model (DeepSeek V4 Flash, non-thinking)."""
+    """The final-judgment model (DeepSeek V4 Pro, thinking by default)."""
     return deepseek_model(JUDGMENT_MODEL_NAME)
 
 
@@ -142,7 +167,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     _check(set(INTERPRETER_ENV_KEYS) == {"ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY"},

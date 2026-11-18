@@ -33,9 +33,10 @@ appear in root `CLAUDE.md` on purpose — they must survive compaction.
     weeks. Every one of those four prohibitions is a way the tier fails softly.
   - Derived and synthesis are **single-pass, no tools, structured input**, so
     they are cheap. Only the base tier carries the tool loop.
-  - **Skip the derived tier if the base tier is incomplete**, and record the
-    reason. A supply-vs-demand read resting on three of eight base reads is worse
-    than no read.
+  - **Skip every tier above an incomplete tier**, and record which tier was
+    incomplete. A supply-vs-demand read resting on three of eight base reads is
+    worse than no read, and a synthesis missing a derived read presents a partial
+    picture as the whole one. The error names the LOWEST incomplete tier.
 - **THE FORK IS INSIDE THIS STAGE.** Pass 1 (research) is product-neutral and
   SHARED; pass 2 (judgment) is where Product 1's economist read and Product 2's
   priced-vs-mispriced read diverge. Put the seam there, not after stage 3.
@@ -105,10 +106,20 @@ appear in root `CLAUDE.md` on purpose — they must survive compaction.
   records units past the run budget as unattempted, which under three tiers would
   starve the synthesis — the one output the reader actually sees — because it
   runs last by construction. Each tier gets a reserved share.
-- **The judgment model id is pinned, never an alias** — `deepseek-chat` was an
-  alias that DeepSeek retired; `client.py` pins `deepseek-v4-flash`. Choosing
-  v4-pro or a thinking mode is an eval-sweep decision, and a thinking model also
-  needs `PromptedOutput(schema)`.
+- **Pin the model id where the provider allows it; RECORD what was served where
+  it does not.** `deepseek-chat` was retired, then `deepseek-v4-flash` was
+  silently re-pointed at V4.1 and nothing noticed. DeepSeek serves floating names
+  only, so each pass records the provider-reported model in
+  `usage.<pass>.served_models`. `client.py` pins `claude-haiku-5-5` (research)
+  and `deepseek-v4-pro` (judgment), chosen on the 2026-11-17 sweep. Changing
+  either is a sweep decision (`model_sandbox.py`), never a config edit.
+- **Settings are PER MODEL, not per run.** Claude 5-generation models 400 on any
+  `temperature`, and the installed pydantic-ai's profiles predate Haiku 5.5 and
+  Opus 5.5, so `client.model_settings_for` decides per model and an explicit
+  override still wins. pydantic-ai also keys DeepSeek's no-forced-`tool_choice`
+  rule on the `deepseek-v4-` prefix: the floating `deepseek-flash` name 400s on
+  every structured call unless built with the V4 profile, as `deepseek_model`
+  does.
 - **`run_all_buckets` returns `{unit: {output, tools_used, usage, error}}`** —
   the seam into the record, per-unit failures isolated. **`computed.cited_articles`
   RESOLVES every cited positional handle to its url + title before anything
@@ -144,7 +155,9 @@ fixed before they diverge. Full reasoning: `docs/product-1-landscape-monitor.md`
   *"what no indicator has registered yet"*, which this product promises. What is
   enforced is that the grounds are visible — `importance_rationale` plus the
   constituents, checked by `unsupported_importance` at **review**, which flags
-  and never rejects.
+  and never rejects. **It grades a DEPARTURE from normal**, and the field
+  description says so: without that, persistence and breadth made a calm,
+  at-benchmark week score `moderate` as "the backdrop" (DEVLOG 2026-11-17).
 - **DO NOT ADD `net_risk_posture`, `catalyst_type` or `directional_confidence`,**
   nor per-bucket subclasses. In order: a portfolio's property, not an economy's;
   something `fresh_prints` already computes deterministically; and a
@@ -167,6 +180,15 @@ fixed before they diverge. Full reasoning: `docs/product-1-landscape-monitor.md`
   DIRECTION (looked, not moving); `cant_tell` is the abstention. All of this
   lives in `Field(description=...)`, because that is the only text the model
   sees. DEVLOG 2026-09-26.
+- **STALENESS IS STATED, NEVER FAILED.** A direction may rest on a print that
+  did not land in the run interval: the latest quarterly release IS the latest
+  data for ~10 weeks in 13, and its change line is a real change. The prompt
+  tags each print FRESH or stale, and `run.py` attaches `stale_print` to the
+  read, which the Record keeps. Check A's `stale_read` hard-failed this and
+  was retired: it collided with the impulse definition and failed
+  `fiscal_stance` in every edition between releases. A print that SHOULD
+  have been superseded is a retrieval failure, not a judgment one.
+  DEVLOG 2026-11-18.
 - **`unchanged` IS NOT IN `ModelStatus`, and never will be.** It compares against
   a stored prior, so only the Record can set it, and showing a desk last week's
   read would anchor this week's. Reserved in `RecordStatus` because adding a
@@ -286,6 +308,11 @@ fixed before they diverge. Full reasoning: `docs/product-1-landscape-monitor.md`
   impulses.** All of their measures are `axis: neither`, so `off_axis_impulse`
   would otherwise fire at review every week on correct behaviour — and a check
   that fires weekly gets ignored.
+- **`supply_vs_demand` is told to abstain on both impulses too.** Its
+  question is the signature; the directions belong to `growth` and
+  `inflation`, and `_impulse_signature` reads them from those reads. Restated
+  here they cite only `upstream_read`, so `off_axis_impulse` fired on correct
+  economics (2026-11-17 baseline).
 - **The deterministic brief scanner cannot tell USE from MENTION.** A brief
   *forbidding* "priced in" fails it exactly like one requiring it. Write briefs
   that state the rule without reciting the vocabulary; do not soften the scan.

@@ -454,12 +454,12 @@ def _run_threshold_sweep_check() -> bool:
 
     passed = True
     ok1 = LEADER_SIM_THRESHOLD in passing
-    passed &= ok1
+    passed &= bool(ok1)
     print(f"[{'PASS' if ok1 else 'FAIL'}] production LEADER_SIM_THRESHOLD "
           f"({LEADER_SIM_THRESHOLD}) reproduces the fixture clusters exactly")
 
     ok2 = passing == [LEADER_SIM_THRESHOLD]
-    passed &= ok2
+    passed &= bool(ok2)
     print(f"[{'PASS' if ok2 else 'FAIL'}] it is the unique passing value in the "
           f"swept grid" + (f" -- passing={passing}" if not ok2 else ""))
 

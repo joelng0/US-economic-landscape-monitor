@@ -68,7 +68,7 @@ paths:
   value for both is impossible. **Neither may read the news-crawl window.** The
   old `snapshot["days_back"]` fallback made abstention behaviour depend on a
   BigQuery cost decision: a Tuesday CPI print read `fresh: False` on a Friday
-  run, and `check_abstention` hard-failed any theme that read it. A self-test
+  run, and `check_abstention` (retired 2026-11-18) hard-failed any theme that read it. A self-test
   asserts a stray `days_back` key cannot narrow either window.
 - **`has_primary` does real work, and at a 7-day window it does TOO MUCH.** The
   FIRST key in the sort chain: 17% of shortlisted clusters on 2026-07-30, but

@@ -22,7 +22,7 @@
 # ONE-WAY DOOR. Changing a band edge rewrites past editions. Bump `version` and
 # record the reason in DEVLOG.
 
-version: 11
+version: 12
 
 # --- Shared CHANGE words: how it moved -----------------------------------
 # Direction and magnitude are shared across every theme, so a word means one
@@ -552,18 +552,17 @@ measures:
       - [0.35, moderate]
       - [null, substantial]
 
-  # PCE HISTORY IS REVISABLE, and a known revision is pending: BEA's September
-  # 2026 annual revision changes the portfolio-management, legal-services and
-  # software deflators back to 2021, worth roughly -0.1pp on core y/y. These
-  # bands are cut from the pre-revision vintage; recut them once it lands.
+  # PCE HISTORY IS REVISABLE. These bands are cut from the vintage AFTER BEA's
+  # 2026-09-30 annual revision (portfolio-management, legal-services and software
+  # deflators restated back to 2021). Recut after the next annual revision.
   PCEPI:
     horizon: change.pct
     window: "1990-2026 ex 2020-21, monthly change"
     deadband: 0.05
     magnitude:
       - [0.18, slight]
-      - [0.29, modest]
-      - [0.40, moderate]
+      - [0.28, modest]
+      - [0.39, moderate]
       - [null, substantial]
 
   PCEPILFE:
@@ -573,7 +572,7 @@ measures:
     magnitude:
       - [0.16, slight]
       - [0.23, modest]
-      - [0.33, moderate]
+      - [0.32, moderate]
       - [null, substantial]
 
   # --- the quantity series: YEAR-OVER-YEAR PERCENT ---

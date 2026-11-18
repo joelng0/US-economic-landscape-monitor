@@ -408,12 +408,11 @@ below were measured or sourced on 2026-08-03 and 2026-08-06 — see `DEVLOG.md`.
       Measured on the two recorded editions the naive rule fires 3 times, once
       correctly. A support check is MODEL-ASSERTED or it does not exist; see
       `Evidence.supports`, parked. DEVLOG 2026-09-26.
-- **`axis` IS A CHECK, NOT A RENDER — the desk is never shown it.** Every
-  `axis` tag reaches `evaluate_interpret` and NOTHING in `prompt.py` prints it,
-  so a desk learns the rule only from the impulse field descriptions. That is the
-  design (a brief carries method, not prohibitions), but it means an axis change
-  is invisible to the desk and shows up only at review. Do not assume retagging a
-  measure changes what a desk cites; it changes what passes afterwards.
+- **`axis` IS RENDERED AND CHECKED.** Each LEVELS line carries `[axis: ...]`,
+  stated as a fact about the measure (what it measures), not as a prohibition, so
+  a retag now changes what the desk SEES as well as what passes review. It was a
+  check only until 2026-11-17, when a retag changed what passed and nothing a
+  desk cited. DEVLOG 2026-11-17.
 - **EXPECTATIONS ARE `axis: neither`, NOT `inflation`.** A breakeven or a survey
   measures belief about prices, not prices, and the rule is that a measure grounds
   an axis only if it MEASURES it. Until v15 the header stated that rule and then

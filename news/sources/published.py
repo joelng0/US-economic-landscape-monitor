@@ -172,7 +172,7 @@ PUBLISHED_SOURCES = {
         "publisher": "Federal Reserve Bank of San Francisco",
         "cadence": "monthly",
         "attribution": "Shapiro (2022), San Francisco Fed",
-        "units": {"components": "pp", "total": "pp", "shares": "ratio"},
+        "units": {"components": "pp"},
         "buckets": ["inflation"],
     },
     # THE ONE NON-FED HOST. `registry_hosts()` derives from this dict, so the
@@ -815,8 +815,9 @@ def parse_shapiro_supply_demand(body: bytes) -> dict:
     also set.
 
     Core y/y is taken: it is the basis the FOMC projects, and the m/m series
-    swings sign monthly. The three components sum to core PCE inflation, so their
-    SHARES are the interesting quantity -- a division, which is assembly.
+    swings sign monthly. The components are emitted as published and NOTHING is
+    formed across them -- no total, no shares. BREADTH IS CONSUMED, NOT COMPUTED
+    applies inside a parser (the MCT finding, DEVLOG 2026-09-26).
 
     `time_month` is a publisher string like ` 2026m6`, leading space and all, not
     a date cell, so it is parsed by pattern rather than by `_as_date`.
@@ -855,14 +856,8 @@ def parse_shapiro_supply_demand(body: bytes) -> dict:
         raise RuntimeError("shapiro: located the columns but parsed no complete rows")
 
     d, vals = latest
-    total = sum(vals.values())
-    out = {"latest_date": d, "basis": "core PCE, year-over-year",
-           "components": vals, "total": total}
-    if total:
-        # Shares of the TOTAL: 1.3pp of supply-driven inflation means something
-        # different at 3% than at 6%. Guarded -- components can sum near zero.
-        out["shares"] = {k: v / total for k, v in vals.items()}
-    return out
+    return {"latest_date": d, "basis": "core PCE, year-over-year",
+            "components": vals}
 
 
 def parse_treasury_customs_duties(body: bytes) -> dict:
@@ -974,7 +969,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     # --- NY FED MCT: the baseline identity and its reconciliations ---
@@ -1437,9 +1432,9 @@ def _run_selftest() -> bool:
     _check(s["components"] == {"demand": 1.20, "ambiguous": 0.90, "supply": 1.10},
            "columns are matched on ALL THREE attributes -- driver, core, y/y -- so "
            "neither the m/m nor the headline block can be picked up", f"got {s['components']}")
-    _check(abs(s["total"] - 3.20) < 1e-9 and abs(s["shares"]["supply"] - 0.34375) < 1e-6,
-           "components sum to core PCE inflation and shares divide by that total",
-           f"got {s}")
+    _check("total" not in s and "shares" not in s,
+           "shapiro forms NOTHING across its components -- no total, no shares",
+           f"got {sorted(s)}")
     _check(not _no_prose(s, "shapiro"), "shapiro returns no prose")
 
     # --- Treasury duties: the units trap -------------------------------------

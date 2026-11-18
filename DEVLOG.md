@@ -8770,3 +8770,285 @@ than resolved citations. The assertion has to run over output that carries
 `read_evidence.url`/`.title`, which arrive from GDELT and article extraction.
 Recorded because a clean scan over the wrong surface is exactly the kind of
 result that gets mistaken for a passing check.
+
+
+## 2026-11-17 — Audit tier D and the open decisions: the remediation closes
+
+Item 0's remaining work, done in one pass because every piece either changed
+prompt text or changed what reaches the Record, and either kind landing BETWEEN
+two editions confounds their diff with our own code. No paid run. Versions:
+`SNAPSHOT_VERSION` 12 → 13, `INTERPRETATIONS_VERSION` 2 → 3, `vocabulary.yaml`
+11 → 12. No Record migration.
+
+### Built
+
+- **Self-test false failures.** 38 sites in 23 modules ran `passed &= ok`
+  without `bool()`; all wrapped, first, so every later green meant something.
+- **PCE recut** on the post-revision vintage. Three edges fell 0.01, both
+  deadbands held: `PCEPI` 0.18/0.29/0.40 → 0.18/0.28/0.39, `PCEPILFE`
+  0.16/0.23/0.33 → 0.16/0.23/0.32. The window gained a few months too, so not all
+  of it is the revision. Table in `measure-calibration.md` §6c.
+- **S1 — the research digest is sanitized and fenced** before the judgment
+  pass. It is model prose written after reading untrusted bodies, so an
+  instruction in an article could pass through it unfenced.
+- **S3 — each upstream read's prose is fenced** in `_reads_block`; the enum line
+  stays outside, since it is schema-constrained and the derived desk scans it.
+- **Prompt-flag collector → `prompt_flagged`.** `_clean_untrusted` used to throw
+  the flags away, so a flagged headline reached only `INJECTION_LOG` and a
+  printout and never the unit's own result. A context-variable sink now collects
+  every flag raised while a theme's prompts are built into `entry.prompt_flags`;
+  `run.py` sets `prompt_flagged`; Check A reports `flagged_prompt_content`; the
+  Record stores it and does NOT quarantine. Named `prompt_flagged`, not the
+  planned `title_flagged`: the sink also catches the digest and the reads, so a
+  title-only name would mislabel two of its four sources. `injection_flagged`
+  (a flag on a TOOL RESULT, text the desk demonstrably read) still quarantines.
+- **E3 — completeness per tier.** Only the base tier was checked, so a failed
+  derived theme let synthesis run over a partial picture with nothing recorded.
+  A tier now runs only if every lower tier completed, and the error names the
+  LOWEST incomplete one. The probe was seen to fail under the old check ("got
+  None": synthesis ran) before passing under the new.
+- **E4 — the snapshot stamps its `stack`**: installed versions of the nine
+  evidence-shaping packages plus `EMBEDDING_MODEL_REVISION`. Requirements say
+  what should run; the stamp says what did. A missing package is `None`, never
+  omitted.
+- **S5 — the registry assertion is an allowlist.** `APPROVED_TOOL_PARAMS` lists
+  every model-supplied parameter by name and type and each signature must match
+  exactly. The old name-token denylist passed over `wikipedia_lookup(query)`,
+  the one parameter carrying model text out of the process;
+  `EGRESSING_FREE_TEXT_PARAMS` now names it. The denylist survives as a second
+  layer over the allowlist itself. This states the gap truthfully; it does not
+  close it (item 15).
+- **S6 — GDELT theme codes are validated** against `^[A-Z0-9_]+$` before the
+  LIKE filter is built; all 36 configured codes pass. Former item 17.
+- **S8 moved, not built**: the no-remote-resources assertion belongs to the
+  render, which does not exist yet. Already specified in item 3.
+
+### The six decisions (all ruled as recommended)
+
+- **B1 — `impulse_opposes_citation` is CLOSED, not built.** `TODO.md` called it
+  due while `economist-data.md` had closed it the same day (09-26): "against the
+  impulse" presumes rising ⇒ positive, false for `UNRATE`/`ICSA`/`CCSA`/`IURSA`
+  and undefined for `BOPGIMP`, so it needs the per-series sign table the project
+  bans. The two documents contradicted each other for seven weeks. The need it
+  answered (the render's change section rests on the impulse pair) moves to the
+  render, which shows each moved impulse beside the change lines it cites, and to
+  `Evidence.supports`, parked.
+- **B2 — `axis` is now rendered** on each LEVELS line, as a fact about what the
+  measure measures. Until now a retag changed what passed review and nothing a
+  desk saw.
+- **B3 — the AD/AS prior states its base.** `_impulse_signature` dropped
+  both-steady desks and returned nothing when no desk had a directional pair, so
+  the prior was absent on 08-30 and rested on one desk on 09-07 with nothing
+  saying so. It now always reports demand / supply / steady-on-both /
+  one-sided-or-abstaining counts. The demand/supply rule is unchanged.
+- **B4 — Shapiro's parser forms nothing across its components.** `total` and
+  `shares` were our arithmetic, rendered to no desk but harvested by Check A as
+  supplied, so a desk quoting a share would have passed as citing one. Removed
+  from parser, units map, evaluator and scoring's keep-list; a probe asserts a
+  stale `shares` key cannot resurrect a share as supplied.
+- **B5 — no 2020–21 exclusion sweep.** Stays per measure, added only on a
+  measured distortion.
+- **B6 — no `near_edge` flag.** The rendered distance was the fix.
+
+### Measured on the regenerated snapshot
+
+`run_20261117T113112Z`, v13: errors all null, 67 measures placed with no null
+level, 7 of 7 published, every base theme `missing_measures=[]`. The `stack`
+block matches `requirements.txt` on all nine packages. Shapiro's entry carries
+`components` and no `total`/`shares`. 2.98 GB billed.
+
+Prompt sizes, built offline from that snapshot (the reads tiers on synthetic
+upstream reads of ~900 chars of prose each, about what the 09-07 desks wrote):
+
+| prompt | chars |
+|---|---|
+| largest base research (`financial_conditions`) | 15,169 |
+| largest base judgment (`financial_conditions`) | 12,996 |
+| `supply_vs_demand` / `soft_hard_gap` | 6,216 / 6,927 |
+| **`synthesis`** | **15,691** |
+
+**Synthesis is within 2% of the 16,000 runaway ceiling.** Each fence costs ~345
+chars and synthesis carries ten, so the fences account for ~3,450 of it. The
+ceiling is a self-test tripwire on fixture data, not a run-time limit, so this
+cannot fail a live run, but a longer real read will cross it. The paid run must
+measure the real figure before deciding anything (a shared fence instruction,
+or a ceiling restated for the reads tier). `financial_conditions` research was
+already close before this change; the axis tag adds ~16 chars per level.
+
+
+## 2026-11-17 — Model choice: Haiku 5.5 for research, DeepSeek V4 Pro for judgment
+
+Settled before item 0's baseline run, so the comparison edition is not followed
+straight away by a model change.
+
+### What the research found before any run
+
+- **The pinned judgment model no longer existed.** DeepSeek retired
+  `deepseek-v4-flash`; the name is accepted and served by V4.1-Flash-1017
+  (released 2026-10-17). The rule "pinned, never an alias" had been broken from
+  outside, and nothing in the pipeline could notice. DeepSeek offers floating
+  names only (`deepseek-flash`, `deepseek-v4-pro`), so the rule cannot be met
+  there at all. Replaced by RECORDING the provider-reported model per pass
+  (`usage.<pass>.served_models`).
+- **Thinking is DeepSeek's default.** `client.py` called the judgment model
+  "non-thinking"; the 91-95% reasoning-token share measured on 08-12 already
+  said otherwise. The comment was wrong for three months.
+- **Claude 5-generation models 400 on any `temperature`**, and the installed
+  pydantic-ai (2.15) does not know Haiku 5.5 or Opus 5.5, so it would not strip
+  it. `client.model_settings_for` now decides per model.
+
+### Found during the sweep
+
+- **`deepseek-flash` 400'd every structured call**: "Thinking mode does not
+  support this tool_choice". pydantic-ai applies DeepSeek's no-forced-tool rule
+  only to names starting `deepseek-v4-`; the floating name fell through. Fixed in
+  `deepseek_model` by giving it the V4 profile. Production's `deepseek-v4-flash`
+  carried the prefix and was never affected.
+- **The sandbox overwrote its own paid runs.** `sandbox_path` named a file by
+  snapshot, kind and theme, so a multi-candidate sweep kept only the last
+  candidate's outputs. Now model + UTC stamp + random suffix; the n=5 metric
+  tables below survive only in the printed logs.
+
+### Results (all on `run_20261117T113112Z`, v13)
+
+Check B, `policy_stance`, Haiku 5.5 digest:
+
+| | flash (V4.1) n=5 | v4-pro n=5 / n=10 | Sonnet 5.5 n=5 / n=10 |
+|---|---|---|---|
+| overall agreement | 82% | 92% / 92% | 90% / 84% |
+| `state` | 60% | 100% / 100% | 100% / 60% |
+| `importance` | 80% | 100% / 100% | 80% / 60% |
+| evidence Jaccard | 0.88 | 0.90 / 0.77 | 0.91 / 0.95 |
+
+Check C placebo, `growth`: no candidate manufactured a direction (flash 0/3,
+v4-pro 0/9, Sonnet 0/9). Overstated importance: flash 3/3, v4-pro 6/9, Sonnet
+5/9. The rationales all call a persistent at-trend baseline "moderate" because
+it is the backdrop — a definition gap in `importance`, not a model property
+(`TODO.md` 10).
+
+Research, three themes, Haiku 4.5 vs 5.5: Haiku 5.5 carried 4-6 article ids per
+theme into the digest against 0-1 (the judge never sees the headline list, so an
+id not in the digest is a story the judge cannot cite), at ~1/10 the cost. Its
+literal-fidelity misses were formatting variants, a date fragment and its own
+arithmetic on fetched history; Haiku 4.5 also did arithmetic. Neither invented a
+fact; both drift into judging a little.
+
+### The decision
+
+- **Research: `claude-haiku-5-5`.**
+- **Judgment, all tiers: `deepseek-v4-pro`.** Decided by stability of the
+  MATERIAL fields: status, impulses, importance and state were identical on all
+  15 repeats, where Sonnet 5.5's importance and state split 6-4 at n=10. The
+  Record derives `unchanged` from exactly those fields, so Sonnet would report a
+  spurious change roughly every other identical week. The cost is latency
+  (75-125s a call) and ~5x Sonnet's output tokens; at a weekly cadence neither
+  binds. The default V4.1 Flash regressed against the retired V4 Flash (82% vs
+  90%, placebo 3/3 vs 1/3), so standing still was itself a worse model chosen by
+  nobody.
+- **Synthesis stays on the judgment model** until real reads exist to test Opus
+  5.5 against.
+
+The sweep cost roughly 900k tokens across six models, a few dollars. Every
+judgment run of the baseline will be on V4 Pro, so the 08-30/09-07 editions are
+on a different model as well as a different contract.
+
+
+## 2026-11-17 — `importance` grades a departure from normal
+
+The sweep's placebo showed every model rating a dead-quiet `growth` week
+`moderate` (v4-pro 6/9, Sonnet 5.5 5/9), each rationale calling a persistent
+at-trend baseline "the economy's steady-state backdrop". That is a fair reading
+of "level, persistence and breadth": a calm economy is persistent and broad. The
+field never said whether importance means distance from normal or size of the
+sector, so the models answered the second question consistently.
+
+Fixed in text only, before the baseline so every recorded edition shares the
+definition: the `importance` `Field(description=)` now says it grades a
+departure from the benchmark (or the measure's own history), that an
+at-benchmark level holding there is `low` however long and widely it has held,
+and that importance rises with distance, its duration and its breadth. One
+sentence in the judgment task tail says persistence and breadth amplify a
+departure rather than make a calm week important. Still the model's call; no
+formula.
+
+Placebo re-run, `growth`, v4-pro, n=9: **0/9 overstated importance** (was 6/9),
+0/9 directional impulses, 9/9 `around_trend`. 176k tokens, twice the estimate:
+v4-pro averaged ~14.5k output tokens a call here. The `uncited_number` codes on
+the placebo reads (9) match the pre-fix run; they come from the placebo's zeroed
+changes, not from this edit.
+
+
+## 2026-11-17 — The baseline edition (Record edition 3)
+
+First paid run on the post-remediation contract, pinned models, and the new
+`importance` definition: `run_20261117T113112Z` (v13).
+
+- **11/11 reads, no errors**, 340,340 tokens of the 480k cap (research
+  Haiku 5.5 139k over 15 requests; judgment V4 Pro 201k over 12). Served models
+  equal the pinned ids on every pass. No `prompt_flags`. 8 article reads,
+  2 refusals (one 403, one empty extract). Wall time ~25 min as predicted.
+- **Check A: 1 hard, 10 review.** Hard: `fiscal_stance` `stale_read` -- a
+  positive growth impulse off the y/y rise in quarterly BEA purchases
+  contributions, none fresh in the window. Review: `forecast_language` x3, all
+  on correct attribution of a published model's forecast; `uncited_number` x4,
+  of which "12" (12-month) and "31" (a date) are false positives; 
+  `off_axis_impulse` x2 on `supply_vs_demand`, which cites upstream reads only.
+- **Prompt sizes on real reads:** derived 7.3k / 7.5k chars, **synthesis 17,548,
+  over the 16,000 self-test ceiling** (15,691 on stand-in reads). The synthesis
+  also needed two judgment requests.
+- **Importance spread:** 2 `high` (policy_stance, trade_restriction), 9
+  `moderate`, none `low`. Not a placebo week, so not evidence against the fix.
+- **Shapiro** sanity-read on the real fetch: demand 1.21 + supply 1.13 +
+  ambiguous 0.77 = 3.11pp against core PCE 3.12%.
+- Ingested as **edition 3**, Record backed up first
+  (`data/record_2026-11-17T202120Z.db`). Three `unchanged` derived against
+  09-07 (growth, financial_conditions, policy_stance) are coincidence of
+  material keys across a model + contract change, not a finding.
+
+## 2026-11-18 — Why `fiscal_stance` fails `stale_read`: two rules, two clocks
+
+The baseline's one hard failure is not a desk error. `fiscal_stance` holds three
+quarterly BEA contribution series and nothing else numeric. Q3 printed
+2026-10-29; the run was 11-17, outside the 7-day freshness window, so all three
+are tagged stale and any direction resting on them hard-fails. The desk read
+the year-over-year change line (government +0.62pp, federal +0.88pp, "rising"),
+which is exactly what the impulse definition asks for since 09-26 ("a change
+over the horizon the cited change lines name"). The 09-07 edition fails the
+same way (negative impulse, prints stale since 08-26), so it is recurring, not
+a V4 Pro trait.
+
+The collision: `stale_read` reads "stale" as "nothing cited has moved", but
+`fresh` only means "released inside the run interval". For weekly and monthly
+series those roughly coincide; for a quarterly one they do not. The data is
+the latest in existence for ~10 weeks of every 13, yet the rule requires the
+desk to abstain on direction for all of them. Abstaining also makes the Record
+worse: the impulse would flip between `positive` on release weeks and
+`cant_tell` between them, a material-key change every few weeks with nothing
+economic behind it, where a repeated read would correctly derive `unchanged`.
+
+The data and the read are sound: Q3 contributions 0.90 / 0.91 / -0.01pp, read
+explicitly as the purchases channel only, `state` abstained as the brief asks.
+Decision pending; options in `TODO.md` 0.
+
+
+## 2026-11-18 — `stale_read` retired; `supply_vs_demand` abstains on impulses
+
+**Staleness is now stated, never failed.** The decision on the entry above: the
+pipeline already says "stale" in two places -- the prompt tags each print
+FRESH or "stale (old print, not news)", and `run.py` attaches `stale_print` to
+any read citing one, which the Record stores. Check A's `stale_read` turned
+that label into a hard failure, contradicting the impulse definition. Retired
+outright rather than downgraded to review: it would fire on `fiscal_stance`
+most weeks, and a weekly flag is an ignored flag. Rejected: per-series release
+cadences to separate "not new" from "superseded" -- a missed release is a
+retrieval failure and belongs in a retrieval check. A self-test now pins that
+a direction on a stale print draws no Check-A finding.
+
+**`supply_vs_demand` is told to leave both impulses at `cant_tell`.** It
+restated `growth` and `inflation`'s directions citing only the parent theme
+ids (`upstream_read`, deliberately non-numeric), so `off_axis_impulse` fired
+twice. Its question is the signature; `_impulse_signature` already reads the
+directions from the parents' reads, so nothing is lost. Brief text: moves its
+prompt from edition 4 on.
+
+Both apply from edition 4; edition 3 is left as recorded.

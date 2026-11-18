@@ -258,7 +258,7 @@ if __name__ == "__main__":
         actual_date, actual_val = _as_of(series, target)
         actual = (actual_date.isoformat() if actual_date else None, actual_val)
         ok = actual == tuple(expected)
-        all_passed &= ok
+        all_passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] _as_of({target_str}) -> {actual} "
               f"(expected {tuple(expected)})")
 
@@ -266,7 +266,7 @@ if __name__ == "__main__":
 
     ok = ladder["latest_value"] == EXPECTED_HORIZON_LADDER["latest_value"] \
         and ladder["latest_date"] == EXPECTED_HORIZON_LADDER["latest_date"]
-    all_passed &= ok
+    all_passed &= bool(ok)
     print(f"[{'PASS' if ok else 'FAIL'}] latest -> "
           f"{ladder['latest_value']} @ {ladder['latest_date']}")
 
@@ -278,7 +278,7 @@ if __name__ == "__main__":
             ok = act is not None and act["from_date"] == exp["from_date"] \
                 and round(act["abs"], 6) == round(exp["abs"], 6) \
                 and round(act["pct"], 4) == round(exp["pct"], 4)
-        all_passed &= ok
+        all_passed &= bool(ok)
         detail = "None" if act is None else f"{act['from_date']} abs={act['abs']:.4f} pct={act['pct']:.4f}"
         print(f"[{'PASS' if ok else 'FAIL'}] change[{horizon}] -> {detail}")
 
@@ -288,17 +288,17 @@ if __name__ == "__main__":
           and round(zdiff["sigma"], 6) == EXPECTED_MOVE_ZSCORE_DIFF["sigma"]
           and round(zdiff["z"], 6) == EXPECTED_MOVE_ZSCORE_DIFF["z"]
           and zdiff["n"] == EXPECTED_MOVE_ZSCORE_DIFF["n"])
-    all_passed &= ok
+    all_passed &= bool(ok)
     print(f"[{'PASS' if ok else 'FAIL'}] move_zscore(diff) -> {zdiff} (expected {EXPECTED_MOVE_ZSCORE_DIFF})")
 
     zflat = compute_move_zscore(MOVE_ZSCORE_FLAT_SERIES, kind="diff")
     ok = zflat["z"] == 0.0 and zflat["move"] == 0.0
-    all_passed &= ok
+    all_passed &= bool(ok)
     print(f"[{'PASS' if ok else 'FAIL'}] move_zscore(flat) -> z=0.0 ({zflat})")
 
     zshort = compute_move_zscore(MOVE_ZSCORE_SHORT_SERIES, kind="ret")
     ok = zshort["z"] is None
-    all_passed &= ok
+    all_passed &= bool(ok)
     print(f"[{'PASS' if ok else 'FAIL'}] move_zscore(short series) -> z=None ({zshort})")
 
     print(f"\n{'ALL PASSED' if all_passed else 'SOME FAILED'}")

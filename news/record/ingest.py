@@ -59,6 +59,10 @@ PROVISIONAL_FLAGS = frozenset({"revision_sensitive", "stale_print"})
 # differ by one default -- `query.current_reads` excludes it, an audit call does
 # not, and a `review_cleared` disposition lifts it.
 QUARANTINE_FLAGS = frozenset({"injection_flagged"})
+# `prompt_flagged` is deliberately NOT here: one suspicious headline in a
+# shortlist the desk never cited must not sink that week's read. It is stored
+# with the read and surfaced; a flag that rode a TOOL RESULT is the quarantining
+# case, because the desk demonstrably read that text.
 
 
 @dataclass

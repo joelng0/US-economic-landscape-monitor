@@ -22,17 +22,28 @@ variance; the placebo skips research entirely, for the reason given below.
 RIGOR: the token/cost/latency numbers are objective. Eyeballing the outputs for
 "quality" is NOT -- no ground truth, one subjective read, a handful of units.
 
+  compare_research_models  every `RESEARCH_CANDIDATES` model on the same
+                           themes: tool calls, tokens, and a literal fidelity
+                           tripwire (bracketed article ids that resolve, digest
+                           numbers found verbatim in the prompt or a tool result).
+
 Usage:
-    python -m news.interpreters.model_sandbox [bucket] [run_json]
+    python -m news.interpreters.model_sandbox [theme] [run_json]
     python -m news.interpreters.model_sandbox --consistency [theme] [n] [run_json]
     python -m news.interpreters.model_sandbox --placebo [theme] [n] [run_json]
+    python -m news.interpreters.model_sandbox --research-compare theme [theme ...]
     python -m news.interpreters.model_sandbox --self-test   # offline, no spend
+
+`--model=<text>` picks the CANDIDATES entry whose label contains <text> for
+--consistency/--placebo (default: the first). `--research=<model id>` sets the
+research model for the modes that run one (default: the pinned research model).
 
 Needs ANTHROPIC_API_KEY and DEEPSEEK_API_KEY. A candidate whose key is missing
 is skipped with a message, not a crash.
 """
 
 import json
+import re
 import sys
 import time
 import copy
@@ -46,10 +57,10 @@ from pydantic_ai import Agent, PromptedOutput
 from pydantic_ai.usage import UsageLimits
 
 from news.interpreters.client import (
+    RESEARCH_MODEL_NAME,
     anthropic_model,
-    default_model_settings,
     deepseek_model,
-    get_research_model,
+    model_settings_for,
 )
 from news.interpreters.interpret import (
     DEFAULT_TOOL_CALLS_LIMIT,
@@ -72,19 +83,41 @@ from news.interpreters.tools import extended_history, wikipedia_lookup
 # frozen enum.
 DEFAULT_THEME = "policy_stance"
 
+# The first entry is the pinned default (`--model` falls back to it). DeepSeek
+# offers no dated snapshot to pin. Opus 5.5 is a synthesis-only candidate: Checks
+# B and C run on a base theme, so for it only the side-by-side is meaningful.
 CANDIDATES: dict[str, tuple[str, str]] = {
-    "deepseek-v4-flash (current default)": ("deepseek", "deepseek-v4-flash"),
-    "deepseek-v4-pro": ("deepseek", "deepseek-v4-pro"),
-    "claude-sonnet-5 (documented fallback)": ("anthropic", "claude-sonnet-5"),
+    "deepseek-v4-pro (current default)": ("deepseek", "deepseek-v4-pro"),
+    "deepseek-flash (V4.1-Flash)": ("deepseek", "deepseek-flash"),
+    "claude-sonnet-5-5": ("anthropic", "claude-sonnet-5-5"),
+    "claude-opus-5-5 (synthesis candidate)": ("anthropic", "claude-opus-5-5"),
 }
 
+RESEARCH_CANDIDATES: tuple[str, ...] = ("claude-haiku-4-5-20251001", "claude-haiku-5-5")
+
 # Approximate $/1M tokens (input, output), for a RELATIVE sense of cost only --
-# not billing-accurate. Omit a model here to skip its cost math.
+# not billing-accurate. DeepSeek at PEAK rates (off-peak is half); Haiku 5.5 at
+# its <=100K-token-prompt rate. Omit a model here to skip its cost math.
 APPROX_PRICE_PER_M: dict[str, tuple[float, float]] = {
-    "deepseek-v4-flash": (0.14, 0.28),
-    "deepseek-v4-pro": (0.435, 0.87),
-    "claude-sonnet-5": (3.00, 15.00),
+    "deepseek-flash": (0.30, 1.20),
+    "deepseek-v4-pro": (1.32, 3.96),
+    "claude-sonnet-5-5": (2.00, 10.00),
+    "claude-opus-5-5": (4.00, 20.00),
+    "claude-haiku-4-5-20251001": (1.00, 5.00),
+    "claude-haiku-5-5": (0.10, 0.50),
 }
+
+
+def _pick_candidate(text: str | None) -> str:
+    """The CANDIDATES label containing `text` (case-insensitive); the first when
+    `text` is None. Ambiguity or no match is an error, never a silent default."""
+    if text is None:
+        return next(iter(CANDIDATES))
+    hits = [lab for lab in CANDIDATES if text.lower() in lab.lower()]
+    if len(hits) != 1:
+        raise ValueError(f"--model={text!r} matches {hits or 'nothing'}; "
+                         f"candidates: {list(CANDIDATES)}")
+    return hits[0]
 
 
 def _build_candidate(family: str, model_name: str):
@@ -96,12 +129,15 @@ def _build_candidate(family: str, model_name: str):
 
 
 def _run_research_once(bucket_name: str, bucket: dict, brief: str,
-                        global_context: dict, deps) -> tuple[str, list[str]]:
-    """Real Claude Haiku research pass, run ONCE -- its digest is then reused
-    for every judgment candidate so the comparison isolates judgment quality."""
+                        global_context: dict, deps,
+                        research_model: str | None = None,
+                        return_run: bool = False):
+    """Real research pass, run ONCE -- its digest is then reused for every
+    judgment candidate so the comparison isolates judgment quality."""
+    model_name = research_model or RESEARCH_MODEL_NAME
     prompt = build_research_prompt(bucket_name, bucket, global_context)
     agent = Agent(
-        get_research_model(),
+        anthropic_model(model_name),
         output_type=str,
         deps_type=type(deps),
         instructions=brief + _RESEARCH_SUFFIX,
@@ -110,9 +146,94 @@ def _run_research_once(bucket_name: str, bucket: dict, brief: str,
     res = agent.run_sync(
         prompt, deps=deps,
         usage_limits=UsageLimits(tool_calls_limit=DEFAULT_TOOL_CALLS_LIMIT),
-        model_settings=default_model_settings(),
+        model_settings=model_settings_for(model_name),
     )
+    if return_run:
+        return res.output, _tool_calls_fired(res), res, prompt
     return res.output, _tool_calls_fired(res)
+
+
+_BRACKET_ID_RE = re.compile(r"\[(\d+\.\d+)\]")
+_NUMBER_RE = re.compile(r"(?<![\w.])-?\d+(?:,\d{3})*(?:\.\d+)?(?!\w)")
+
+
+def digest_fidelity(digest: str, prompt: str, tool_texts: list[str],
+                    article_ids: set[str]) -> dict:
+    """A LITERAL tripwire on the research digest, not a quality score.
+
+    Bracketed article ids must resolve against the prompt's article index, and
+    every number in the digest should appear verbatim in the prompt or in a tool
+    result -- the judgment pass cites the digest, so a rounded 2.8 for 2.83 turns
+    a correct read into `uncited_number`. Article ids are excluded from the
+    number scan. A miss is "look at this", never proof of invention."""
+    ids = _BRACKET_ID_RE.findall(digest or "")
+    bad_ids = sorted({i for i in ids if i not in article_ids})
+    # Whole-number TOKENS, never substrings: "2.8" is inside "2.83", which is
+    # exactly the rounding this exists to catch.
+    corpus = set(_NUMBER_RE.findall(prompt + "\n" + "\n".join(tool_texts)))
+    scrubbed = _BRACKET_ID_RE.sub(" ", digest or "")
+    nums = [n for n in _NUMBER_RE.findall(scrubbed) if any(c.isdigit() for c in n)]
+    missing = sorted({n for n in nums if n not in corpus})
+    return {"n_ids": len(ids), "unresolved_ids": bad_ids,
+            "n_numbers": len(nums), "numbers_not_found": missing}
+
+
+def _tool_return_texts(run_result) -> list[str]:
+    return [str(getattr(p, "content", ""))
+            for m in run_result.all_messages() for p in getattr(m, "parts", [])
+            if type(p).__name__ == "ToolReturnPart"]
+
+
+def compare_research_models(themes: list[str], run_json_path: str | None = None) -> list[dict]:
+    """Every RESEARCH_CANDIDATES model on the SAME themes. Paid, manual. Reports
+    tool calls, tokens and the literal fidelity tripwire per theme and model."""
+    from news.interpreters.prompt import build_article_index
+
+    rows = []
+    for theme in themes:
+        _snap, unit, brief, _schema, gctx, deps = _theme_setup(theme, run_json_path)
+        ids = set(build_article_index(unit.get("clusters") or []))
+        for model_name in RESEARCH_CANDIDATES:
+            print(f"[sandbox/research] {theme} / {model_name} ...")
+            t0 = time.perf_counter()
+            try:
+                digest, tools, res, prompt = _run_research_once(
+                    theme, unit, brief, gctx, deps, research_model=model_name,
+                    return_run=True)
+            except Exception as exc:  # noqa: BLE001 - one model's failure isolates
+                rows.append({"theme": theme, "model": model_name,
+                             "error": f"{type(exc).__name__}: {exc}"})
+                continue
+            u = res.usage
+            in_tok = getattr(u, "input_tokens", 0) or 0
+            out_tok = getattr(u, "output_tokens", 0) or 0
+            price = APPROX_PRICE_PER_M.get(model_name)
+            rows.append({
+                "theme": theme, "model": model_name, "error": None,
+                "elapsed_s": round(time.perf_counter() - t0, 1),
+                "tool_calls": [t.get("tool") for t in tools],
+                "input_tokens": in_tok, "output_tokens": out_tok,
+                "approx_cost_usd": round(in_tok / 1e6 * price[0] + out_tok / 1e6 * price[1], 5)
+                if price else None,
+                "digest_chars": len(digest or ""),
+                "fidelity": digest_fidelity(digest, prompt, _tool_return_texts(res), ids),
+                "digest": digest,
+            })
+    _save_sandbox_run("research_compare", "+".join(themes), run_json_path,
+                      {"models": list(RESEARCH_CANDIDATES)}, rows)
+    print("\n" + "=" * 78)
+    print("RESEARCH COMPARISON (fidelity is a LITERAL tripwire, not a quality score)")
+    print("=" * 78)
+    for r in rows:
+        if r.get("error"):
+            print(f"  {r['theme']:<20} {r['model']:<28} ERROR {r['error']}")
+            continue
+        f = r["fidelity"]
+        print(f"  {r['theme']:<20} {r['model']:<28} tools={len(r['tool_calls'])} "
+              f"tokens={r['input_tokens']:,}/{r['output_tokens']:,} "
+              f"~${r['approx_cost_usd']}  ids={f['n_ids']} unresolved={f['unresolved_ids']} "
+              f"numbers={f['n_numbers']} not_found={f['numbers_not_found']}")
+    return rows
 
 
 def _output_type_for(family: str, schema):
@@ -131,7 +252,7 @@ def _run_candidate(family: str, model_name: str, model, schema, brief: str, jpro
     agent = Agent(model, output_type=_output_type_for(family, schema), instructions=brief)
     t0 = time.perf_counter()
     try:
-        res = agent.run_sync(jprompt, model_settings=default_model_settings())
+        res = agent.run_sync(jprompt, model_settings=model_settings_for(model_name))
     except Exception as exc:  # noqa: BLE001 - one candidate's failure isolates, doesn't abort the rest
         return {"model": model_name, "error": f"{type(exc).__name__}: {exc}"}
     elapsed = time.perf_counter() - t0
@@ -158,15 +279,16 @@ def _run_candidate(family: str, model_name: str, model, schema, brief: str, jpro
 
 
 def _save_sandbox_run(kind: str, unit: str, run_json_path: str | None,
-                      metrics: dict, outputs: list) -> "Path | None":
+                      metrics: dict, outputs: list,
+                      model: str | None = None) -> "Path | None":
     """Persist a PAID run beside the snapshot it used. Every call here costs real
     tokens, and nothing was being written -- so a killed run left no trace and a
     necessity baseline would have to be bought twice."""
     try:
         run_path = Path(run_json_path or str(latest_run()))
-        out = sandbox_path(run_path, kind, unit)
+        out = sandbox_path(run_path, kind, unit, model)
         out.write_text(json.dumps(
-            {"kind": kind, "unit": unit, "snapshot": run_path.name,
+            {"kind": kind, "unit": unit, "snapshot": run_path.name, "model": model,
              "metrics": metrics, "outputs": outputs}, indent=2), encoding="utf-8")
         print(f"[sandbox] wrote {out}")
         return out
@@ -311,6 +433,7 @@ def placebo_metrics(outputs: list[dict]) -> dict:
 
 def check_placebo(theme_name: str, run_json_path: str | None = None,
                   candidate_label: str | None = None, n_repeats: int = 3) -> dict:
+    # (`candidate_label` may be any unique substring of a CANDIDATES label.)
     """Check C, placebo half: a dead-quiet week must not produce a story.
 
     Bounds OPERATION, not only evaluation. Fresh data stops lookahead on the
@@ -320,7 +443,7 @@ def check_placebo(theme_name: str, run_json_path: str | None = None,
     The research pass is SKIPPED: a quiet week has no news by definition, and
     that scopes this to the judgment tier, the same isolation rationale that
     makes Check B run research once. Makes N real, paid judgment calls."""
-    candidate_label = candidate_label or next(iter(CANDIDATES))
+    candidate_label = _pick_candidate(candidate_label)
     family, model_name = CANDIDATES[candidate_label]
     print(f"[sandbox/placebo] theme: {theme_name}\n"
           f"[sandbox/placebo] model: {candidate_label} ({model_name}), "
@@ -365,7 +488,8 @@ def check_placebo(theme_name: str, run_json_path: str | None = None,
         findings += check_numbers(o, quiet, global_context,
                                   (global_context or {}).get("as_of"))[0]
     metrics["check_a_codes"] = dict(Counter(f["code"] for f in findings))
-    _save_sandbox_run("placebo", theme_name, run_json_path, metrics, outputs)
+    _save_sandbox_run("placebo", theme_name, run_json_path, metrics, outputs,
+                      model=model_name)
     _print_placebo(theme_name, candidate_label, metrics)
     return metrics
 
@@ -394,7 +518,8 @@ def _print_placebo(theme_name: str, candidate_label: str, metrics: dict) -> None
         print(f"\n  Check A over the placebo reads: {metrics['check_a_codes']}")
 
 
-def compare_judgment_models(bucket_name: str, run_json_path: str | None = None) -> list[dict]:
+def compare_judgment_models(bucket_name: str, run_json_path: str | None = None,
+                            research_model: str | None = None) -> list[dict]:
     """Run every CANDIDATES entry on the SAME theme and evidence digest. Prints a
     comparison table plus each candidate's output, and returns the raw results.
     Makes real, paid API calls."""
@@ -402,8 +527,9 @@ def compare_judgment_models(bucket_name: str, run_json_path: str | None = None) 
     snapshot, bucket, brief, schema, global_context, deps = _theme_setup(
         bucket_name, run_json_path)
 
-    print("[sandbox] running the research pass once (real Claude Haiku)...")
-    digest, tools_used = _run_research_once(bucket_name, bucket, brief, global_context, deps)
+    print(f"[sandbox] running the research pass once ({research_model or RESEARCH_MODEL_NAME})...")
+    digest, tools_used = _run_research_once(bucket_name, bucket, brief, global_context, deps,
+                                            research_model=research_model)
     print(f"[sandbox] research digest ({len(digest)} chars), tools used: {tools_used}\n")
 
     jprompt = build_judgment_prompt(bucket_name, bucket, global_context, research_notes=digest)
@@ -421,6 +547,9 @@ def compare_judgment_models(bucket_name: str, run_json_path: str | None = None) 
         r["model"] = label  # display label, not the raw model_name
         results.append(r)
 
+    _save_sandbox_run("compare", bucket_name, run_json_path,
+                      {"research_model": research_model or RESEARCH_MODEL_NAME,
+                       "digest": digest}, results)
     _print_comparison(results)
     return results
 
@@ -522,11 +651,12 @@ def _consistency_metrics(outputs: list[dict], schema) -> dict:
 def check_consistency(
     bucket_name: str, run_json_path: str | None = None,
     candidate_label: str | None = None, n_repeats: int = 5,
+    research_model: str | None = None,
 ) -> dict:
     """Run the SAME judgment candidate on the SAME evidence N times; report
     stability. Makes N real, paid judgment calls (research runs once, reused --
     see module docstring)."""
-    candidate_label = candidate_label or next(iter(CANDIDATES))
+    candidate_label = _pick_candidate(candidate_label)
     family, model_name = CANDIDATES[candidate_label]
     print(f"[sandbox/consistency] theme: {bucket_name}\n"
           f"[sandbox/consistency] model: {candidate_label} ({model_name}), "
@@ -534,8 +664,10 @@ def check_consistency(
     snapshot, bucket, brief, schema, global_context, deps = _theme_setup(
         bucket_name, run_json_path)
 
-    print("[sandbox/consistency] running the research pass once (real Claude Haiku)...")
-    digest, tools_used = _run_research_once(bucket_name, bucket, brief, global_context, deps)
+    print(f"[sandbox/consistency] running the research pass once "
+          f"({research_model or RESEARCH_MODEL_NAME})...")
+    digest, tools_used = _run_research_once(bucket_name, bucket, brief, global_context, deps,
+                                            research_model=research_model)
     print(f"[sandbox/consistency] research digest ({len(digest)} chars), tools used: {tools_used}\n")
     jprompt = build_judgment_prompt(bucket_name, bucket, global_context, research_notes=digest)
 
@@ -556,7 +688,8 @@ def check_consistency(
     metrics["n_errors"] = len(errors)
     metrics["usage_total"] = {"input_tokens": total_in, "output_tokens": total_out,
                               "total_tokens": total_in + total_out}
-    _save_sandbox_run("consistency", bucket_name, run_json_path, metrics, outputs)
+    _save_sandbox_run("consistency", bucket_name, run_json_path, metrics, outputs,
+                      model=model_name)
     _print_consistency(bucket_name, candidate_label, metrics)
     return metrics
 
@@ -594,7 +727,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     fields = _categorical_field_names(schema)
@@ -699,6 +832,38 @@ def _run_selftest() -> bool:
     _check(theme_spec(DEFAULT_THEME, load_themes()) is not None,
            f"the CLI default {DEFAULT_THEME!r} is a real theme, not a bucket id")
 
+    # Candidate selection: a unique substring picks one; ambiguity is an error.
+    _check(_pick_candidate(None) == next(iter(CANDIDATES))
+           and "v4-pro" in _pick_candidate("v4-pro"),
+           "--model picks by unique substring, defaulting to the first candidate")
+    try:
+        _pick_candidate("deepseek")
+        _ambiguous_raised = False
+    except ValueError:
+        _ambiguous_raised = True
+    _check(_ambiguous_raised, "an ambiguous --model is refused, never silently resolved")
+    _check(all(m in APPROX_PRICE_PER_M for _f, m in CANDIDATES.values())
+           and all(m in APPROX_PRICE_PER_M for m in RESEARCH_CANDIDATES),
+           "every candidate has a price, so no comparison row silently lacks a cost")
+
+    # Sampling: Claude 5-generation models get NO temperature (a 400 otherwise).
+    from news.interpreters.client import model_settings_for as _msf
+    _check(_msf("claude-haiku-5-5") == {} and _msf("claude-opus-5-5") == {}
+           and _msf("claude-sonnet-5-5") == {}
+           and "temperature" in _msf("deepseek-flash")
+           and "temperature" in _msf("claude-haiku-4-5-20251001"),
+           "temperature reaches only models that accept it")
+
+    # Digest fidelity: a rounded figure and an unknown id are caught; an exact
+    # figure, a figure from a tool result and a known id are not.
+    _fid = digest_fidelity(
+        "- [3.2] reports core PCE at 2.8; DGS2 history shows 4.17 over 1y; [9.9] too.",
+        "PCEPILFE 2.83% YoY ... [3.2] headline", ["mean 4.17 over 250 rows"], {"3.2"})
+    _check(_fid["unresolved_ids"] == ["9.9"] and _fid["numbers_not_found"] == ["2.8"]
+           and _fid["n_ids"] == 2,
+           "fidelity flags the rounded 2.8 and the unknown [9.9], not the exact 4.17",
+           str(_fid))
+
     print(f"\n[model_sandbox Check B self-test] {'ALL PASSED' if passed else 'SOME FAILED'}")
     return passed
 
@@ -716,17 +881,24 @@ if __name__ == "__main__":
     print("=" * 78 + "\n")
 
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if "--placebo" in sys.argv:
+    opts = dict(a[2:].split("=", 1) for a in sys.argv[1:]
+                if a.startswith("--") and "=" in a)
+    model_opt, research_opt = opts.get("model"), opts.get("research")
+    if "--research-compare" in sys.argv:
+        compare_research_models(args or [DEFAULT_THEME])
+    elif "--placebo" in sys.argv:
         theme = args[0] if args else DEFAULT_THEME
         n_repeats = int(args[1]) if len(args) > 1 else 3
         run_path = args[2] if len(args) > 2 else None
-        check_placebo(theme, run_json_path=run_path, n_repeats=n_repeats)
+        check_placebo(theme, run_json_path=run_path, candidate_label=model_opt,
+                      n_repeats=n_repeats)
     elif "--consistency" in sys.argv:
         bucket = args[0] if args else DEFAULT_THEME
         n_repeats = int(args[1]) if len(args) > 1 else 5
         run_path = args[2] if len(args) > 2 else None
-        check_consistency(bucket, run_json_path=run_path, n_repeats=n_repeats)
+        check_consistency(bucket, run_json_path=run_path, candidate_label=model_opt,
+                          n_repeats=n_repeats, research_model=research_opt)
     else:
         bucket = args[0] if args else DEFAULT_THEME
         run_path = args[1] if len(args) > 1 else None
-        compare_judgment_models(bucket, run_path)
+        compare_judgment_models(bucket, run_path, research_model=research_opt)

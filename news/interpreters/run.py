@@ -87,7 +87,8 @@ REVISION_SENSITIVE_REFS = frozenset({
 
 
 def _computed_envelope(output: dict, bucket: dict, tools_used: list,
-                       global_context: dict | None = None) -> dict:
+                       global_context: dict | None = None,
+                       prompt_flags: list | None = None) -> dict:
     """What the PIPELINE knows about a read, attached rather than asked for.
 
     Asking a model to restate what we already computed only buys a chance of
@@ -137,6 +138,8 @@ def _computed_envelope(output: dict, bucket: dict, tools_used: list,
     if any((c.get("result") or {}).get("injection_flags")
            for c in tools_used or [] if isinstance(c, dict)):
         flags.append("injection_flagged")
+    if prompt_flags:
+        flags.append("prompt_flagged")
     if cited & REVISION_SENSITIVE_REFS:
         flags.append("revision_sensitive")
 
@@ -183,7 +186,7 @@ def interpret_run_file(path: Path, taxonomy: dict | None = None, **kwargs) -> Pa
             supplied = {}
         entry["computed"] = _computed_envelope(
             entry["output"], supplied, entry.get("tools_used") or [],
-            global_context)
+            global_context, entry.get("prompt_flags"))
 
     out = {
         "interpretations_version": INTERPRETATIONS_VERSION,
@@ -213,7 +216,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str) -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}")
 
     from news.processing.themes import TIERS, load_themes
@@ -300,6 +303,17 @@ def _run_selftest() -> bool:
         _check("pipeline_flags" not in sibling["interpretations"]
                ["inflation"]["output"],
                "the envelope sits BESIDE the model output, not inside it")
+
+        # A prompt-time flag becomes `prompt_flagged`; no flags, no pipeline flag.
+        _flagged_env = _computed_envelope(
+            {"evidence": []}, {"evidence": {}}, [], None,
+            [{"channel": "article_title", "ref": "1.1", "flags": ["imperative_override"]}])
+        _clean_env = _computed_envelope({"evidence": []}, {"evidence": {}}, [], None, [])
+        _check("prompt_flagged" in _flagged_env["pipeline_flags"]
+               and "injection_flagged" not in _flagged_env["pipeline_flags"]
+               and "prompt_flagged" not in _clean_env["pipeline_flags"],
+               "a prompt-time flag sets prompt_flagged -- and only that, so the "
+               "Record surfaces it without quarantining the read")
 
         # POSITIONAL HANDLES ARE RESOLVED BEFORE ANYTHING DURABLE SEES THEM.
         # Built directly rather than via the mock run, so the assertion pins the

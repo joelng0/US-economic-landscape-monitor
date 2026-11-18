@@ -32,7 +32,7 @@ ENV_PATH = PROJECT_ROOT / ".env"
 #
 # Lives in this stdlib-only leaf rather than join.py, because the interpreters
 # must never import the stage-2 stack and join.py pulls spaCy via dedup.py.
-SNAPSHOT_VERSION = 12
+SNAPSHOT_VERSION = 13
 
 # The STAGE-3 sibling's contract and the product that wrote it. Same
 # invalidate-never-migrate rule; bump on any shape change to what
@@ -42,7 +42,7 @@ SNAPSHOT_VERSION = 12
 # and most of its shape and fork INSIDE stage 3, so two siblings differing only
 # in the meaning of their judgment fields is a mix-up nothing downstream could
 # detect -- hence written and checked before the second product exists.
-INTERPRETATIONS_VERSION = 2
+INTERPRETATIONS_VERSION = 3
 PRODUCT = "landscape_monitor"
 
 
@@ -89,10 +89,23 @@ def interpretations_path(run_path: Path) -> Path:
     return run_path.with_name(f"{run_path.stem}_interpretations.json")
 
 
-def sandbox_path(run_path: Path, kind: str, unit: str) -> Path:
+def sandbox_path(run_path: Path, kind: str, unit: str, model: str | None = None) -> Path:
     """Where a PAID sandbox run records itself, beside the snapshot it used.
-    Sibling to `interpretations_path`: the snapshot is never written to."""
-    return run_path.with_name(f"{run_path.stem}_sandbox_{kind}_{unit}.json")
+    Sibling to `interpretations_path`: the snapshot is never written to.
+
+    The MODEL and a UTC stamp are in the name: a sweep runs the same kind and
+    unit once per candidate, and a name without them let each paid run
+    overwrite the last."""
+    import secrets
+    from datetime import datetime, timezone
+
+    # The random suffix, not the clock, guarantees uniqueness: Windows can hand
+    # two back-to-back calls the same microsecond.
+    stamp = (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+             + "_" + secrets.token_hex(3))
+    tag = "".join(c if c.isalnum() or c in "-." else "-" for c in model) if model else ""
+    return run_path.with_name(
+        f"{run_path.stem}_sandbox_{kind}_{unit}{'_' + tag if tag else ''}_{stamp}.json")
 
 
 def load_interpretations(path: Path, product: str = PRODUCT) -> dict:
@@ -148,7 +161,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     def _refuses(fn, path, why: str) -> bool:
@@ -214,6 +227,12 @@ def _run_selftest() -> bool:
     _check("_sandbox_" in sand.name and sand.name.endswith(".json"),
            f"sandbox_path is distinguishable from the interpretations sibling",
            sand.name)
+    _a = sandbox_path(run, "consistency", "growth", "deepseek-v4-pro")
+    _b = sandbox_path(run, "consistency", "growth", "claude-sonnet-5-5")
+    _check(_a != _b and "deepseek-v4-pro" in _a.name
+           and sandbox_path(run, "placebo", "growth", "x") != sandbox_path(run, "placebo", "growth", "x"),
+           "two candidates -- or one candidate twice -- never share a sandbox file",
+           f"{_a.name} / {_b.name}")
 
     print(f"[paths self-test] {'ALL PASSED' if passed else 'SOME FAILED'}")
     return passed

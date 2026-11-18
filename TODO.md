@@ -25,7 +25,7 @@ at the date given.
 
 | Module | State | DEVLOG |
 |---|---|---|
-| `sources/gdelt.py` | BigQuery discovery + credible-source filter | 07-18/21 |
+| `sources/gdelt.py` | BigQuery discovery + credible-source filter; **theme codes validated against `^[A-Z0-9_]+$` before the LIKE filter is built (11-17)** | 07-18/21, 11-17 |
 | `sources/wikipedia.py` | `search_encyclopedia` live; current-events discovery built but UNWIRED (item 13) | 07-22, 08-13 |
 | `sources/market.py` | 19-instrument snapshot, horizon ladder; `compute_move_zscore` retained but **DORMANT — no production caller** | 07-19/22, 08-18 |
 | `sources/fred.py` | 62 series in 11 groups; 3 transforms incl. `rate_stats`; both legs wall-clock bounded, calendar cached. **Raw `history` on EVERY series (09-07), windowed per `freq` in OBSERVATIONS — 800d daily/weekly, 1460d monthly, 3650d quarterly; declared `freq` checked against observed spacing; `--live` smoke test wired** | 07-19/21, 08-09/10, 09-07 |
@@ -34,10 +34,10 @@ at the date given.
 | `sources/sanitize.py` | strip/scan/fence + `INJECTION_LOG`; stdlib-only leaf | 08-01 |
 | `redaction.py` | **NEW 09-25.** Stdlib-only leaf: scrubs env-named secrets from any string before it is printed or persisted. `client.redact` delegates its env scan here, keeping `KNOWN_SECRET_VALUES` beside its own loader; `fred.py` and `run.py` import it directly (stage 2 must not import `client.py`) | 09-25 |
 | `sources/bq_ledger.py` | Append-only bytes-billed log + rolling 30d total | 08-07 |
-| `sources/published.py` | 7 published estimates, all parsed + live-verified; literal-URL registry (incl. the Treasury query string), numbers only. **Per-key `units` map on every entry (09-04); the registry owns units, the parser's prose is `units_note`**. **`nyfed_mct` REWRITTEN 09-26: emits the publisher's per-sector split unaggregated plus a mechanical 6/12/24-month ladder, and NO total across sectors — `common_total`/`sector_specific_total`/`sector_total` were this parser's own sums and are gone. `baseline`/`decomposed_total` stay as the POSITIONAL TRIPWIRE only, never rendered (the constant is exact but its meaning is not established). 4 guards, 7 negative probes.** `parse_shapiro_supply_demand` still forms `total`/`shares` — same construction, milder (see item 0). Host check is string-only and 4 of 7 have no payload guard (item 7) | 08-07/09 |
+| `sources/published.py` | 7 published estimates, all parsed + live-verified; literal-URL registry (incl. the Treasury query string), numbers only. **Per-key `units` map on every entry (09-04); the registry owns units, the parser's prose is `units_note`**. **`nyfed_mct` REWRITTEN 09-26: emits the publisher's per-sector split unaggregated plus a mechanical 6/12/24-month ladder, and NO total across sectors — `common_total`/`sector_specific_total`/`sector_total` were this parser's own sums and are gone. `baseline`/`decomposed_total` stay as the POSITIONAL TRIPWIRE only, never rendered (the constant is exact but its meaning is not established). 4 guards, 7 negative probes.** `parse_shapiro_supply_demand` **forms no total or shares (11-17)** — components only, as published. Host check is string-only and 4 of 7 have no payload guard (item 7) | 08-07/09 |
 | `sources/source_tiers.py` | Allowlist + suffix domain matching; stdlib-only leaf. **Own `__main__`, 20 checks incl. the `cnn.com.evil.com` suffix probe (09-25)** | 07-31, 09-25 |
 | `processing/dedup.py` | `leader_cluster_articles()` + phase profiling. **Embedding WEIGHTS pinned by Hub commit (`EMBEDDING_MODEL_REVISION`, 09-25), not just the library** | 07-17/21, 08-09, 09-25 |
-| `processing/join.py` | Builds the one snapshot from FIVE legs; leg failures in `errors` | 07-20/22, 08-09 |
+| `processing/join.py` | Builds the one snapshot from FIVE legs; leg failures in `errors`; **stamps the resolved `stack` (evidence-shaping package versions + embedding revision, 11-17)** | 07-20/22, 08-09, 11-17 |
 | `processing/scoring.py` | **Imports the stdlib leaf directly, NOT via `gdelt.py` (09-25) — a fresh interpreter now exports 0 keys where it exported 3; asserted in a subprocess.** Objective signals + triage; `all_levels` is the authoritative levels layer and buckets are a VIEW over it; **emits no market-reaction magnitude and no `bucket_ranking`** | 07-22, 08-07/10/12, 08-18 |
 | `processing/benchmarks.py` | Benchmark cache: fetch deep, store shallow. **Both `benchmark_version` AND `config_version` gated (09-04) — a yaml edit no longer leaves a stale benchmark in force** | 08-07, 09-04 |
 | `processing/levels.py` | Level vs benchmark -> controlled word; derived measures. **Per-measure change bands + `not distinguishable from zero`**; fallback users printed with their horizon | 08-07/09, 08-13 |
@@ -47,7 +47,7 @@ at the date given.
 | `interpreters/schema.py` | Shared base + **11 generated per-theme schemas**; **the impulse pair is a CHANGE at the horizon cited, stated in `Field(description=)` (09-26)**; per-class `ABSTAINABLE`; output field is `theme`, not `bucket`; `upstream_read` role, deliberately NON-numeric | 08-10/12, 08-20 |
 | `interpreters/tools.py` | `extended_history`, `wikipedia_lookup`, `read_article`. **`extended_history` now serves every FRED series, not 23 (09-07); truncation is judged against the stamped `history_window_days`, not the span between prints** | 07-31, 09-07 |
 | `interpreters/prompt.py` | Levels first; judgment prompt drops news clusters; neither pass renders a reaction magnitude, even from a stale snapshot; **`_reads_block` renders no cross-tier article id and NAMES shared sources**; per-tier ref clause on one shared task paragraph; computed AD/AS prior for the derived tier; published estimates and central-bank items carry a citable id; benchmark kind/vintage/ref rendered. **Own `__main__`, render assertions incl. the decomposition table; both unit maps asserted total.** `_sector_table_lines` (09-26) renders a published decomposition per component with a date ladder and asserts that NO total, denominator or share reaches the desk; `band_68` now rides every headline that has one | 07-31, 08-01/07/12, 08-18/20 |
-| `interpreters/paths.py` | **Own `__main__`, 11 checks (09-25).** `SNAPSHOT_VERSION` **12** + `load_snapshot`; `INTERPRETATIONS_VERSION` **2** + `PRODUCT` gates | 07-30, 08-02/10/12, 08-13/14, 08-18/20 |
+| `interpreters/paths.py` | **Own `__main__`, 11 checks (09-25).** `SNAPSHOT_VERSION` **13** + `load_snapshot`; `INTERPRETATIONS_VERSION` **3** + `PRODUCT` gates | 07-30, 08-02/10/12, 08-13/14, 08-18/20 |
 | `interpreters/evaluate_interpret.py` | Check A, 0 tokens, 9 checks incl. `off_axis_impulse` (**a TYPE check, not a support check — `DEVLOG.md` 09-18**), `unsupported_importance`, `uncited_number` (**unit-aware: renderings incl. money, same-measure differences, tolerance from the literal, magnitude matching, article-id exclusion; 14.7% escape rate, measured**), `news_only_read`; resolves THEME units via `_unit_for`, which now also returns the NAMESPACE so a theme is validated against its own schema; reads-tier namespaces via `_inherit_from_reads` (+ `theme_reads`, `upstream_role_misuse`); central-bank `cb` ids in the namespace, selection mirrored + drift-asserted. **`_supplied_numbers` walks NESTED published values (09-26): sector dicts were passed to `add`, which drops anything `float()` rejects, so every per-sector number scored as unsupplied — a desk citing the breadth split would have been marked as inventing it** | 07-26/27, 08-02, 08-10/12, 08-18/20 |
 | `interpreters/model_sandbox.py` | Check B (consistency) **and Check C's placebo half**, both paid + manual. Re-pointed bucket->theme 08-12; it had been dead code since the schema change. Re-run 08-30 — first proof the repair works. **Placebo built and RUN 09-04; paid runs now PERSIST beside their snapshot** | 07-27, 08-12, 08-30, 09-04 |
 | `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **TWO real editions ingested (08-30, 09-07); the diff is live-verified** | 09-07 |
@@ -56,13 +56,13 @@ at the date given.
 | `docs/` | Design specs: product 1 (active), product 2 (deferred), evidence base, **measure calibration (v1, dated)** | 08-03, 08-06/07, 08-14 |
 | `.claude/rules/` | 6 path-scoped rule files | 08-03, 08-06/07, 08-10 |
 
-**Last stage-1/2 run: `run_20260907T184747Z` (09-07)** — `snapshot_version` 9, **OFF-CONTRACT against the current `SNAPSHOT_VERSION` 12 and cannot be re-interpreted; regenerate (free) rather than reaching for it**,
-3.23 MB, 66 measures, 7 published, all 11 themes `missing_measures=[]`, **no
-null levels and `errors: {}`**. FRED took **50.2s** of its 240s budget — faster
-than the 54.6s pre-history baseline; 61 series, 0 without history, 0 freq
-mismatches. GDELT is 86.3% of retrieval; NER is 78.9% of clustering at n=8,691,
-so the n≈225 profile is re-verified, not stale. One BigQuery query, 3.24 GB.
-**Last stage-3 run: 11/11 themes against that snapshot (09-07)** — 288,399
+**Last stage-1/2 run: `run_20261117T113112Z` (11-17)** — `snapshot_version`
+13, ON-CONTRACT and not yet interpreted (item 0). 2.69 MB, 67 measures, all
+placed and all carrying `axis`; 7 of 7 published; all 8 base themes
+`missing_measures=[]`; `errors` all null. Retrieval 486s (GDELT 83%), clustering
+326s (NER 77% at n=7,347). One BigQuery query, 2.98 GB. Benchmark cache built
+09-26 — refresh before a run that needs it, never back to back with `news.run`.
+**Last stage-3 run: 11/11 themes against the v9 snapshot (09-07)** — 288,399
 tokens of the 480,000 ceiling, 29 requests; 12 `read_article` calls, 6 loud
 refusals. `DEVLOG.md` 09-07. Check A has NOT been re-run against it.
 
@@ -81,121 +81,50 @@ without a snapshot is waiting on a paid run.
 **Standing operating facts**, each measured, each with its DEVLOG entry:
 - A healthy full run is **~13 min stage 1/2 and ~13 min stage 3**. GDELT is ~90%
   of retrieval and is the next optimisation target, not FRED (08-11).
-- **`deepseek-v4-flash` reasoning tokens are 91-95% of every judgment response**
-  and are billed as output. Size any budget WITH them (08-12).
+- **Judgment reasoning tokens dominate output** and are billed as output: 91-95%
+  on the retired v4-flash (08-12); `deepseek-v4-pro` emits ~9-10k output tokens
+  per judgment call, ~5x Sonnet 5.5. Size any budget WITH them (11-17).
 - Prompt size is bounded by a **16,000-char RUNAWAY assertion** that no fixture
   can exercise — only periodic measurement catches drift (08-12).
 - No injection flag has ever fired live; those paths are self-test-verified only.
-- **The judgment model's NOISE FLOOR** (Check B, `policy_stance`, n=5, v4-flash,
-  08-30): 90% overall categorical agreement, evidence Jaccard **0.75**, and two
-  fields unstable on IDENTICAL input — `persistence` and `rstar_sensitivity`,
-  both 60%. Any ablation result smaller than that has measured nothing. A
-  5-repeat batch costs **66k judgment tokens**, not the ~25k the July run
-  suggested — v4-flash bills reasoning as output (08-30).
+- **The judgment model's NOISE FLOOR** (Check B, `policy_stance`,
+  `deepseek-v4-pro`, n=5 + n=10, 11-17): 92% overall categorical agreement both
+  times; `status`, both impulses, `importance` and `state` identical on all 15;
+  `persistence` and `rstar_sensitivity` 70%; evidence Jaccard 0.90 then 0.77.
+  Any ablation result smaller than that has measured nothing. A 10-repeat batch
+  costs ~168k judgment tokens. (The retired v4-flash's floor, 08-30, was 90%.)
 - **`uncited_number`'s ESCAPE RATE is 14.7%** on a 12-measure unit, seeded and
   offline. It is a tripwire, not a net, and a zero proves nothing (09-04).
 - **The desk does NOT manufacture a story on a quiet week** (Check C placebo,
-  `growth`, n=3, 09-04): 0/3 directional impulses, 3/3 `around_trend`. The one
-  `moderate` importance rested on the two measures the placebo cannot silence.
-  A 3-repeat placebo costs **34k tokens** and skips the research pass (09-04).
+  `growth`, `deepseek-v4-pro`, 11-17, after the `importance` definition fix):
+  0/9 directional impulses, 0/9 overstated importance, 9/9 `around_trend`.
+  Before the fix it rated the same week `moderate` 6/9. A 9-repeat placebo on
+  v4-pro costs ~176k tokens and skips research.
 
 ## Next steps, in priority order
 
-0. **THE AUDIT REMEDIATION — four tiers, in this order.** Independent security,
-   engineering and economics audits over stages 1–4 (S1–S8, E1–E10, M1–M12).
-   `DEVLOG.md` 2026-09-24. **The gate is the next PAID stage-3 run, not calendar
-   time** — everything in B and C changes what gets WRITTEN to the Record.
-     - **MCT follow-up — DONE 2026-09-26**, out of tier order because it was
-       the A work being read, not new scope. The parser was COMPUTING breadth
-       (summing the publisher's six split columns into a common total it does
-       not publish) and the render named a denominator over a constant whose
-       meaning is not established. Both gone; the desk gets per-sector values on
-       a 6/12/24 ladder. `DEVLOG.md` 2026-09-26. `SNAPSHOT_VERSION` 10 → 11.
-       **Still open, deliberately:** `parse_shapiro_supply_demand` forms
-       `total = sum(components)` and `shares = v/total`. Same construction, and
-       milder on every axis — the denominator is core PCE inflation, it is
-       meaningful, it does not cross zero in this sample, and shares are the
-       publisher's own framing. Decide it on its own merits, not by analogy.
-       **Also open:** whether MCT keeps its "most direct evidence" billing for
-       breadth in `themes.yaml` over median/trimmed, which are measurements
-       rather than model output. A hierarchy judgment, not a defect.
-     - **A — DONE 2026-09-25** (S4, E2, S2, M9, E5, E7, E4-pinning).
-       `DEVLOG.md` 2026-09-25. `SNAPSHOT_VERSION` 9 → 10.
-     - **B — DONE 2026-09-25** (M1, M12, M4, M10, M8, M11+M2, M5, M6).
-       `DEVLOG.md` 2026-09-25. `SNAPSHOT_VERSION` 11 → 12, `BENCHMARK_VERSION`
-       3 → 4, `benchmarks.yaml` 14, `vocabulary.yaml` 11,
-       `derived_measures.yaml` 7. Sweep 29 green / 0 red.
-       **Every finding was re-verified first; two did not survive as stated.**
-       M1 was sharper than reported (the aligned V/U did not move AT ALL — the
-       recorded fall was pure artefact, not an inverted sign). M10(b) was
-       weaker: dropping 2020-21 shifts ranks by only −1.4 to +4.3 percentile
-       points, not the large compression claimed.
-       **Three open items this left, each a deliberate decision rather than a
-       gap:**
-         - **`exclude: [2020, 2021]` is applied to `IURSA` only.** Sweeping it
-           across the config would flip `WEI` from `above` to `far_above`
-           (88.7 → 93.0) — a Record-affecting change on a measure no audit
-           raised. Decide it on its own merits.
-         - **A `near_edge` emphasis flag was NOT built.** The edge distance is
-           now rendered with no threshold, which needs no calibration. Whether a
-           flag on top is worth having should be decided from the book-wide
-           distance sweep (DEVLOG 2026-09-25), not guessed.
-         - **38 sites in 23 modules still use a bitwise `passed &= ok` without
-           `bool()`** (counted 11-17), which can report SOME FAILED while every check prints PASS.
-           Fixed in `benchmarks.py`; `article.py`, `sanitize.py` and
-           `record/__main__.py` already had `bool(ok)`. Mechanical, one line
-           each, and it can only cause spurious FAILURES — never a false pass.
-     - **C — DONE 2026-09-26** (M3, M7, M6, E9). `DEVLOG.md` 2026-09-26.
-       `themes.yaml` 4, `benchmarks.yaml` 15. No snapshot bump, no
-       interpretations bump, **no Record migration**.
-       **All four doors were decided on the two recorded editions, and all four
-       moved once measured:**
-         - **M3** — `announced_policy` is a FLOW scoped to the evidence window,
-           not a stock; slots renamed `liberalising_new` /
-           `no_new_announcements` / `modest_new` / `substantial_new`. The
-           accumulated stock is rebuilt in the render (item 3). Two stored state
-           rows carry retired names and are NOT migrated; `_slot_warnings` names
-           them on re-ingest.
-         - **M7** — the impulse is a CHANGE at the horizon cited (schema
-           descriptions + three briefs), and the four expectation instruments
-           move to `axis: neither`. The axis change flips 0 of the 14 stated
-           impulses on the two editions; it is preventive, and the probe that
-           proves it bites is in `DEVLOG.md`.
-         - **M6** — the standing "ship the flag first" decision is SUPERSEDED,
-           not dropped. Deferred one tier; see Parked.
-         - **E9** — ANSWERED, not deferred. The column is NOT dropped: that
-           needs `DROP COLUMN`, which `mutation_offenders` forbids by design, so
-           the audit's fix would weaken the append-only guard to delete a
-           redundancy. The `LAG` now orders on `editions.as_of` and
-           `query.as_of_divergences` asserts the two cannot diverge.
-       **Three open items this left, each a deliberate decision rather than a
-       gap:**
-         - **`axis` reaches the evaluator and NEVER the render.** Nothing in
-           `prompt.py` prints it, so a retag changes what PASSES afterwards, not
-           what a desk cites. Decide whether the desk should be shown its
-           on-axis measures, knowing a brief carries method rather than
-           prohibitions. Changing it moves prompt text, so it belongs with
-           tier D's S1/S3.
-         - **`_impulse_signature` discards `steady`.** It counts a read only
-           when BOTH impulses are `positive`/`negative`, so the AD/AS prior was
-           ABSENT on 08-30 and rested on a SINGLE desk on 09-07. The cross-desk
-           signature has never been computed from more than one desk.
-         - **`impulse_opposes_citation` is now due**, immediately, since M7 has
-           landed and "against the impulse" finally has a referent. Re-measure
-           against the same two editions before shipping.
-     - **Before the gating run: recut the PCE bands.** Unblocked — BEA's
-       2026-09-30 annual revision has landed (moved from Parked 11-17). It
-       changes the bands' words, so do it BEFORE the run whose diff is compared
-       against later ones, not after. The revision moves the
-       portfolio-management, legal-services and software deflators back to 2021,
-       ~-0.1pp on core y/y; `PCEPI`/`PCEPILFE` are calibrated on the
-       pre-revision vintage.
-     - **D — engineering.** S1+S3 fence the research digest and the upstream
-       reads, plus a title-flag collector — **both before any run meant to be
-       compared with later ones**, since fencing changes prompt text. E4's
-       snapshot stamp. E3 per-tier completeness. S5 invert the registry
-       assertion. S8 the render assertion (item 3). S6 GDELT theme validation
-       (item 17).
+0. **The SECOND post-remediation edition, a week after the baseline.** The
+   baseline ran and is in the Record as edition 3 (2026-11-17, `DEVLOG.md`):
+   11/11 reads, 340k tokens, served models = pinned. Re-run stages 1-3 on
+   ~2026-11-24, Check A, back up, ingest. Two post-v4 editions unlock the
+   announced-policy accumulation (item 3), and edition 3 -> 4 is the first diff
+   that measures the economy rather than our code. The 3-vs-2 diff does NOT:
+   different model, prompts and field definitions.
+     - **Prompt size: no limit to raise (decided 11-18).** The 16,000 ceiling
+       is a self-test tripwire on the BASE prompts over a fixture and never
+       applied to the reads tier. Real synthesis is 17,548 chars (~5k tokens),
+       nowhere near a model limit; no basis exists yet to call that too long,
+       since no read has been judged good or bad. Revisit once reads are read.
+     - **`python -m news.interpreters.evaluate_interpret` ignores its path
+       argument** and always scores the newest sibling, silently. Accept the
+       path, or refuse arguments.
+     - **Check A review noise worth tuning:** `forecast_language` fired 3x on
+       correct ATTRIBUTION ("the Cleveland model's ... forecast, not our call");
+       `uncited_number` fired on "12-month" and a date fragment ("10-31").
+     - Still open from the audit: whether MCT keeps its "most direct evidence"
+       billing for breadth in `themes.yaml` (a hierarchy judgment). The Shapiro
+       parse is sane on a real fetch (components sum to 3.11pp vs core PCE
+       3.12%; float32 noise in the stored values is cosmetic).
 
 1. **Check C's NECESSITY half.** The placebo half is done and run
    (`DEVLOG.md` 09-04): 0/3 manufactured impulses, 1/3 overstated importance,
@@ -261,8 +190,10 @@ without a snapshot is waiting on a paid run.
        Four consequences for the spec, each already measured:
          - **The change section rests almost entirely on the impulse pair** —
            `growth_impulse` carried 5 of the 7 material moves on 09-07, `state`
-           only 2. Makes `impulse_opposes_citation` (tier C, open) a dependency
-           of the render's credibility, not a separate nicety.
+           only 2. So the change section must show each moved impulse BESIDE
+           the change lines it cites, letting a reader see a contradiction.
+           `impulse_opposes_citation` would need a per-series sign table and is
+           CLOSED (`economist-data.md`; `DEVLOG.md` 2026-11-17).
          - **Two desks moved the same way on one shared measure** (`growth` and
            `labour`, `steady -> positive`, both citing `WEI`). The synthesis must
            name shared sources; the CHANGE section has no such rule and needs one.
@@ -389,14 +320,19 @@ without a snapshot is waiting on a paid run.
 9. **Eval check D: RESPECIFY OR DROP**, plus the cross-model harness. Trillion
    Dollar Words is public and pre-cutoff, so as written it plausibly scores
    recall, not judgment. Treat any pre-cutoff score as a ceiling.
-10. **Decide the judgment-model DEFAULT from the harness sweep**, not the single
-   baseline it inherited. Currently pinned `deepseek-v4-flash` — behaviour-
-   preserving from a retired alias, not a choice made on evidence. A thinking
-   model needs `PromptedOutput(schema)`, so this is not a one-line swap. Apply
-   the free variance reduction (pinned model, low temperature, constrained
-   output) here. **Now has a measured stake: v4-flash's reasoning tokens are
-   ~10x its visible output and 24% of a run** (`DEVLOG.md` 2026-08-12), so the
-   sweep must compare reads WITH and WITHOUT thinking, not only across models.
+10. **Model follow-ups from the 11-17 sweep.** The default is DECIDED
+   (`claude-haiku-5-5` + `deepseek-v4-pro`, `DEVLOG.md` 2026-11-17); these remain.
+     - **With vs without thinking** on v4-pro, never compared: DeepSeek thinks by
+       default and every sweep ran that way.
+     - **Effort control for Haiku 5.5.** The installed pydantic-ai's profiles
+       predate it, so the research pass runs at the server default (`medium`).
+       A pydantic-ai upgrade would allow `low`; measure before and after.
+     - **Synthesis on Opus 5.5**: testable only once real upstream reads exist on
+       the current contract, i.e. after item 0's run.
+     - **An independent multi-model vote** (two judges, never sharing drafts),
+       with model disagreement as a pipeline flag. Damps variance; does not fix
+       correlated memorised priors; needs the Record to store each member. An
+       experiment measured with Checks B and C, after the baseline.
 11. **Nowcast-surprise as a signal** — actual minus GDPNow / the Cleveland
     nowcast at release, feeding the growth and inflation themes. The one place
     surprise still earns its keep after the reframe, because it needs no price
@@ -437,21 +373,17 @@ without a snapshot is waiting on a paid run.
     second placement path is a second answer waiting to diverge.
 
 15. **Close the `wikipedia_lookup` egress gap.** `query: str` is free-form model
-    text leaving the process, and `FORBIDDEN_TOOL_PARAM_TOKENS` denies by NAME,
-    so the boundary assertion passes. Cap length, restrict charset, record every
-    query in `tools_used`, and restate the assertion as "no free-form parameter
-    that egresses". `DEVLOG.md` 09-07.
+    text leaving the process. The registry assertion now NAMES it
+    (`EGRESSING_FREE_TEXT_PARAMS`, 11-17) instead of passing over it; closing it
+    is still to do: cap length, restrict charset, record every query in
+    `tools_used`. `DEVLOG.md` 09-07.
 16. **Version `material_key`.** No version prefix, so a future change to
     `MATERIAL_FIELDS` silently reports every theme as changed for one week.
     Every material field is stored, so a migration can recompute.
     `DEVLOG.md` 09-07.
-17. **Parameterise or validate the GDELT theme filter.** `V2Themes LIKE
-    '%{theme}%'` is f-string interpolation of config values — not exploitable,
-    but the Record enforces parameterised-only and an apostrophe breaks the
-    query. `DEVLOG.md` 09-07.
-18. **Cache `load_themes()`.** Uncached YAML reparse from 18 sites, ~17ms each,
+17. **Cache `load_themes()`.** Uncached YAML reparse from 18 sites, ~17ms each,
     and `themes.py`'s helpers default to it. `DEVLOG.md` 09-07.
-19. **`extended_history` is used ~4% of budget** — one call per run against 24
+18. **`extended_history` is used ~4% of budget** — one call per run against 24
     available, and the one pre-fix call hit the bug it was fixed for. Decide
     whether the briefs should say when to look back, or whether the ladder plus
     a percentile genuinely answers the question. `DEVLOG.md` 09-07.
@@ -516,8 +448,10 @@ Real work, blocked on something external or awaiting a forcing function.
       `inflation`, where whether it is right depended on M7's then-undecided
       level-vs-change question. It also presumes *rising means positive*, false
       for `UNRATE`/`ICSA`/`CCSA`/`IURSA` — the `invert` flag implicit and
-      uniformly wrong. M7 has since landed, so the flag is now BUILDABLE and is
-      listed under item 0's tier C. `DEVLOG.md` 2026-09-26.
+      uniformly wrong. **CLOSED 2026-11-17**: even after M7, "against the
+      impulse" needs a per-series sign table, which `economist-data.md` bans. A
+      support check is model-asserted (`Evidence.supports`, this entry) or it
+      does not exist. `DEVLOG.md` 2026-11-17.
 - **Two published intervals remain unobtained**, both blocked by the publisher
   rather than by the method: the per-category CPI variance table (a core-CPI
   standard error should replace `CPILFESL`'s percentile deadband; bls.gov returns
@@ -525,7 +459,7 @@ Real work, blocked on something external or awaiting a forcing function.
   (widely quoted as 4.8 points at 95%, on exactly the horizon `UMCSENT` renders,
   but absent from every primary release checked — so `UMCSENT`'s deadband is
   certainly tighter than the survey's true noise). The PCE recut that shared this
-  entry moved to item 0 on 11-17.
+  entry was done 11-17.
 - **Vintage-aware fetch.** Backfill runs on latest-revision data for now.
   Expected to change once accountability claims depend on what was knowable
   *when*. Scope to `PAYEMS`/`GDPC1`/JOLTS — revisions are enormous there and at

@@ -21,8 +21,6 @@ The checks, and every code each can emit:
     forecast_language       review  forward-looking phrasing in a READ field
   check_verification_overclaim
     verification_overclaim  review  'confirms' on a title-only, thin citation
-  check_abstention          an impulse claims movement, so it needs a fresh print
-    stale_read              hard    every numeric citation is to a stale print
   check_importance_support
     unsupported_importance  review  `high` with no supporting constituent
   check_impulse_axis        an impulse cites a measure of the RIGHT KIND. It is a
@@ -38,6 +36,8 @@ The checks, and every code each can emit:
     post_cutoff_reference   review  a date later than the snapshot's as_of
   check_injection_flags
     flagged_content         review  a read rests on sanitizer-flagged content
+    flagged_prompt_content  review  the prompt itself carried flagged text (a
+                                    headline, the digest, an upstream read)
 
 Check B (consistency) and Check C's placebo half are paid, so they live in
 `model_sandbox.py`. Check C's necessity half and Check D are not built; see
@@ -516,40 +516,6 @@ def check_verification_overclaim(output: dict, ns: RefNamespace,
     return findings, {"n_weak_citations": len(weak)}
 
 
-def check_abstention(output: dict, bucket_name: str, bucket: dict) -> tuple[list, dict]:
-    """A DIRECTION claims something moved, so it may not rest entirely on prints
-    scoring.py flagged stale.
-
-    Keyed on the SHARED schema, never a per-unit field list -- a unit nobody
-    added an entry for would be silently unchecked.
-
-    Deliberately NOT "no fresh print anywhere => no impulse": breakevens are
-    inflation-axis and daily, so they never enter `fresh_prints`, and that rule
-    would forbid a legitimate expectations read. The claim tested is narrower and
-    objective -- EVERY number this read cites is old."""
-    fresh_prints = (bucket.get("evidence") or {}).get("fresh_prints") or []
-    any_fresh = any(fp.get("fresh") for fp in fresh_prints)
-    stale_refs = {fp.get("ref") for fp in fresh_prints if not fp.get("fresh")}
-
-    # A read is stale-only when it cites at least one number and every number it
-    # cites is a stale print.
-    numbers = [((ev or {}).get("ref") or "").strip()
-               for ev in output.get("evidence") or []
-               if (ev or {}).get("role") in _NUMERIC_ROLE_VALUES]
-    all_stale = bool(numbers) and all(r in stale_refs for r in numbers)
-
-    findings = []
-    if all_stale:
-        for f in DIRECTIONAL_FIELDS:
-            v = output.get(f)
-            if v in DIRECTIONAL_VALUES:
-                findings.append(_finding(
-                    "abstention", "stale_read", "hard",
-                    f"{f}={v!r} but every numeric citation is a stale print "
-                    f"({', '.join(sorted(numbers))}) -- nothing cited has moved"))
-    return findings, {"any_fresh_print": any_fresh, "n_numeric_citations": len(numbers)}
-
-
 def check_importance_support(output: dict, bucket: dict) -> tuple[list, dict]:
     """Is `importance: high` consistent with what the same output reported?
 
@@ -724,11 +690,10 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
     for pe in evidence.get("published") or []:
         ref = pe.get("id")
         # `units` is a per-KEY map: one source can carry several scales at once
-        # (Shapiro's components are pp, its shares a ratio), so a scalar would
+        # (MCT's headline beside its per-sector contributions), so a scalar would
         # under-specify exactly the fields desks quote.
         punits = pe.get("units") if isinstance(pe.get("units"), dict) else {}
         add(pe.get("latest_value"), ref, punits.get("latest_value"))
-        add(pe.get("total"), ref, punits.get("total"))
         # A DECOMPOSED ESTIMATE NESTS, and a flat pass over `.values()` handed
         # `add` a dict for every sector -- which `float()` rejects and `add`
         # silently drops. So the per-sector numbers now ON the page counted as
@@ -744,7 +709,7 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
             else:
                 add(v, ref, unit)
 
-        for key in ("series", "components", "shares", "sectors"):
+        for key in ("series", "components", "sectors"):
             deep(pe.get(key), punits.get(key))
         # The band is rendered beside the point, so both are citable, and the
         # ladder repeats the sector split at earlier dates. Its headline carries
@@ -844,7 +809,8 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
                       "n_supplied_numbers": len(supplied)}
 
 
-def check_injection_flags(tools_used: list) -> tuple[list, dict]:
+def check_injection_flags(tools_used: list,
+                          prompt_flags: list | None = None) -> tuple[list, dict]:
     """Surface tool results that carried suspected-injection flags.
 
     REVIEW severity, never hard. A flag means "a human should look at what this
@@ -873,7 +839,20 @@ def check_injection_flags(tools_used: list) -> tuple[list, dict]:
             "injection", "flagged_content", "review",
             f"{call.get('tool')}({ref}) returned content flagged as "
             f"{', '.join(flags)} -- verify this read is not repeating injected text"))
-    return findings, {"n_flagged_tool_results": n_flagged}
+    # Flags raised while BUILDING the prompt have no tool result to ride, so the
+    # unit carries them in `prompt_flags`. Same severity, separate code: the desk
+    # was shown this text but may never have relied on it.
+    n_prompt = 0
+    for pf in prompt_flags or []:
+        if not isinstance(pf, dict) or not pf.get("flags"):
+            continue
+        n_prompt += 1
+        findings.append(_finding(
+            "injection", "flagged_prompt_content", "review",
+            f"the prompt carried {pf.get('channel')} <{pf.get('ref')}> flagged as "
+            f"{', '.join(pf['flags'])} -- check whether the read repeats it"))
+    return findings, {"n_flagged_tool_results": n_flagged,
+                      "n_flagged_prompt_items": n_prompt}
 
 
 def evaluate_bucket(bucket_name: str, entry: dict, bucket: dict,
@@ -892,12 +871,12 @@ def evaluate_bucket(bucket_name: str, entry: dict, bucket: dict,
         check_faithfulness(output, ns, entry.get("tools_used") or []),
         check_discipline(output, bucket_name, kind),
         check_verification_overclaim(output, ns, _url_corroboration(bucket)),
-        check_abstention(output, bucket_name, bucket),
         check_importance_support(output, bucket),
         check_impulse_axis(output, bucket),
         check_news_only_read(output, ns, bucket),
         check_numbers(output, bucket, global_context, (global_context or {}).get("as_of")),
-        check_injection_flags(entry.get("tools_used") or []),
+        check_injection_flags(entry.get("tools_used") or [],
+                              entry.get("prompt_flags")),
     ):
         findings.extend(check_findings)
         stats.update(check_stats)
@@ -1034,10 +1013,6 @@ def print_report(report: dict) -> None:
                   f"{f['code']}: {f['message']}")
         if not r["findings"]:
             print("  no findings")
-        # Positive confirmation that abstention was meaningfully exercised.
-        if not st.get("any_fresh_print", True) and st.get("checked_fields") \
-                and not any(f["code"] == "stale_read" for f in r["findings"]):
-            print("  abstention: ok (no fresh print, dependent fields abstained)")
         print()
 
     s = report["summary"]
@@ -1057,7 +1032,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     def codes(result) -> set:
@@ -1332,42 +1307,21 @@ def _run_selftest() -> bool:
            "a central-bank TITLE-only citation with overclaim language IS flagged",
            f"got {hits_cbank}")
 
-    # (h) abstention: a DIRECTION resting entirely on stale prints.
-    stale_bucket = {"evidence": {"fresh_prints": [{"ref": "CPIAUCSL", "fresh": False}]},
+    # (h) a direction on STALE prints is not a Check-A finding. The impulse is
+    #     the change the cited change line names, and the latest quarterly
+    #     release is still the latest data between prints; staleness is STATED
+    #     (prompt tag + run.py's `stale_print` flag), never failed. DEVLOG 11-18.
+    stale_bucket = {"evidence": {"fresh_prints": [{"ref": "A822RY2Q224SBEA",
+                                                   "fresh": False}]},
                     "clusters": []}
-    bad_abst, _ = check_abstention(
-        {"evidence": [{"ref": "CPIAUCSL", "role": "level"}],
-         "inflation_impulse": "positive", "growth_impulse": "cant_tell"},
-        "inflation", stale_bucket)
-    _check(len(bad_abst) == 1 and bad_abst[0]["severity"] == "hard",
-           "a direction resting only on a stale print is a HARD stale_read",
-           f"got {bad_abst}")
-    ok_abst, ok_stats = check_abstention(
-        {"evidence": [{"ref": "CPIAUCSL", "role": "level"}],
-         "inflation_impulse": "cant_tell", "growth_impulse": "cant_tell"},
-        "inflation", stale_bucket)
-    _check(not ok_abst and ok_stats["any_fresh_print"] is False,
-           "abstaining on the same stale evidence passes, and stats record why")
-    # `steady` is a READ ("I looked, it is not moving"), not a direction -- so it
-    # is allowed on stale evidence where positive/negative are not.
-    steady_abst, _ = check_abstention(
-        {"evidence": [{"ref": "CPIAUCSL", "role": "level"}],
-         "inflation_impulse": "steady", "growth_impulse": "cant_tell"},
-        "inflation", stale_bucket)
-    _check(not steady_abst, "'steady' asserts no movement, so stale evidence supports it")
-    fresh_abst, _ = check_abstention(
-        {"evidence": [{"ref": "CPIAUCSL", "role": "level"}],
-         "inflation_impulse": "positive", "growth_impulse": "cant_tell"},
-        "inflation", {"evidence": {"fresh_prints": [{"ref": "CPIAUCSL", "fresh": True}]}})
-    _check(not fresh_abst, "a direction IS allowed when the cited print is fresh")
-    # Pin that the rule is universal: a per-unit field list would leave a unit
-    # nobody configured silently unchecked.
-    unknown_bucket, _ = check_abstention(
-        {"evidence": [{"ref": "CPIAUCSL", "role": "level"}],
-         "inflation_impulse": "negative", "growth_impulse": "cant_tell"},
-        "a_bucket_nobody_configured", stale_bucket)
-    _check(len(unknown_bucket) == 1,
-           "the staleness rule covers EVERY unit, not a hand-maintained list")
+    stale_dir = evaluate_bucket(
+        "fiscal_stance",
+        {"output": {"evidence": [{"ref": "A822RY2Q224SBEA", "role": "change"}],
+                    "growth_impulse": "positive", "inflation_impulse": "cant_tell"}},
+        stale_bucket, {})
+    _check(not any(f["code"] == "stale_read" for f in stale_dir.get("findings", [])),
+           "a direction resting on a stale print is NOT failed -- the staleness "
+           "rides the read as `stale_print` instead")
 
     # (h2) unsupported_importance -- REVIEW, and only when nothing supports it.
     weak_bucket = {"evidence": {"levels": [
@@ -1509,17 +1463,23 @@ def _run_selftest() -> bool:
     _check(not numbers("Goods imports ran at $309bn.", usd_bucket, ("BOPGIMP",)),
            "a dollar figure held in millions matches its billions rendering")
 
-    # PUBLISHED estimates carry per-KEY units, and `shares`/`total` are supplied.
-    # Shapiro has no `latest_value` at all, so before this its shares were
-    # invisible to the checker and every quoted percentage read as invented.
+    # PUBLISHED estimates carry per-KEY units. Shapiro has no `latest_value`, so
+    # its components are supplied only through the nested walk.
     pub_bucket = {"evidence": {"levels": [], "published": [
-        {"id": "shapiro_supply_demand", "total": 3.33,
-         "components": {"supply": 1.31}, "shares": {"supply": 0.393},
-         "units": {"components": "pp", "total": "pp", "shares": "ratio"}}]},
+        {"id": "shapiro_supply_demand",
+         "components": {"supply": 1.31, "demand": 2.02},
+         "units": {"components": "pp"}}]},
         "clusters": []}
-    _check(not numbers("Supply accounts for 39% of the 3.33pp total.",
+    _check(not numbers("Supply contributes 1.31pp.",
                        pub_bucket, ("shapiro_supply_demand",)),
-           "a published share is supplied, and a ratio is written as a percent")
+           "a published component is supplied")
+    # A SHARE was never the publisher's number: the parser stopped forming one,
+    # so a desk quoting one is doing arithmetic across components, and a stale
+    # `shares` key on an old entry must not resurrect it as supplied.
+    pub_bucket["evidence"]["published"][0]["shares"] = {"supply": 0.393}
+    _check([f["code"] for f in numbers("Supply accounts for 39%.", pub_bucket,
+                                       ("shapiro_supply_demand",))] == ["uncited_number"],
+           "a share across components is NOT supplied, even off a stale entry")
 
     # SAME-MEASURE DIFFERENCES -- the rule that pins the whole tightening.
     _check(not numbers("Inflation is 1.5 above its benchmark."),
@@ -1664,6 +1624,14 @@ def _run_selftest() -> bool:
     _check(clean_findings == [] and clean_stats["n_flagged_tool_results"] == 0,
            "clean tool results produce no findings", str(clean_findings))
     _check(check_injection_flags([])[0] == [], "no tool calls is not a finding")
+    _pf_findings, _pf_stats = check_injection_flags([], [
+        {"channel": "article_title", "ref": "2.1", "flags": ["imperative_override"]}])
+    _check([f["code"] for f in _pf_findings] == ["flagged_prompt_content"]
+           and _pf_findings[0]["severity"] == "review"
+           and "2.1" in _pf_findings[0]["message"]
+           and _pf_stats["n_flagged_prompt_items"] == 1,
+           "a prompt-time flag surfaces as a REVIEW finding naming its item",
+           str(_pf_findings))
     # Crash guard only: these assert the checker fails soft on a stale shape,
     # NOT that the shape is supported.
     _check(check_injection_flags(["wikipedia_lookup"])[0] == [],

@@ -122,6 +122,10 @@ class PipelineFlag(str, Enum):
     STALE_PRINT = "stale_print"
     BENCHMARK_ABSENT = "benchmark_absent"
     INJECTION_FLAGGED = "injection_flagged"
+    # A sanitizer flag raised while BUILDING the prompt (a headline, a
+    # central-bank title, the research digest, an upstream read). Surfaced, never
+    # quarantined: the desk may never have cited the flagged item.
+    PROMPT_FLAGGED = "prompt_flagged"
     REVISION_SENSITIVE = "revision_sensitive"
 
 
@@ -212,8 +216,15 @@ class InterpreterOutput(BaseModel):
                     "grounds a claim about expectations, not about inflation.")
     importance: Importance = Field(
         description="How much does this matter to the ECONOMY -- level, "
-                    "persistence and breadth. NOT how surprising it was, NOT how "
-                    "loud the news was, NOT whether markets had discounted it.")
+                    "persistence and breadth. It grades a DEPARTURE from normal, "
+                    "not the size of this part of the economy: measures at or "
+                    "near their benchmark (or, without one, their own history) "
+                    "and holding there are 'low', however long and widely that "
+                    "calm has held. Importance rises with how far a level sits "
+                    "from its benchmark, how long it has stayed there, and how "
+                    "widely the departure is shared. NOT how surprising it was, "
+                    "NOT how loud the news was, NOT whether markets had "
+                    "discounted it.")
     importance_rationale: str = Field(
         description="Why that importance, in one or two sentences, naming the "
                     "evidence it rests on. This is the audit trail for a "
@@ -373,7 +384,7 @@ if __name__ == "__main__":
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         global passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}"
               + (f" -- {detail}" if detail and not ok else ""))
 

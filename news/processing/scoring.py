@@ -175,8 +175,8 @@ def _bucket_published(bucket: dict, snapshot: dict) -> list[dict]:
     is benchmarks.py's job, and it fetches its own.
     """
     keep = ("id", "attribution", "label", "publisher", "latest_value", "latest_date",
-            "period", "reference_quarter", "series", "components", "shares",
-            "total", "basis", "units", "units_note", "error",
+            "period", "reference_quarter", "series", "components",
+            "basis", "units", "units_note", "error",
             "forecast_is_third_party")
     by_id = {e.get("id"): e for e in (snapshot.get("published") or [])}
     out = []
@@ -385,7 +385,7 @@ if __name__ == "__main__":
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         global passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     out = annotate_snapshot(

@@ -74,6 +74,12 @@ def filter_by_credible_sources(
     }
 
 
+# A GKG theme code is uppercase letters, digits and underscores. Codes are
+# interpolated into the SQL LIKE clause, so anything else -- an apostrophe, a
+# `%` wildcard -- is refused before the query is built rather than escaped.
+_GKG_THEME_CODE = re.compile(r"[A-Z0-9_]+")
+
+
 def _build_theme_filter(taxonomy: dict) -> tuple[str, dict[str, set[str]]]:
     """The SQL LIKE-OR filter over every bucket's gkg_themes, plus a
     bucket -> theme_code map for attributing each returned row afterwards.
@@ -89,6 +95,11 @@ def _build_theme_filter(taxonomy: dict) -> tuple[str, dict[str, set[str]]]:
         themes = set(bucket_def.get("gkg_themes", []))
         bucket_themes[bucket_name] = themes
         all_themes |= themes
+
+    bad = sorted(t for t in all_themes
+                 if not isinstance(t, str) or not _GKG_THEME_CODE.fullmatch(t))
+    if bad:
+        raise ValueError(f"gkg_themes: not a GKG theme code: {bad!r}")
 
     like_clauses = [f"V2Themes LIKE '%{theme}%'" for theme in sorted(all_themes)]
     where_clause = " OR ".join(like_clauses)
@@ -312,7 +323,7 @@ def _run_source_filter_check() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     for source, expected in NORMALIZE_DOMAIN_CASES:
@@ -373,7 +384,7 @@ def _run_fetch_integration_check() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     captured: dict = {}
@@ -455,37 +466,48 @@ if __name__ == "__main__":
     for v2themes, expected in PARSE_THEMES_CASES:
         actual = _parse_themes(v2themes)
         ok = actual == expected
-        all_passed &= ok
+        all_passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] _parse_themes({v2themes!r}) "
               f"-> {actual} (expected {expected})")
 
     for v2tone, expected in PARSE_TONE_CASES:
         actual = _parse_tone(v2tone)
         ok = actual == expected
-        all_passed &= ok
+        all_passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] _parse_tone({v2tone!r}) "
               f"-> {actual} (expected {expected})")
 
     for extras, expected in PARSE_PAGE_TITLE_CASES:
         actual = _parse_page_title(extras)
         ok = actual == expected
-        all_passed &= ok
+        all_passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] _parse_page_title({extras!r}) "
               f"-> {actual!r} (expected {expected!r})")
 
     where_clause, bucket_themes = _build_theme_filter(FAKE_THEME_TAXONOMY)
     ok = where_clause == EXPECTED_WHERE_CLAUSE
-    all_passed &= ok
+    all_passed &= bool(ok)
     print(f"[{'PASS' if ok else 'FAIL'}] _build_theme_filter() where_clause "
           f"-> {where_clause!r}")
 
     ok = bucket_themes == EXPECTED_BUCKET_THEMES
-    all_passed &= ok
+    all_passed &= bool(ok)
     print(f"[{'PASS' if ok else 'FAIL'}] _build_theme_filter() bucket_themes "
           f"-> {bucket_themes} (expected {EXPECTED_BUCKET_THEMES})")
 
+    # A code that is not a GKG theme code is refused before any SQL is built.
+    for bad_code in ("O'BRIEN", "ECON_%", "econ_inflation"):
+        try:
+            _build_theme_filter({"probe": {"gkg_themes": [bad_code]}})
+            ok = False
+        except ValueError:
+            ok = True
+        all_passed &= bool(ok)
+        print(f"[{'PASS' if ok else 'FAIL'}] _build_theme_filter() refuses "
+              f"{bad_code!r}")
+
     print()
-    all_passed &= _run_source_filter_check()
-    all_passed &= _run_fetch_integration_check()
+    all_passed &= bool(_run_source_filter_check())
+    all_passed &= bool(_run_fetch_integration_check())
 
     print(f"{'ALL PASSED' if all_passed else 'SOME FAILED'}")

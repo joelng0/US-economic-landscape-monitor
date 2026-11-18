@@ -15,6 +15,14 @@ compaction.
 
 - **Four channels**: article bodies, article titles, wikipedia snippets,
   central-bank titles. All go through `sanitize()`; bodies also get `fence()`.
+- **Model prose that RELAYS them is fenced too**: the research digest (written
+  after reading bodies) and each upstream desk's `read`. Both are sanitized and
+  fenced in `prompt.py`; the enum fields of a read stay outside the fence.
+- **Prompt-time flags ride the UNIT, not just `INJECTION_LOG`.**
+  `collect_prompt_flags` gathers every flag raised while a theme's prompts are
+  built into its `prompt_flags`; `run.py` sets `prompt_flagged`, which the Record
+  stores and does NOT quarantine — the desk may never have cited the flagged
+  headline. A flag on a TOOL RESULT (`injection_flagged`) still quarantines.
 - **Order is load-bearing: strip THEN scan.** A zero-width space inside
   `ig<ZWSP>nore` defeats any scan that runs first.
 - **Two detectors, because one has a blind spot.** The keyword scan reads the

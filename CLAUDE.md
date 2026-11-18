@@ -132,20 +132,22 @@ Everything else is scoped to the files it applies to (see the rules index below)
 These are cross-cutting and safety-critical, so they live here.
 
 - **`APPROVED_TOOL_NAMES` is THE security boundary** — what the model can *do*
-  versus say. A `__main__` assertion fails if the registry drifts or a tool grows
-  a free-form url/path/host/command parameter. Widening it must be deliberate.
+  versus say. `APPROVED_TOOL_PARAMS` allowlists every model-supplied parameter by
+  name and type, and a `__main__` assertion fails if the registry drifts or any
+  signature departs from it. Widening it must be deliberate.
 - **The model may choose WHICH of N pre-authorized destinations, never WHAT the
   destination is.** N is fixed before the model runs, from data it didn't
   produce. That holds for `read_article` (an id, resolved against a per-bucket
   allowlist) and `extended_history` (a local slice). **IT DOES NOT HOLD FOR
   `wikipedia_lookup`, whose `query` is free-form model text that leaves the
-  process** — the host is fixed but the content is not, and
-  `FORBIDDEN_TOOL_PARAM_TOKENS` denies parameters by NAME, so the registry
-  assertion passes over it. Narrow (no credentials in the prompt, and the
-  attacker cannot read Wikipedia's logs) but real: say "one leg structurally
-  absent, one narrowed", not two absent. `TODO.md` 12.
+  process** — the host is fixed but the content is not. The assertion names it
+  in `EGRESSING_FREE_TEXT_PARAMS` rather than passing over it. Narrow (no
+  credentials in the prompt, and the attacker cannot read Wikipedia's logs) but
+  real: say "one leg structurally absent, one narrowed", not two absent.
+  `TODO.md` 15.
 - **FLAG, NEVER DROP.** Suspicious untrusted content is still shown to the model;
-  the flag rides `tools_used[].result` and surfaces in `run.py` + Check A. A
+  the flag rides `tools_used[].result` (or the unit's `prompt_flags`, for text
+  flagged while building the prompt) and surfaces in `run.py` + Check A. A
   silently cleaned page looks identical to a genuinely clean one.
 - **The rendered summary must load NO remote resources.** A remote image or link
   in a rendered report is an exfiltration channel that fires when the *human*

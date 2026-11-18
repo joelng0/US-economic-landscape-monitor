@@ -59,7 +59,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str) -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}")
 
     saved = {k: os.environ.get(k) for k in

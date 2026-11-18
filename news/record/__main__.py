@@ -349,6 +349,18 @@ def _run_selftest() -> bool:
               "a quarantined read is absent from current_reads and present for "
               "audit -- the readers differ by one default, nothing was dropped")
 
+        # A PROMPT-time flag is surfaced, never quarantined: the desk may never
+        # have cited the flagged headline.
+        pf = store.open_record(tmp / "prompt_flagged.db")
+        pf_res = ingest_file(pf, fixtures.write(fixtures.edition_prompt_flagged(), tmp))
+        pf_flags = {row[0] for row in pf.execute("SELECT flag FROM read_flags")}
+        check(pf_res.quarantined == 0
+              and "growth" in {r["theme"] for r in query.current_reads(pf)}
+              and "prompt_flagged" in pf_flags,
+              "a prompt_flagged read is STORED with its flag and NOT quarantined",
+              f"quarantined={pf_res.quarantined} flags={pf_flags}")
+        pf.close()
+
         event = query.find_event(conn, "growth")
         query.add_disposition(conn, event["event_id"], "review_cleared",
                               "reviewed by hand; the flagged page was a false "

@@ -113,6 +113,15 @@ def edition_two() -> dict:
     })
 
 
+def edition_prompt_flagged() -> dict:
+    """A read whose PROMPT carried flagged text -- stored and surfaced, not
+    quarantined."""
+    return document("run_20260122T000000Z.json", "2026-01-22T00:00:00Z", {
+        "growth": read_unit("growth", "below_trend", growth_impulse="negative",
+                            importance="high", pipeline_flags=["prompt_flagged"]),
+    })
+
+
 def edition_flagged() -> dict:
     """One injection-flagged read beside a clean one — the quarantine case."""
     return document("run_20260115T000000Z.json", "2026-01-15T00:00:00Z", {

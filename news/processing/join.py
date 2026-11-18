@@ -13,7 +13,7 @@ entries, so one measure has one home and one value.
 from datetime import datetime, timezone
 
 from news.interpreters.paths import SNAPSHOT_VERSION
-from news.processing.dedup import leader_cluster_articles
+from news.processing.dedup import EMBEDDING_MODEL_REVISION, leader_cluster_articles
 
 
 def _fred_data_refs(fred_snapshot: dict) -> dict[str, list[dict]]:
@@ -141,7 +141,33 @@ def build_snapshot(
         "release_calendar": release_calendar or [],
         "central_bank": central_bank or [],
         "errors": errors,
+        "stack": _resolved_stack(),
     }
+
+
+# The libraries whose behaviour shapes the EVIDENCE (clustering, NER, extraction,
+# the three data legs). Requirements pin them; the stamp records what actually
+# RAN, so a drifted environment is visible in the snapshot rather than inferred.
+STACK_PACKAGES = (
+    "sentence-transformers", "torch", "spacy", "en_core_web_trf", "trafilatura",
+    "fredapi", "yfinance", "google-cloud-bigquery", "feedparser",
+)
+
+
+def _resolved_stack() -> dict:
+    """Installed versions plus the pinned embedding weights. A missing package
+    is recorded as None, never omitted -- an absent key reads as "not checked"."""
+    import platform
+    from importlib.metadata import PackageNotFoundError, version
+
+    packages = {}
+    for name in STACK_PACKAGES:
+        try:
+            packages[name] = version(name)
+        except PackageNotFoundError:
+            packages[name] = None
+    return {"python": platform.python_version(), "packages": packages,
+            "embedding_model_revision": EMBEDDING_MODEL_REVISION}
 
 
 def _run_selftest() -> bool:
@@ -157,7 +183,7 @@ def _run_selftest() -> bool:
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
         nonlocal passed
-        passed &= ok
+        passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     snapshot = build_snapshot(
@@ -238,6 +264,16 @@ def _run_selftest() -> bool:
     _check(snapshot.get("snapshot_version") == SNAPSHOT_VERSION,
            "snapshot carries the current snapshot_version stamp",
            f"got {snapshot.get('snapshot_version')!r}, expected {SNAPSHOT_VERSION}")
+
+    # The resolved stack rides every snapshot: every evidence-shaping package is
+    # a key (None when absent, never dropped), and the embedding weights are the
+    # pinned revision rather than whatever the Hub resolves today.
+    _stack = snapshot.get("stack") or {}
+    _check(set((_stack.get("packages") or {})) == set(STACK_PACKAGES)
+           and _stack.get("embedding_model_revision") == EMBEDDING_MODEL_REVISION
+           and _stack.get("python"),
+           "snapshot records the resolved stack: every evidence-shaping package "
+           "and the pinned embedding revision", f"got {_stack!r}")
 
     # All three windows recorded separately, and the collapsed key GONE. Keeping
     # `days_back` around as an alias is how the coupling would quietly return.
