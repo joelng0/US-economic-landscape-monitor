@@ -43,13 +43,15 @@ Check B (consistency) and Check C's placebo half are paid, so they live in
 `model_sandbox.py`. Check C's necessity half and Check D are not built; see
 TODO.md.
 
-CLI: the latest `run_<ts>_interpretations.json` plus its snapshot. `--self-test`
-runs offline over fixtures — no network, key or spend.
+CLI: a named `run_<ts>_interpretations.json` (else the latest) plus its
+snapshot; a file off the current contract is refused. `--self-test` runs
+offline over fixtures — no network, key or spend.
 """
 
 import json
 import re
 from collections import Counter
+from pathlib import Path
 from typing import NamedTuple
 
 from pydantic import ValidationError
@@ -91,6 +93,19 @@ FAR_FROM_BENCHMARK = {"far_below", "far_above"}
 _NUMBER_RE = re.compile(r"(?<![\w./])-?\d+(?:,\d{3})*(?:\.\d+)?")
 _IGNORE_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 100.0}
 _YEAR_RANGE = range(1900, 2200)
+# Three ways a numeral is NOT a quoted quantity, each decided by how it is
+# written rather than by its value -- so the seeded escape rate, which probes
+# bare numbers, cannot move. "Aug 22" and "30Y" stay visible on purpose
+# (TODO item 2).
+_ISO_DATE_RE = re.compile(r"\b(\d{4})-\d{2}(?:-\d{2})?\b")
+_HORIZON_RE = re.compile(
+    r"^(?:-|\s)(?:day|week|month|quarter|year)s?\b", re.IGNORECASE)
+# A suffix states the scale, so "200k" is 200,000. A bare `m` is excluded:
+# `m/m` is far commoner in a read than millions.
+_SUFFIX_RE = re.compile(
+    r"^\s?(k|thousand|bn|billion|tn|trillion|million)\b", re.IGNORECASE)
+_SUFFIX_SCALE = {"k": 1e3, "thousand": 1e3, "million": 1e6, "bn": 1e9,
+                 "billion": 1e9, "tn": 1e12, "trillion": 1e12}
 
 # A harvested number is a QUANTITY, not a float: its unit says how it may be
 # written and what it may be subtracted from. `benchmarks.yaml` already carries
@@ -142,6 +157,12 @@ FORECAST_PATTERNS = [
         r"\bshould (rise|fall|continue|remain|weaken|strengthen)\b",
     )
 ]
+# A forecast OWNED by someone else is attribution, which the read rules require
+# ("the Cleveland model's ... its forecast, not our call"). Matched against the
+# text ending at the hit, so only the word it qualifies is exempted.
+_ATTRIBUTED_FORECAST = re.compile(
+    r"(\b(its|their)\s+(own\s+)?|\bmodel(?:'s)?\s+|\b\w+'s\s+(own\s+)?)forecasts?$",
+    re.IGNORECASE)
 
 # Certainty language that overclaims what a TITLE-only citation can support.
 # Gated by corroboration in check_verification_overclaim -- these words alone
@@ -425,6 +446,16 @@ def _first_pattern_match(text: str, patterns: list) -> str | None:
     return None
 
 
+def _first_forecast_match(text: str) -> str | None:
+    """The first forward-looking hit that is not an attributed forecast. Every
+    hit is tried, so an exempt "its forecast" cannot hide a "will" after it."""
+    for pat in FORECAST_PATTERNS:
+        for m in pat.finditer(text):
+            if not _ATTRIBUTED_FORECAST.search(text[:m.end()]):
+                return m.group(0)
+    return None
+
+
 def check_discipline(output: dict, bucket_name: str,
                      kind: str = "bucket") -> tuple[list, dict]:
     """Schema drift + bucket-label check (hard), plus a forecast-language scan
@@ -447,7 +478,7 @@ def check_discipline(output: dict, bucket_name: str,
     for field, val in output.items():
         if not isinstance(val, str):
             continue
-        match = _first_pattern_match(val, FORECAST_PATTERNS)
+        match = _first_forecast_match(val)
         if match:
             findings.append(_finding("discipline", "forecast_language", "review",
                                      f"{field} ~ {match!r}"))
@@ -783,11 +814,25 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
 
     for field in ("read", "importance_rationale"):
         text = output.get(field) or ""
-        for raw in _NUMBER_RE.findall(text):
+        # A date's year still faces the cutoff check; the rest of it is masked
+        # (same length, so match offsets below stay valid).
+        for d in _ISO_DATE_RE.finditer(text):
+            if cutoff_year and int(d.group(1)) > cutoff_year:
+                findings.append(_finding(
+                    "numbers", "post_cutoff_reference", "review",
+                    f"{field} names {d.group(0)}, later than the snapshot's "
+                    f"as_of {as_of}"))
+        text = _ISO_DATE_RE.sub(lambda d: " " * len(d.group(0)), text)
+        for m in _NUMBER_RE.finditer(text):
+            raw, after = m.group(0), text[m.end():m.end() + 12]
+            if _HORIZON_RE.match(after):
+                continue
             try:
                 val = float(raw.replace(",", ""))
             except ValueError:
                 continue
+            suffix = _SUFFIX_RE.match(after)
+            mult = _SUFFIX_SCALE[suffix.group(1).lower()] if suffix else None
             # Years are prose, not quoted measures -- but a year AFTER the
             # snapshot is a different problem, and worth catching.
             if val.is_integer() and int(val) in _YEAR_RANGE:
@@ -800,7 +845,12 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
             if raw in article_ids:
                 continue
             n_checked += 1
-            if not any(abs(abs(val) - a) < _written_tolerance(raw) for a in allowed):
+            tol = _written_tolerance(raw)
+            # Tried at the stated scale AND bare: "200k" may quote a raw count
+            # (200,000) or a series stored in thousands (200).
+            if mult and any(abs(abs(val) * mult - a) < tol * mult for a in allowed):
+                continue
+            if not any(abs(abs(val) - a) < tol for a in allowed):
                 findings.append(_finding(
                     "numbers", "uncited_number", "review",
                     f"{field} states {raw} -- no supplied value matches it, and "
@@ -1020,6 +1070,18 @@ def print_report(report: dict) -> None:
           f"hard_fails={s['total_hard_fails']}")
     for code, n in sorted(s["findings_by_code"].items(), key=lambda kv: -kv[1]):
         print(f"    {code}: {n} finding(s) across {s['buckets_by_code'][code]} bucket(s)")
+
+
+def _resolve_interp_path(args: list) -> Path:
+    """The file to score: the one named, else the newest. Anything else is an
+    error -- an ignored argument once scored the wrong edition silently."""
+    flags = [a for a in args if a.startswith("-")]
+    paths = [a for a in args if not a.startswith("-")]
+    if flags:
+        raise ValueError(f"unknown option(s): {' '.join(flags)}")
+    if len(paths) > 1:
+        raise ValueError(f"expected at most one path, got {len(paths)}")
+    return Path(paths[0]) if paths else latest_interpretations()
 
 
 def _run_selftest() -> bool:
@@ -1538,6 +1600,51 @@ def _run_selftest() -> bool:
            f"the escape rate on a 12-measure unit stays under 20% (got {_rate:.1%})",
            "if this fails, a unit family or a difference rule was widened")
 
+    # (h6b) How a numeral is WRITTEN can say it is not a quantity. Each case is
+    # a false alarm from the 2026-11-17 baseline; the bare invention still fires.
+    _check(not numbers("Core is 3.5% with a flat 12-month change, near 3.5% "
+                       "over 12 months."),
+           "a horizon label ('12-month', 'over 12 months') is not a quoted number")
+    _check([f["code"] for f in numbers("Core is 3.5%, 12.7 on the month.")]
+           == ["uncited_number"],
+           "an invented bare figure beside a horizon label still fires")
+    _check(not numbers("The duties estimate is dated 2026-08-01."),
+           "an ISO date's day and month are not quoted numbers")
+    _check([f["code"] for f in numbers("Revised on 2027-01-15.")]
+           == ["post_cutoff_reference"],
+           "an ISO date later than the snapshot still raises post_cutoff_reference")
+    _count_bucket = {"evidence": {"levels": [
+        {"measure": "ICSA", "level": 200000.0, "units": "index"}]}, "clusters": []}
+    _check(not numbers("Initial claims are 200k.", _count_bucket, ("ICSA",)),
+           "'200k' matches a supplied 200,000 at its stated scale")
+    _check([f["code"] for f in numbers("Initial claims are 250k.", _count_bucket,
+                                       ("ICSA",))] == ["uncited_number"],
+           "'250k' against a supplied 200,000 still fires")
+
+    # (h6c) An attributed forecast is attribution; an unattributed one is not,
+    # and an exempt hit must not hide a real one later in the field.
+    def _fl(text):
+        return _first_forecast_match(text)
+    _check(_fl("The model's probability is 22.26, which is its forecast, not our "
+               "call.") is None and _fl("It is a model forecast to read beside "
+                                         "the prints.") is None,
+           "'its forecast' and 'a model forecast' are attribution, not forecasting")
+    _check(_fl("That is its forecast, and growth will slow.") == "will",
+           "an exempt 'its forecast' does not hide a 'will' after it")
+    _check(_fl("We forecast a slowdown.") and _fl("Inflation is forecast to fall."),
+           "an unattributed forecast is still flagged")
+
+    # (h6d) The CLI scores the file it is given, and refuses what it cannot parse.
+    _p = _resolve_interp_path(["data/runs/x_interpretations.json"])
+    _check(_p == Path("data/runs/x_interpretations.json"),
+           "a named path is the file scored")
+    for _bad in (["a.json", "b.json"], ["--bogus"]):
+        try:
+            _resolve_interp_path(_bad)
+            _check(False, f"{_bad} is refused")
+        except ValueError:
+            _check(True, f"{_bad} is refused")
+
     # (h7) `news_only_read` -- a read resting on text while its own measures
     # went uncited. Derived from the numeric/text axis, so no schema field.
     nor_bucket = {"evidence": {"levels": [
@@ -1664,7 +1771,11 @@ if __name__ == "__main__":
     if "--self-test" in sys.argv:
         sys.exit(0 if _run_selftest() else 1)
 
-    interp_path = latest_interpretations()
+    try:
+        interp_path = _resolve_interp_path(sys.argv[1:])
+    except ValueError as e:
+        sys.exit(f"{e}\nusage: python -m news.interpreters.evaluate_interpret "
+                 f"[--self-test | <run_*_interpretations.json>]")
     # BOTH sides are version-checked now. The snapshot gate has been here since
     # DEVLOG 2026-07-27; the sibling had none, so a stale interpretation scored
     # as a clean run against a current snapshot -- the same silent-plausible

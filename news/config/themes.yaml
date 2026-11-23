@@ -197,15 +197,22 @@ base:
       Then separate a relative price change from an inflation process. One
       category repricing moves the index without inflation having changed.
 
-      The MCT decomposition is your most direct evidence here, because it splits
-      trend inflation into a COMMON component shared across sectors and
-      SECTOR-SPECIFIC components -- which is the broad-versus-narrow question
-      answered by an estimate rather than inferred. Read each sector's common
+      Test breadth first on the median and trimmed-mean measures, read against
+      headline and core. They are computed from the price data itself, so they
+      are your primary evidence: headline above the goal while the middle of the
+      distribution sits near it is a relative price change, narrow; the middle
+      having moved is broad pressure.
+
+      The MCT decomposition then says WHERE the pressure sits. It is a published
+      model estimate that splits trend inflation into a COMMON component shared
+      across sectors and SECTOR-SPECIFIC components. Read each sector's common
       contribution against that same sector's sector-specific contribution, and
       read both against the same sectors six, twelve and twenty-four months
-      earlier. Cite those numbers in `measure_breadth`.
+      earlier. Cite these numbers beside the median and trimmed ones in
+      `measure_breadth`, and say so when the two disagree -- a disagreement is a
+      finding.
 
-      Read the PATH, not the print. Two traps sit in this source. Its levels do
+      Read the MCT PATH, not the print. Two traps sit in this source. Its levels do
       not carry a share -- the components decompose an excess over a constant
       whose meaning the publisher does not state, so how much of the headline is
       common is NOT a question this evidence answers; how the common
@@ -215,10 +222,8 @@ base:
       sectors point opposite ways say so rather than netting them in your
       head -- offsetting sector moves are dispersion, not balance.
 
-      The median and trimmed measures corroborate that from a different angle --
-      if the middle of the distribution has moved, breadth has -- but they
-      estimate the CENTRE of the distribution, so they answer "has the middle
-      moved", not "will this last". Persistence is a separate question and the
+      The median and trimmed measures estimate the CENTRE of the distribution,
+      so they answer "has the middle moved", not "will this last". Persistence is a separate question and the
       sticky-price measure is what speaks to it, since prices that reset rarely
       are where persistence lives. The goods/services and shelter split bears on
       both.

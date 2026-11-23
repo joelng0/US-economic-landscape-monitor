@@ -71,10 +71,11 @@ from the pieces it was built out of.
    **✅ built + live-tested** *(eleven themes in three tiers: 8 base → 2 derived
    → 1 synthesis)*
 4. **Record** — a database of every read we've ever made, with its date and its
-   evidence. **✅ built** *(SQLite, append-only, two real editions in it)*
+   evidence. **✅ built** *(SQLite, append-only, four editions in it)*
 
 **The Friday summary is a *view* over Interpret and the Record, not a stage**
-— delete it and it regenerates.
+— delete it and it regenerates. **✅ first version built** *(`python -m news.render`
+writes an HTML page beside each run)*
 
 **Why the Record is the interesting one:** everything else in this project can be
 thrown away and rebuilt. Snapshots, caches, the write-up — all regenerable. A
@@ -107,7 +108,7 @@ flavours (not enough evidence / the evidence disagrees / nothing changed). The
 last of those is the record's to say, not the model's, because it means "same as
 last week" and showing a desk last week's answer would just anchor this week's.
 
-**Stage 4 landed 2026-09-07** and holds two real editions, so "has this read
+**Stage 4 landed 2026-09-07** and holds four editions, so "has this read
 actually moved, or has it said the same thing for a month?" is now answerable
 from stored data rather than by eye. "Same as last week" is *derived* when the
 record is read, never written down — which means ingesting an old edition after
@@ -464,19 +465,11 @@ measured rather than assumed:
 
 **What's next, in order.**
 
-1. **The Friday write-up** — the one piece a human reads, and the only stage
-   still missing. It must rebuild the running total of announced tariffs (no
-   single desk can, by design), present "I can't tell" as information rather
-   than as breakage, and load no remote content, since a link in a rendered
-   report is an escape hatch that fires when *you* open it.
-   A draft was fused by hand from the 09-07 run on 2026-10-22 to check it was
-   worth building, and it is: the fused page says four things neither half says
-   alone. It also found that **the announced-tariff running total cannot be
-   built yet** — the only two weeks on record were written before that field was
-   re-scoped, and the old numbers meant something different, so they cannot
-   honestly be added up. It needs two more real runs before that section works.
-2. **The last audit pass** — fencing the text handed between agents, which has
-   to land before any run is meant to be compared with later ones.
-3. **Nothing is committed yet.** Roughly 33 changed files plus two new modules
-   span four audit passes and the record build. See `TODO.md` for the live task
-   list and `DEVLOG.md` for why each decision went the way it did.
+1. **Make the summary readable** — a first version exists; it needs plain
+   definitions for every measure, period labels instead of raw dates, and the
+   running total of announced tariffs (now buildable: two editions on the
+   current format exist).
+2. **Security hardening** — three known, narrow gaps (see `TODO.md` focus
+   list); none has a live exploit path today.
+3. **A clean week-on-week run** — edition 5 (Friday 2026-11-27) is the first
+   with a full week of new data. See `TODO.md` for the live task list.

@@ -50,33 +50,19 @@ at the date given.
 | `interpreters/paths.py` | **Own `__main__`, 11 checks (09-25).** `SNAPSHOT_VERSION` **13** + `load_snapshot`; `INTERPRETATIONS_VERSION` **3** + `PRODUCT` gates | 07-30, 08-02/10/12, 08-13/14, 08-18/20 |
 | `interpreters/evaluate_interpret.py` | Check A, 0 tokens, 9 checks incl. `off_axis_impulse` (**a TYPE check, not a support check — `DEVLOG.md` 09-18**), `unsupported_importance`, `uncited_number` (**unit-aware: renderings incl. money, same-measure differences, tolerance from the literal, magnitude matching, article-id exclusion; 14.7% escape rate, measured**), `news_only_read`; resolves THEME units via `_unit_for`, which now also returns the NAMESPACE so a theme is validated against its own schema; reads-tier namespaces via `_inherit_from_reads` (+ `theme_reads`, `upstream_role_misuse`); central-bank `cb` ids in the namespace, selection mirrored + drift-asserted. **`_supplied_numbers` walks NESTED published values (09-26): sector dicts were passed to `add`, which drops anything `float()` rejects, so every per-sector number scored as unsupplied — a desk citing the breadth split would have been marked as inventing it** | 07-26/27, 08-02, 08-10/12, 08-18/20 |
 | `interpreters/model_sandbox.py` | Check B (consistency) **and Check C's placebo half**, both paid + manual. Re-pointed bucket->theme 08-12; it had been dead code since the schema change. Re-run 08-30 — first proof the repair works. **Placebo built and RUN 09-04; paid runs now PERSIST beside their snapshot** | 07-27, 08-12, 08-30, 09-04 |
-| `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **TWO real editions ingested (08-30, 09-07); the diff is live-verified** | 09-07 |
+| `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **Four editions ingested (latest 11-20); the diff is live-verified** | 09-07 |
 | `run.py` / `interpreters/run.py` | Stage-1/2 CLI + per-leg retrieval profile; stage-3 PAID CLI + gate + per-provider usage; `computed.cited_articles` resolves positional ids to url+title | 07-22, 08-02, 08-10, 08-20 |
+| `render/` | **NEW 11-23.** The Friday summary page, a view over interpretations + Record + Check A; Record opened read-only; no-remote is an allowlist assertion over the parsed page. 22 self-tests | 11-23 |
 | `*/fixtures.py`, `ground_truth_*.json` | Offline test data + dedup labels | 07-17/18 |
 | `docs/` | Design specs: product 1 (active), product 2 (deferred), evidence base, **measure calibration (v1, dated)** | 08-03, 08-06/07, 08-14 |
 | `.claude/rules/` | 6 path-scoped rule files | 08-03, 08-06/07, 08-10 |
 
-**Last stage-1/2 run: `run_20261117T113112Z` (11-17)** — `snapshot_version`
-13, ON-CONTRACT and not yet interpreted (item 0). 2.69 MB, 67 measures, all
-placed and all carrying `axis`; 7 of 7 published; all 8 base themes
-`missing_measures=[]`; `errors` all null. Retrieval 486s (GDELT 83%), clustering
-326s (NER 77% at n=7,347). One BigQuery query, 2.98 GB. Benchmark cache built
-09-26 — refresh before a run that needs it, never back to back with `news.run`.
-**Last stage-3 run: 11/11 themes against the v9 snapshot (09-07)** — 288,399
-tokens of the 480,000 ceiling, 29 requests; 12 `read_article` calls, 6 loud
-refusals. `DEVLOG.md` 09-07. Check A has NOT been re-run against it.
-
-**THE RECORD HOLDS TWO REAL EDITIONS** (08-30, 09-07; still two as of 11-17) — 22 read-events, 135 KB.
-The week-over-week diff is live-verified, not fixture-verified: 4 of 11 themes
-derive `unchanged`, and `fiscal_stance` moved only `persistence`, which the
-materiality definition correctly absorbed. `DEVLOG.md` 09-07.
-
-**Two scoreable stage-3 runs now exist**, both `INTERPRETATIONS_VERSION` 2.
-**Both siblings remain ON-CONTRACT; only the SNAPSHOTS are gated out** (v8 and
-v9 against `SNAPSHOT_VERSION` 12), so anything reading interpretations plus the
-Record — the render, the diff, item 3's cheap test — runs free and offline
-today, and only eval items needing the snapshot are blocked. Nothing reachable
-without a snapshot is waiting on a paid run.
+**Latest edition: 4, `run_20261120T120912Z` (11-20)** — snapshot v13, 11/11
+reads, 338,881 tokens of 480,000, Check A 2 hard / 9 review. Ran 3 days after
+edition 3, so its diff is mostly model noise. **The Record holds FOUR editions**
+(08-30, 09-07, 11-17, 11-20); 3 and 4 are on the current prompts and slots.
+Every edition renders free with `python -m news.render`. Benchmark cache built
+09-26.
 
 **Standing operating facts**, each measured, each with its DEVLOG entry:
 - A healthy full run is **~13 min stage 1/2 and ~13 min stage 3**. GDELT is ~90%
@@ -103,28 +89,45 @@ without a snapshot is waiting on a paid run.
 
 ## Next steps, in priority order
 
-0. **The SECOND post-remediation edition, a week after the baseline.** The
-   baseline ran and is in the Record as edition 3 (2026-11-17, `DEVLOG.md`):
-   11/11 reads, 340k tokens, served models = pinned. Re-run stages 1-3 on
-   ~2026-11-24, Check A, back up, ingest. Two post-v4 editions unlock the
-   announced-policy accumulation (item 3), and edition 3 -> 4 is the first diff
-   that measures the economy rather than our code. The 3-vs-2 diff does NOT:
-   different model, prompts and field definitions.
+**FOCUS (set 11-23): summary readability, then security.** In order:
+1. Commit; fix `NROU` in Check A (accept benchmark refs) before edition 5.
+2. **Edition 5, Fri 11-27** (paid) — item 0.
+3. **Readability** (item 3): glossary per measure (what it is / how to
+   read it, drafted from FRED notes, human-reviewed); period labels
+   ("Q3 2026") + next release date; plain-English labels; impulses beside the
+   figures that moved them; the announced-policy running total (unblocked).
+4. **Security:** CSP meta on the summary page (defence in depth); item 15
+   (`wikipedia_lookup` egress); item 7 (`published.py` IP + payload checks).
+5. Grade cross-time-frame reasoning by hand on editions 3-4 (free).
+6. Small data bugs: `cleveland_inflation_nowcast` has no `latest_date`;
+   confirm whether a Q3 HLW r* estimate is out; FRED's UMCSENT lags the
+   publisher by a month.
+7. Check C necessity half (paid) — item 1.
+
+0. **Edition 5, Friday 2026-11-27.** Edition 4 ran early on 2026-11-20
+   (`DEVLOG.md`), only 3 days after edition 3: one desk's data moved, so the
+   3 -> 4 diff is mostly run-to-run noise, not the economy. Re-run stages 1-3
+   on **Friday 2026-11-27** (weekly Friday cadence from here on), Check A,
+   back up, ingest. Two post-v4 editions now exist, so the announced-policy
+   accumulation (item 3) is unlocked.
+     - **Edition 4's two hard fails:** `trade_restriction` cited a fabricated
+       id `588164a4` (in no snapshot) as `stated_in_text` -- real. `labour`
+       cited `NROU`, which reaches the desk as UNRATE's published benchmark
+       but is not a citeable bucket item -- a checker/routing gap, not a
+       fabrication. Decide: route NROU to labour, or let Check A resolve
+       benchmark refs.
      - **Prompt size: no limit to raise (decided 11-18).** The 16,000 ceiling
        is a self-test tripwire on the BASE prompts over a fixture and never
        applied to the reads tier. Real synthesis is 17,548 chars (~5k tokens),
        nowhere near a model limit; no basis exists yet to call that too long,
        since no read has been judged good or bad. Revisit once reads are read.
-     - **`python -m news.interpreters.evaluate_interpret` ignores its path
-       argument** and always scores the newest sibling, silently. Accept the
-       path, or refuse arguments.
-     - **Check A review noise worth tuning:** `forecast_language` fired 3x on
-       correct ATTRIBUTION ("the Cleveland model's ... forecast, not our call");
-       `uncited_number` fired on "12-month" and a date fragment ("10-31").
-     - Still open from the audit: whether MCT keeps its "most direct evidence"
-       billing for breadth in `themes.yaml` (a hierarchy judgment). The Shapiro
-       parse is sane on a real fetch (components sum to 3.11pp vs core PCE
-       3.12%; float32 noise in the stored values is cosmetic).
+     - **Edition 4 is the first run on three prompt/checker changes**, so read
+       its diff with them in mind: `supply_vs_demand` abstains on impulses,
+       the inflation brief now tests breadth on median/trimmed first with
+       MCT as the sector decomposition (11-18), and Check A no longer
+       fails stale reads or flags horizon labels, ISO dates, `k`-suffixed
+       counts or attributed forecasts. The Shapiro parse is sane on a real
+       fetch (components sum to 3.11pp vs core PCE 3.12%).
 
 1. **Check C's NECESSITY half.** The placebo half is done and run
    (`DEVLOG.md` 09-04): 0/3 manufactured impulses, 1/3 overstated importance,
@@ -157,11 +160,30 @@ without a snapshot is waiting on a paid run.
        the eval now harvests. Reverted from a v11 threshold; see `DEVLOG.md`.
      - Still open, deliberately: a tenor label (`30Y`) and a date (`Aug 22`) read
        as bare numbers. Left visible rather than papered over with a regex.
+     - **`index` on `ICSA`/`CCSA`/`TOTALSA` is a deliberate stand-in, not a
+       mislabel** (investigated 11-18). No unit family exists for a raw count:
+       `count_k` would render 200,000 as "200,000k", so `index` (no suffix) is
+       used and the LABEL carries the unit ("weekly, persons", "millions,
+       SAAR"). The desk sees `200,000.00` correctly; the only casualty was Check
+       A reading "200k", fixed 11-18 by the suffix rule. A `count` family
+       would touch `levels._unit_family`, both suffix maps in `prompt.py`, its
+       self-test and `_FAMILY` -- worth it only if a unit-aware consumer (the
+       Friday summary) needs to know a level is a count.
      - Tariff rates quoted off NEWS TEXT (two `50`s) are real and unverifiable
        by a checker that only knows the snapshot. This is the honest floor of
        `uncited_number`, not a bug.
 
 3. **The Friday summary — a VIEW over Interpret and the Record, not a stage.**
+     - **FIRST CUT BUILT 2026-11-23: `python -m news.render [file]`** writes
+       `data/runs/run_*_summary.html`. Done: the picture (both states side by
+       side), the diff from the Record, desk cards with Check A findings
+       inline, the data-as-of RANGE, the no-remote assertion (allowlist over
+       the parsed page, run over output carrying resolved article urls),
+       pipeline flags aggregated, a short-gap banner. **Still open, below:**
+       moved impulses beside the change lines they cite; shared sources in the
+       change section; explaining a standing abstention (`fiscal_stance`); the
+       announced-policy stock (editions 3 and 4 are both post-v4 now, so it is
+       unblocked). `DEVLOG.md` 2026-11-23.
      - **AND CHECK WHAT THE PARSER FORMED ON THE WAY.** Rendering the field is
        half of it; 09-26 found the field itself was an aggregate we invented.
        `BREADTH IS CONSUMED, NOT COMPUTED` applies inside a parser, and the
@@ -472,7 +494,7 @@ Real work, blocked on something external or awaiting a forcing function.
   material for that product's real-time baseline. Two follow-ons, neither
   urgent: add `nyfed_mct` and `shapiro_supply_demand` to `VINTAGE_SOURCES` (both
   re-estimated model output served current-vintage-only, so their history is
-  regenerable in shape but not in fact — MCT is the inflation BREADTH anchor,
+  regenerable in shape but not in fact — MCT is the inflation breadth decomposition,
   which makes it the one worth having), and label backfilled level history
   explicitly latest-revision in the Record rather than letting it read as
   real-time. `nyfed_nowcast` needs the store least: its own workbook is one row

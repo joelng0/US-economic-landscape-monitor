@@ -9052,3 +9052,120 @@ directions from the parents' reads, so nothing is lost. Brief text: moves its
 prompt from edition 4 on.
 
 Both apply from edition 4; edition 3 is left as recorded.
+
+## 2026-11-18 — Check A: path argument, four false-alarm shapes; inflation breadth hierarchy
+
+**`evaluate_interpret` now scores the file it is given.** It ignored its path
+argument and silently scored the newest sibling, which misreported 09-07
+earlier today. A named path goes through `load_interpretations`, so an
+off-contract file is refused rather than scored (09-07 is
+`interpretations_version` 2 and now errors); two paths or an unknown option is
+a usage error.
+
+**Every baseline `uncited_number` and two of three `forecast_language` hits
+were the checker's mistakes.** Each was read in its sentence:
+- "flat 12-month change", "over 12 months" -- a horizon label. Skipped when
+  followed by `-month`/` months` and the like.
+- "dated 2026-10-31" -- the regex took `31` from an ISO date. Dates are masked
+  before the scan; their year still faces `post_cutoff_reference`.
+- "initial (200k, ...)" -- `ICSA` is stored as 200000.0 with `units: index`, so
+  `200` matched nothing. A `k`/`bn`/`tn`/`thousand`/`million` suffix is now read
+  at its stated scale, beside the bare value. A bare `m` is not (`m/m`).
+  `units: index` on the claims series is deliberate, not a mislabel: no raw-
+  count family exists, `count_k` would render "200,000k", and the label carries
+  "persons". Recorded in TODO item 2.
+- "which is its forecast, not our call", "a model forecast to read beside the
+  prints" -- attribution, which the read rules ask for. `forecast` is exempt
+  when owned (`its/their [own]`, `model['s]`, `<Name>'s`), and the scan now
+  tries every hit so an exempt one cannot hide a `will` after it.
+Kept: policy_stance's "a real rate this far above r* would be expected to
+restrain demand" -- a forward claim, hedged or not, which a human should see.
+Left visible by the earlier decision: "Aug 22" and "30Y". All four exclusions
+key on how a numeral is WRITTEN, never its value, so the seeded escape rate
+(bare numbers) stays 14.7%.
+
+Baseline re-scored: hard 0; review 9 -> 3 (`forecast_language` 1,
+`off_axis_impulse` 2 on `supply_vs_demand`, whose fix applies from edition 4).
+
+**Inflation breadth: median/trimmed first, MCT second.** The brief called MCT
+"your most direct evidence" while `state_description` defined narrow by the
+median/trimmed measures -- one desk, two primary tests. Resolved the
+economist's way: median and trimmed-mean are the standard underlying-inflation
+gauges, computed from the price data, and the headline-versus-trimmed gap is
+the conventional hard-data sign of narrow pressure; the project's own rule puts
+hard data first. MCT is a filtered model estimate re-fitted monthly, its
+endpoint least reliable and its level share unidentified -- what it uniquely
+adds is WHICH sectors share the pressure and how the common contributions
+moved. The brief now tests breadth on median/trimmed, then reads MCT's
+per-sector path, cites both in `measure_breadth` and calls a disagreement a
+finding. Every MCT caveat is kept. `state_description` unchanged. Prompt change:
+applies from edition 4, beside the `supply_vs_demand` one.
+
+## 2026-11-20 — Edition 4 (run early, three days after the baseline)
+
+`run_20261120T120912Z`, run on the user's approval a week ahead of the 11-27
+plan. Snapshot: 6.03 GB BigQuery (0.6% of the free tier); benchmark cache left
+at its 09-26 build so the comparison with edition 3 is like for like.
+
+- **11/11 reads, no errors**, 338,881 tokens (research Haiku 5.5 119k over 12
+  requests; judgment V4 Pro 220k over 12). 3 article reads, no refusals.
+- **Check A: 2 hard, 9 review.** Hard: `trade_restriction` cites `588164a4`,
+  an id in no snapshot, as `stated_in_text` -- a genuine fabrication.
+  `labour` cites `NROU`, which the desk sees as UNRATE's published benchmark
+  but is not a citeable item in its bucket -- a resolution gap, not invention.
+  Review: `uncited_number` x6 (new false-alarm shapes: "flat over 12" with the
+  unit carried from an earlier clause, "1.76m" -- bare `m` is deliberately
+  not read as millions; plus a memorised "pre-2025 norm of about 1.5%"-type
+  figure), `malformed_ref` x2, `verification_overclaim` x1.
+- **The 3 -> 4 diff is mostly noise.** Only `policy_stance`'s data_as_of moved
+  (11-06 -> 11-13). Changes: importance moderate -> low on growth and
+  expectations, inflation persistence persistent -> building, labour's
+  inflation impulse steady -> cant_tell, supply_vs_demand abstaining on both
+  impulses as designed, and soft_hard_gap and synthesis ALSO moving to
+  cant_tell on both. soft_hard_gap does not read supply_vs_demand, so its
+  move is not the brief change propagating; unexplained. With the inputs
+  nearly identical, everything except supply_vs_demand is run-to-run
+  variance -- a free noise sample, not an economic finding.
+- Ingested as **edition 4**, Record backed up first
+  (`data/record_2026-11-20T141354Z.db`); 7 reads provisional.
+
+## 2026-11-23 — The Friday summary, first cut (`news/render/`)
+
+The product worked but had no reader-facing surface: reading an edition meant
+the interpretations JSON, `news.record show` and Check A's output side by
+side. `python -m news.render [file]` now writes `run_*_summary.html` beside the
+run, free and offline, from the interpretations file, its snapshot, the Record
+(opened read-only via a `mode=ro` URI, since `open_record` migrates) and Check
+A run in-process.
+
+- **No-remote is an ALLOWLIST over the parsed page**, not a regex denylist. A
+  regex over raw text fired on correctly escaped model text (`src=&quot;`), and
+  a denylist of fetching tags misses the next one. Only `href="#..."` passes;
+  `style` attributes and CSS `url(`/`@import` are refused. The self-test feeds
+  hostile model text and a hostile resolved article url through the real
+  build, and proves 10 fetching shapes are refused.
+- **Refs resolve by kind**: level, published estimate, benchmark ref (by
+  `position_detail.benchmark_ref`), gauge (de-careted ticker), article, upstream
+  read. On edition 4 only `588164a4` stays "not found in this snapshot" --
+  correctly; `NROU`, `VIX` and `MOVE` exist and now show their values beside
+  the Check A note that flags how they were cited.
+- **Pipeline flags go to the footer as counts** (TODO 3: they do not
+  discriminate); prompt and injection flags stay on the desk card. Quarantined
+  reads are shown and marked, never hidden.
+- A banner fires when the previous edition is under 6 days old -- edition 4's
+  case -- so model variance is not read as the economy.
+
+
+## 2026-11-23 — Security check since the 11-17 audit; docs synced
+
+Reviewed the boundary files `9902386` touched (`client.py`, `tools.py`,
+`redaction.py`, `prompt.py`, `gdelt.py`, `published.py`, `cbank_rss.py`,
+`run.py`) plus the new `news/render/`. **No new vulnerability.** The changes
+tightened things: GKG theme codes validated before SQL, research digest and
+upstream reads fenced as untrusted with `prompt_flagged`, self-test `&= bool()`
+so a truthy non-bool can no longer pass a failing check. Self-tests green:
+sanitize 59, prompt 63, tools 12, client 10, redaction 7, interpret, render 22.
+`git log -p --all` carries no key-shaped string. Open, unchanged: TODO 7
+(`published.py` host-string-only check, no payload guard) and 15
+(`wikipedia_lookup` free-text egress). New, defence in depth: a CSP meta on
+the summary page. TODO and OVERVIEW synced to four editions and the render.

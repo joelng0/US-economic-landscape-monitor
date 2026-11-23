@@ -156,7 +156,9 @@ below were measured or sourced on 2026-08-03 and 2026-08-06 — see `DEVLOG.md`.
       too short for a percentile benchmark.
     - **NY Fed MCT** — the chart's own `.csv`, full history from 1960 in ~70KB,
       splitting trend inflation into a COMMON component and SECTOR-SPECIFIC ones.
-      That split is the inflation BREADTH anchor. Its four identically-named
+      That split is the inflation breadth DECOMPOSITION, read beside the
+      median/trimmed measures, which are the primary test (hard data first;
+      DEVLOG 2026-11-18). Its four identically-named
       `MCT` columns are `[lower68, POINT, upper68, DECOMPOSED TOTAL]`, verified
       against the publisher's own prose ("2.8 percent... band is (2.4, 3.2)")
       rather than guessed. `point - MCT[4th]` takes exactly two values across

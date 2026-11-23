@@ -64,8 +64,10 @@ cost boundary.** Anything failing that test is a function call, not a stage.
 
 **Render is a VIEW over Interpret and the Record, not a stage** — the Friday
 summary regenerates from the interpretations plus the record, so nothing is lost
-by deleting it. The old "orchestrator" is **struck**: the trigger is a person or
-a cron line.
+by deleting it. *Built 2026-11-23 (`news/render/`, `python -m news.render`):
+writes `run_*_summary.html` beside the run; the no-remote rule is an ALLOWLIST
+assertion over the parsed page.* The old "orchestrator" is **struck**: the
+trigger is a person or a cron line.
 
 **The record is the AUDIT TRAIL, not the product.** Levels history backfills
 cleanly; read history does not (asking a model what it would have concluded in
