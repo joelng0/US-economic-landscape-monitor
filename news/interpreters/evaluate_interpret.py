@@ -298,6 +298,12 @@ def _bucket_ref_namespace(bucket: dict, global_context: dict) -> RefNamespace:
     for lv in evidence.get("levels") or []:
         if lv.get("measure"):
             refs.add(lv["measure"])
+        # The BENCHMARK behind a level is rendered as `Source (REF)`, so a desk
+        # citing it cites something it was shown. It carries no axis, so it
+        # cannot ground an impulse alone. See DEVLOG 2026-11-23.
+        bref = (lv.get("position_detail") or {}).get("benchmark_ref")
+        if bref:
+            refs.add(bref)
     # Published estimates likewise: `_published_block` renders them, so they must
     # be in the namespace. Cited by source id, with the attribution as an alias --
     # the prompt shows it, so it is what a model is likeliest to echo.
@@ -1258,6 +1264,19 @@ def _run_selftest() -> bool:
     _check("hallucinated_citation" in codes(bad) and bad["hard_fails"] == 1,
            "an unresolved ref with no tool fired is a HARD hallucinated_citation",
            f"got {bad['findings']}")
+
+    # (b1) a level's BENCHMARK ref was shown to the desk, so citing it is clean;
+    # it has no axis, so it grounds no impulse on its own.
+    _bm_bucket = {"evidence": {"levels": [{"measure": "UNRATE", "axis": "growth",
+                                           "position_detail": {"benchmark_ref": "NROU"}}]}}
+    _bm_ns = _bucket_ref_namespace(_bm_bucket, {})
+    _check(_resolve_ref("NROU", _bm_ns) == ("clean", "numeric")
+           and _resolve_ref("NROU", _bucket_ref_namespace({"evidence": {}}, {}))[0] == "unresolved",
+           "a benchmark ref resolves only where its level was shown")
+    _bm_axis, _ = check_impulse_axis({"growth_impulse": "positive",
+                                      "evidence": [{"ref": "NROU", "role": "level"}]}, _bm_bucket)
+    _check(any(f["code"] == "off_axis_impulse" for f in _bm_axis),
+           "a benchmark ref alone does not ground an impulse")
 
     # (b2) per-instance counting: N bad refs -> N hard fails.
     two_bad = run(good_mp(evidence=[{"ref": "FAKE_1", "role": "change"},

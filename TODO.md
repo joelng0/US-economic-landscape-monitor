@@ -90,12 +90,18 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
 ## Next steps, in priority order
 
 **FOCUS (set 11-23): summary readability, then security.** In order:
-1. Commit; fix `NROU` in Check A (accept benchmark refs) before edition 5.
+1. Commit. (`NROU` fixed 11-23.)
 2. **Edition 5, Fri 11-27** (paid) — item 0.
-3. **Readability** (item 3): glossary per measure (what it is / how to
-   read it, drafted from FRED notes, human-reviewed); period labels
-   ("Q3 2026") + next release date; plain-English labels; impulses beside the
-   figures that moved them; the announced-policy running total (unblocked).
+3. **Readability** (item 3). **Design decided 11-23:** one reader (the
+   user), desktop, full view open, THREE LAYERS, NO charts for now.
+   Layer 1 the answer: five plain lines + one tile per economic question
+   (level vs benchmark as text). Layer 2 the reasons: changes split
+   likely-real / likely-noise by the measured noise floor, signals that
+   disagree, "same for N editions", desk detail collapsed. Layer 3 the
+   audit: data freshness (period covered, published, next release), Check A
+   in plain words, glossary, sources. Plain sentences come from a
+   hand-written PHRASEBOOK keyed on frozen slots, never from a model.
+   Build order: phrasebook + glossary -> layout -> announced-policy table.
 4. **Security:** CSP meta on the summary page (defence in depth); item 15
    (`wikipedia_lookup` egress); item 7 (`published.py` IP + payload checks).
 5. Grade cross-time-frame reasoning by hand on editions 3-4 (free).
@@ -110,12 +116,9 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
    on **Friday 2026-11-27** (weekly Friday cadence from here on), Check A,
    back up, ingest. Two post-v4 editions now exist, so the announced-policy
    accumulation (item 3) is unlocked.
-     - **Edition 4's two hard fails:** `trade_restriction` cited a fabricated
-       id `588164a4` (in no snapshot) as `stated_in_text` -- real. `labour`
-       cited `NROU`, which reaches the desk as UNRATE's published benchmark
-       but is not a citeable bucket item -- a checker/routing gap, not a
-       fabrication. Decide: route NROU to labour, or let Check A resolve
-       benchmark refs.
+     - **Edition 4's hard fail:** `trade_restriction` cited a fabricated id
+       `588164a4` -- real; watch for a repeat. (`NROU` fixed 11-23: Check A now
+       resolves a level's benchmark ref.)
      - **Prompt size: no limit to raise (decided 11-18).** The 16,000 ceiling
        is a self-test tripwire on the BASE prompts over a fixture and never
        applied to the reads tier. Real synthesis is 17,548 chars (~5k tokens),

@@ -9169,3 +9169,8 @@ sanitize 59, prompt 63, tools 12, client 10, redaction 7, interpret, render 22.
 (`published.py` host-string-only check, no payload guard) and 15
 (`wikipedia_lookup` free-text egress). New, defence in depth: a CSP meta on
 the summary page. TODO and OVERVIEW synced to four editions and the render.
+
+**NROU fix (same day).** Check A now adds each level's `benchmark_ref` to the
+desk's namespace: the prompt renders it as `Source (REF)`, so citing it cites
+something shown. No axis, so it cannot ground an impulse alone (self-tested).
+Edition 4 re-scored: hard fails 2 -> 1, only `588164a4` left.
