@@ -148,6 +148,11 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
         "CREATE INDEX idx_evidence_ref ON read_evidence (ref)",
         "CREATE INDEX idx_dispositions_event ON dispositions (event_id)",
     ]),
+    # The reader-facing restatement each desk writes last. Kept so the Record
+    # holds what the human was TOLD, beside what the desk judged.
+    (2, [
+        "ALTER TABLE read_events ADD COLUMN plain_summary TEXT",
+    ]),
 ]
 
 RECORD_VERSION = MIGRATIONS[-1][0]

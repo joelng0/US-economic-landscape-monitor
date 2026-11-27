@@ -370,6 +370,7 @@ base:
 
   policy_stance:
     question: "Restrictive, neutral or loose?"
+    impulses: not_asked
     brief: >
       You are the policy stance desk. Your subject is where the real policy rate
       sits relative to the rate that would neither stimulate nor restrain -- and
@@ -449,6 +450,7 @@ base:
 
   financial_conditions:
     question: "Tight or loose?"
+    impulses: not_asked
     brief: >
       You are the financial conditions desk. Your subject is how easily credit
       and funding are available across the economy -- not the level of any one
@@ -706,6 +708,7 @@ derived:
 
   supply_vs_demand:
     question: "Is the pressure coming from supply or from demand?"
+    impulses: not_asked
     # Kept as a theme rather than reduced to Shapiro's number alone because
     # Shapiro covers inflation's COMPOSITION, while the broader question also
     # involves activity: weakening growth alongside rising prices is a supply
@@ -765,6 +768,7 @@ derived:
 
   soft_hard_gap:
     question: "Do sentiment and behaviour agree?"
+    impulses: not_asked
     # The gap is itself the finding, and it is invisible from inside any single
     # theme because each holds both kinds and reconciles them silently. Which
     # side leads is deliberately NOT asserted anywhere here.
@@ -803,6 +807,12 @@ derived:
 
       If the hard-data reads you were given are thin, you cannot measure a gap.
       Say which read was missing.
+
+      Leave both impulses at `cant_tell`. Your question is whether the two sides
+      AGREE; which way growth or inflation is moving belongs to the growth and
+      inflation desks, whose reads you hold. A gap described in your read is
+      your finding; a direction restated in a structured field would be a copy
+      of theirs.
     state_slots: [aligned, soft_above_hard, soft_below_hard, cant_tell]
     state_description: >
       Whether survey sentiment and measured behaviour describe the same economy.
@@ -824,6 +834,7 @@ synthesis:
 
   synthesis:
     question: "What is the overall picture, and is it coherent?"
+    impulses: not_asked
     brief: >
       You read ten desks' conclusions and restate the picture they describe. You
       add nothing. Every sentence you write must be traceable to a read you were
@@ -851,6 +862,10 @@ synthesis:
 
       You do not rank the themes, you do not forecast, and you do not resolve a
       disagreement.
+
+      Leave both impulses at `cant_tell`. You hold the desks' conclusions, not
+      the figures that would ground a direction of your own; where the desks'
+      directions agree or split, say so in your read, naming the desks.
     state_slots: [coherent, coherent_with_tensions, contradictory,
                   too_thin_to_assemble, cant_tell]
     state_description: >

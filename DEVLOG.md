@@ -9174,3 +9174,67 @@ the summary page. TODO and OVERVIEW synced to four editions and the render.
 desk's namespace: the prompt renders it as `Source (REF)`, so citing it cites
 something shown. No axis, so it cannot ground an impulse alone (self-tested).
 Edition 4 re-scored: hard fails 2 -> 1, only `588164a4` left.
+
+## 2026-11-23 — Plain-language lines from every desk; the page in three layers
+
+Branch `plain-summary`. The page read as technical, so each desk now writes a
+`plain_summary` (2-3 sentences; synthesis: up to five lines, the headline).
+Chosen over a separate translator agent (a second hop where meaning drifts,
+unchecked, read by the person least able to catch it) and over a phrasebook
+(fixed sentences cannot simplify the long reads). Same model, same checks, no
+extra request.
+
+- **Generated LAST**: appended after the states, so it restates a judgment
+  already made. Key figures are wanted (user call: a figure that matters
+  belongs in the plain text too) and traced by `check_numbers`; forecast and
+  overclaim scans cover it. Never in `material_key`.
+- `INTERPRETATIONS_VERSION` 3 -> 4; editions 1-4 no longer render (accepted).
+  Record v2 adds `read_events.plain_summary` (ADD COLUMN). Migration tried on
+  a copy of the real Record: 4 editions, 44 reads, every derived status
+  identical. Manual pre-migration copy: `data/record_pre_v2.db` (taken by
+  hand because `news.record backup` migrates before it copies).
+- Page layers: THIS WEEK (headline + one tile per base desk, by its
+  question), WHY (changes split by the measured noise floor, derived desks,
+  how long each call has held, desk detail collapsed), CHECK THIS (Check A in
+  plain words, data freshness with period labels and next release).
+
+**Same day, after the first look.**
+- Layer 1 was still near the length of the detailed report. Synthesis
+  `plain_summary` is now EXACTLY three sentences and each desk's ONE sentence
+  under 30 words; layer 1 is that paragraph plus one bullet per base desk.
+  The "15 repeated runs" note became plain headings ("Changes worth
+  noticing" / "Probably noise").
+- **Two meanings of `cant_tell`, now separated.** Editions 3 -> 4 added four
+  `cant_tell` impulses; all four were desks declining a question outside their
+  remit, not the economy turning murky. `impulses: not_asked` marks the five
+  desks told to abstain (policy, financial conditions, supply vs demand,
+  soft-hard gap, synthesis -- the last two newly told), and the page renders
+  those as "not this desk's question". `labour` left alone: wages are its
+  inflation evidence, and its abstention is a real too-thin (ECI carries no
+  change line).
+- **Glossary** (`news/render/glossary.py`, `news/config/glossary.yaml`):
+  `what` from FRED's series notes (43 of 67; codes, formulas and urls cut),
+  `compared_with` generated from the benchmark config so it cannot disagree
+  with what the desk saw, `how_to_read` / answer words / page terms
+  hand-written. Benchmark notes were NOT reused as reader text: they are
+  written for the desks and too technical. Hover via the `title` attribute
+  (nothing fetched) plus a linked glossary at the foot. Draft, awaiting review.
+- Preview run on the 11-20 snapshot (paid, user-approved), not ingested:
+  edition 4's v3 file kept as `run_20261120T120912Z_interpretations.edition4.json.bak`.
+
+## 2026-11-27 — The trade desk's invented ids were the fence nonce; shorter headline
+
+- **Cause.** Both fabricated ids (`588164a4` edition 4, `49f664ee` the 11-23
+  preview) are 8 hex characters -- exactly `sanitize.fence`'s nonce, which
+  wraps the research notes in the judgment prompt and is the only id-shaped
+  token there. No tool fired either time, so the id came from the prompt. Only
+  `trade_restriction` did it: its `announced_policy` reading wants a news
+  citation, and in a quiet window the notes name no article, so the desk cited
+  the notes block by its marker. Not provable after the fact (nonces are not
+  stored), but the shape and the conditions both match.
+- **Fix.** The notes header now says the notes are not a source and the marker
+  code is a boundary, not an id; a reading resting on finding no article cites
+  none and says so. Check A keeps it HARD and names the nonce shape in the
+  message. The nonce itself is unchanged: it is the security boundary.
+- **Synthesis `plain_summary`** now says "under 60 words in all -- no lists";
+  the preview's was 94, its third sentence a list.

@@ -200,11 +200,14 @@ def _run_selftest() -> bool:
     # (b) the field list is written out to keep this package stdlib-only, so it
     #     is asserted against the pydantic model rather than trusted.
     try:
-        from news.interpreters.schema import InterpreterOutput
-        check(BASE_OUTPUT_FIELDS == set(InterpreterOutput.model_fields),
-              "BASE_OUTPUT_FIELDS matches InterpreterOutput exactly -- anything "
-              "else in an output is a per-theme state",
-              f"diff: {BASE_OUTPUT_FIELDS ^ set(InterpreterOutput.model_fields)}")
+        from news.interpreters.schema import schema_for
+        # `growth` carries one state, so its schema minus `state` is exactly
+        # the set of fields every theme shares -- base plus `plain_summary`.
+        shared = set(schema_for("growth").model_fields) - {"state"}
+        check(BASE_OUTPUT_FIELDS == shared,
+              "BASE_OUTPUT_FIELDS matches a theme schema's non-state fields "
+              "exactly -- anything else in an output is a per-theme state",
+              f"diff: {BASE_OUTPUT_FIELDS ^ shared}")
         from news.interpreters.schema import ModelStatus, RecordStatus
         check({m.value for m in ModelStatus} | {"unchanged"}
               == {m.value for m in RecordStatus},
@@ -243,7 +246,8 @@ def _run_selftest() -> bool:
                   "migration with its values intact")
             logged = conn.execute("SELECT * FROM migrations ORDER BY applied_version"
                                   ).fetchall()
-            check(len(logged) == 2 and logged[-1]["from_version"] == original[-1][0],
+            check(len(logged) == len(original) + 1
+                  and logged[-1]["from_version"] == original[-1][0],
                   "the migration is logged as a row", f"got {len(logged)}")
         finally:
             store.MIGRATIONS = original
@@ -255,6 +259,30 @@ def _run_selftest() -> bool:
         else:
             check(False, "a future-version record is refused", "accepted")
         conn.close()
+
+        # (c1) the REAL v1 -> v2 step: a v1 row survives and gains an empty
+        #      plain_summary column.
+        v1_db = tmp / "v1.db"
+        original = store.MIGRATIONS
+        try:
+            store.MIGRATIONS = original[:1]
+            v1 = store.open_record(v1_db)
+            v1.execute("INSERT INTO editions (product, source_run, as_of, "
+                       "interpretations_version, ingested_at, sha256) "
+                       "VALUES ('p', 'run_x.json', '2026-01-01T00:00:00Z', 3, 'now', 'h')")
+            v1.execute("INSERT INTO read_events (edition_id, theme, tier, as_of, "
+                       "model_status, material_key, read) VALUES "
+                       "(1, 'growth', 'base', '2026-01-01T00:00:00Z', 'read', 'k', 'old read')")
+            v1.commit()
+            v1.close()
+        finally:
+            store.MIGRATIONS = original
+        v2 = store.open_record(v1_db)
+        row = v2.execute("SELECT * FROM read_events").fetchone()
+        check(store.current_version(v2) == 2 and row["read"] == "old read"
+              and "plain_summary" in row.keys() and row["plain_summary"] is None,
+              "a real v1 record migrates to v2: rows intact, plain_summary added empty")
+        v2.close()
 
         # (c2) MIGRATION ATOMICITY, tested by making one FAIL. The happy path
         #      above passes just as well when the statements run in autocommit,
@@ -314,6 +342,12 @@ def _run_selftest() -> bool:
               f"got {current.get('policy_stance')}")
         check(current.get("trade_restriction") == "read",
               "a moved `state` is NOT unchanged", f"got {current.get('trade_restriction')}")
+        check(current.get("growth") == "unchanged",
+              "rewording plain_summary alone never makes a read `changed`")
+        g = next(r for r in query.current_reads(conn) if r["theme"] == "growth")
+        check(g["plain_summary"] == "Reworded: growth is normal."
+              and "plain_summary" not in query.states_for(conn, g["event_id"]),
+              "plain_summary is stored as text, never as a state slot")
 
         first_reads = query.theme_history(conn, "growth")
         check(first_reads[0]["record_status"] == "read",

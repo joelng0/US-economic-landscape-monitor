@@ -104,6 +104,7 @@ VALID_JUDGMENT = {
     "importance_rationale": "The front-end move is the only thing that changed.",
     "read": "Front-end rates moved; nothing else in this unit did.",
     "flags": [],
+    "plain_summary": "Short-term interest rates moved; nothing else did.",
 }
 
 
@@ -146,4 +147,5 @@ def judgment_abstains(status: str = "too_thin") -> TestModel:
         "importance": "cant_tell",
         "importance_rationale": "No measure is routed to this unit.",
         "read": "Unmeasured rather than neutral.",
+        "plain_summary": "Not enough evidence to tell this week.",
     })

@@ -47,12 +47,12 @@ at the date given.
 | `interpreters/schema.py` | Shared base + **11 generated per-theme schemas**; **the impulse pair is a CHANGE at the horizon cited, stated in `Field(description=)` (09-26)**; per-class `ABSTAINABLE`; output field is `theme`, not `bucket`; `upstream_read` role, deliberately NON-numeric | 08-10/12, 08-20 |
 | `interpreters/tools.py` | `extended_history`, `wikipedia_lookup`, `read_article`. **`extended_history` now serves every FRED series, not 23 (09-07); truncation is judged against the stamped `history_window_days`, not the span between prints** | 07-31, 09-07 |
 | `interpreters/prompt.py` | Levels first; judgment prompt drops news clusters; neither pass renders a reaction magnitude, even from a stale snapshot; **`_reads_block` renders no cross-tier article id and NAMES shared sources**; per-tier ref clause on one shared task paragraph; computed AD/AS prior for the derived tier; published estimates and central-bank items carry a citable id; benchmark kind/vintage/ref rendered. **Own `__main__`, render assertions incl. the decomposition table; both unit maps asserted total.** `_sector_table_lines` (09-26) renders a published decomposition per component with a date ladder and asserts that NO total, denominator or share reaches the desk; `band_68` now rides every headline that has one | 07-31, 08-01/07/12, 08-18/20 |
-| `interpreters/paths.py` | **Own `__main__`, 11 checks (09-25).** `SNAPSHOT_VERSION` **13** + `load_snapshot`; `INTERPRETATIONS_VERSION` **3** + `PRODUCT` gates | 07-30, 08-02/10/12, 08-13/14, 08-18/20 |
+| `interpreters/paths.py` | **Own `__main__`, 11 checks (09-25).** `SNAPSHOT_VERSION` **13** + `load_snapshot`; `INTERPRETATIONS_VERSION` **4** (11-23: `plain_summary`) + `PRODUCT` gates | 07-30, 08-02/10/12, 08-13/14, 08-18/20 |
 | `interpreters/evaluate_interpret.py` | Check A, 0 tokens, 9 checks incl. `off_axis_impulse` (**a TYPE check, not a support check — `DEVLOG.md` 09-18**), `unsupported_importance`, `uncited_number` (**unit-aware: renderings incl. money, same-measure differences, tolerance from the literal, magnitude matching, article-id exclusion; 14.7% escape rate, measured**), `news_only_read`; resolves THEME units via `_unit_for`, which now also returns the NAMESPACE so a theme is validated against its own schema; reads-tier namespaces via `_inherit_from_reads` (+ `theme_reads`, `upstream_role_misuse`); central-bank `cb` ids in the namespace, selection mirrored + drift-asserted. **`_supplied_numbers` walks NESTED published values (09-26): sector dicts were passed to `add`, which drops anything `float()` rejects, so every per-sector number scored as unsupplied — a desk citing the breadth split would have been marked as inventing it** | 07-26/27, 08-02, 08-10/12, 08-18/20 |
 | `interpreters/model_sandbox.py` | Check B (consistency) **and Check C's placebo half**, both paid + manual. Re-pointed bucket->theme 08-12; it had been dead code since the schema change. Re-run 08-30 — first proof the repair works. **Placebo built and RUN 09-04; paid runs now PERSIST beside their snapshot** | 07-27, 08-12, 08-30, 09-04 |
-| `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **Four editions ingested (latest 11-20); the diff is live-verified** | 09-07 |
+| `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **Four editions ingested (latest 11-20); the diff is live-verified.** Record v2 (11-23): `plain_summary` column, never in `material_key` | 09-07 |
 | `run.py` / `interpreters/run.py` | Stage-1/2 CLI + per-leg retrieval profile; stage-3 PAID CLI + gate + per-provider usage; `computed.cited_articles` resolves positional ids to url+title | 07-22, 08-02, 08-10, 08-20 |
-| `render/` | **NEW 11-23.** The Friday summary page, a view over interpretations + Record + Check A; Record opened read-only; no-remote is an allowlist assertion over the parsed page. 22 self-tests | 11-23 |
+| `render/` | **NEW 11-23.** The Friday summary page in THREE LAYERS (this week / why / check this), a view over interpretations + Record + Check A; headline and tiles are the desks' own `plain_summary`; Record opened read-only; no-remote is an allowlist assertion over the parsed page. 29 self-tests | 11-23 |
 | `*/fixtures.py`, `ground_truth_*.json` | Offline test data + dedup labels | 07-17/18 |
 | `docs/` | Design specs: product 1 (active), product 2 (deferred), evidence base, **measure calibration (v1, dated)** | 08-03, 08-06/07, 08-14 |
 | `.claude/rules/` | 6 path-scoped rule files | 08-03, 08-06/07, 08-10 |
@@ -92,16 +92,14 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
 **FOCUS (set 11-23): summary readability, then security.** In order:
 1. Commit. (`NROU` fixed 11-23.)
 2. **Edition 5, Fri 11-27** (paid) — item 0.
-3. **Readability** (item 3). **Design decided 11-23:** one reader (the
-   user), desktop, full view open, THREE LAYERS, NO charts for now.
-   Layer 1 the answer: five plain lines + one tile per economic question
-   (level vs benchmark as text). Layer 2 the reasons: changes split
-   likely-real / likely-noise by the measured noise floor, signals that
-   disagree, "same for N editions", desk detail collapsed. Layer 3 the
-   audit: data freshness (period covered, published, next release), Check A
-   in plain words, glossary, sources. Plain sentences come from a
-   hand-written PHRASEBOOK keyed on frozen slots, never from a model.
-   Build order: phrasebook + glossary -> layout -> announced-policy table.
+3. **Readability** (item 3). **Built 11-23 on branch `plain-summary`:** every
+   desk writes a `plain_summary` last (synthesis: up to five lines = the
+   page headline); the page is three layers, no charts. First real look:
+   edition 5. Layer 1 = the synthesis desk's three sentences + one bullet
+   per desk. **Glossary DRAFTED 11-23** (`news/config/glossary.yaml`: 43
+   "what it is" from FRED notes, the rest hand-written) -- **awaiting user
+   review**. Next: the announced-policy table. Edition 4 and older no longer render
+   (`INTERPRETATIONS_VERSION` 4).
 4. **Security:** CSP meta on the summary page (defence in depth); item 15
    (`wikipedia_lookup` egress); item 7 (`published.py` IP + payload checks).
 5. Grade cross-time-frame reasoning by hand on editions 3-4 (free).
@@ -117,7 +115,7 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
    back up, ingest. Two post-v4 editions now exist, so the announced-policy
    accumulation (item 3) is unlocked.
      - **Edition 4's hard fail:** `trade_restriction` cited a fabricated id
-       `588164a4` -- real; watch for a repeat. (`NROU` fixed 11-23: Check A now
+       `588164a4` -- repeated in the 11-23 preview (`49f664ee`); cause found and fixed 11-27 (the desk cited the research notes' fence nonce). Confirm on edition 5. (`NROU` fixed 11-23: Check A now
        resolves a level's benchmark ref.)
      - **Prompt size: no limit to raise (decided 11-18).** The 16,000 ceiling
        is a self-test tripwire on the BASE prompts over a fixture and never

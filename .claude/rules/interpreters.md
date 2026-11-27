@@ -120,6 +120,12 @@ appear in root `CLAUDE.md` on purpose — they must survive compaction.
   rule on the `deepseek-v4-` prefix: the floating `deepseek-flash` name 400s on
   every structured call unless built with the V4 profile, as `deepseek_model`
   does.
+- **`plain_summary` is the reader-facing restatement, generated LAST** —
+  appended after the states in `build_theme_schema`, so the desk simplifies a
+  judgment it already made. It carries the key figures (traced by
+  `check_numbers` like `read`'s) but no new claim or forecast; the synthesis
+  version (three sentences, under 60 words) is the page headline. Never in `material_key`:
+  rewording alone must not make a read "changed". DEVLOG 2026-11-23.
 - **`run_all_buckets` returns `{unit: {output, tools_used, usage, error}}`** —
   the seam into the record, per-unit failures isolated. **`computed.cited_articles`
   RESOLVES every cited positional handle to its url + title before anything
@@ -308,6 +314,16 @@ fixed before they diverge. Full reasoning: `docs/product-1-landscape-monitor.md`
   impulses.** All of their measures are `axis: neither`, so `off_axis_impulse`
   would otherwise fire at review every week on correct behaviour — and a check
   that fires weekly gets ignored.
+- **`impulses: not_asked` in `themes.yaml` MARKS every desk told to abstain
+  on both impulses** (policy_stance, financial_conditions, supply_vs_demand,
+  soft_hard_gap, synthesis), so the render says "not this desk's question"
+  instead of "can't tell" -- one meaning per word. The brief must say the same
+  in words; the marker is for the page, the brief is for the desk.
+  `soft_hard_gap` and `synthesis` joined 11-23: neither was told, so both
+  flipped between answering and abstaining across editions 3 and 4, which read
+  as the economy turning uncertain. `labour` is NOT marked: wages are its
+  inflation evidence, and its `cant_tell` there is a genuine too-thin (ECI
+  carries no change line). DEVLOG 2026-11-23.
 - **`supply_vs_demand` is told to abstain on both impulses too.** Its
   question is the signature; the directions belong to `growth` and
   `inflation`, and `_impulse_signature` reads them from those reads. Restated
@@ -337,6 +353,12 @@ fixed before they diverge. Full reasoning: `docs/product-1-landscape-monitor.md`
   nor the noise can be dismissed. Central-bank items now carry one too
   (`build_cbank_index`, `cb1`), and the BENCHMARK behind a level carries
   `benchmark_ref` in the same shape.
+- **THE FENCE NONCE IS ID-SHAPED, so the notes header says it is not an id.**
+  `fence()` marks the research notes `UNTRUSTED_RESEARCH_NOTES_<8 hex>`, the
+  only id-like token in the judgment prompt; `trade_restriction`, with no
+  article behind a quiet announcement window, cited it as news twice
+  (`588164a4`, `49f664ee`). Never shorten or drop the nonce -- it is the
+  boundary. Check A names the shape in its hard-fail message. DEVLOG 2026-11-27.
 - **`build_cbank_index` is CITATION-ONLY, and no `read_cbank` tool may be added
   "for symmetry".** The items are already fully in the prompt, so a reader tool
   would widen `APPROVED_TOOL_NAMES` to fetch text the model has been given.

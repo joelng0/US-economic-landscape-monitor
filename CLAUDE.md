@@ -65,7 +65,8 @@ cost boundary.** Anything failing that test is a function call, not a stage.
 **Render is a VIEW over Interpret and the Record, not a stage** — the Friday
 summary regenerates from the interpretations plus the record, so nothing is lost
 by deleting it. *Built 2026-11-23 (`news/render/`, `python -m news.render`):
-writes `run_*_summary.html` beside the run; the no-remote rule is an ALLOWLIST
+writes `run_*_summary.html` beside the run, in three layers; the readable
+text is each desk's own `plain_summary`; the no-remote rule is an ALLOWLIST
 assertion over the parsed page.* The old "orchestrator" is **struck**: the
 trigger is a person or a cron line.
 

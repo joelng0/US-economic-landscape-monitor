@@ -1,0 +1,685 @@
+# The reader's glossary. `what` comes from FRED's notes and
+# `compared_with` from benchmarks.yaml (both machine-written by
+# `python -m news.render.glossary --fetch`); `how_to_read`, `states`
+# and `concepts` are hand-written and reviewed. A re-fetch never
+# overwrites a hand-written field. DRAFT 2026-11-23, awaiting review.
+concepts:
+  benchmark: 'The reference a figure is compared with: a goal, a published estimate, a fixed
+    boundary, or its own history.'
+  breadth: How widely something is shared across the economy, as opposed to a few sectors.
+  breakeven: Inflation implied by the gap between ordinary and inflation-protected bond yields.
+    Includes risk premiums, so not a pure forecast.
+  cant_tell: The desk looked and the evidence was too thin to say. Information about our knowledge,
+    not about the economy.
+  direction: Which way the desk's figures moved over the period they cover. Not where the
+    level sits.
+  importance: How far this part of the economy departs from normal, and how long and how widely.
+    Calm and at its benchmark is low, however large the sector.
+  not_asked: The desk is told not to answer this; another desk owns that question.
+  nowcast: A model's estimate of a figure for the current period, before the official number
+    is published.
+  persistence: Whether something is a one-off, building, or established.
+  provisional: The read rests on a figure that is old or often revised; it may change when
+    the figure does.
+  quarantined: The desk read text flagged as a possible prompt injection; its read is kept
+    but held back until a person reviews it.
+  r_star: 'r*: the neutral real interest rate, neither speeding up nor slowing the economy.
+    Estimated, never observed.'
+  soft_hard: Soft data are surveys of how people feel; hard data are measured activity like
+    jobs, output and spending.
+  unchanged: The Record found the same call as the previous edition.
+measures:
+  A822RY2Q224SBEA:
+    compared_with: 'A neutral level of 0.0: BEA contribution of government consumption and
+      gross investment to real GDP growth.'
+    how_to_read: Positive means government spending added to GDP growth that quarter; negative
+      means it subtracted. Covers purchases only, not taxes or transfers.
+    label: Government contribution to real GDP growth (pp)
+    what: How much government spending and investment added to, or took from, real GDP growth,
+      in percentage points.
+  A823RY2Q224SBEA:
+    compared_with: 'A neutral level of 0.0: BEA federal contribution to real GDP growth.'
+    how_to_read: 'The federal government''s part of the line above: positive adds to growth,
+      negative subtracts.'
+    label: Federal contribution to real GDP growth (pp)
+    what: The federal government's contribution to real GDP growth, in percentage points.
+  A829RY2Q224SBEA:
+    compared_with: 'A neutral level of 0.0: BEA state and local contribution to real GDP growth.'
+    how_to_read: 'The state and local governments'' part: positive adds to growth, negative
+      subtracts.'
+    label: State & local contribution to real GDP growth (pp)
+    what: State and local governments' contribution to real GDP growth, in percentage points.
+  ANFCI:
+    compared_with: 'A neutral level of 0.0: Chicago Fed ANFCI is NFCI orthogonalised to current
+      economic conditions.'
+    how_to_read: Like the NFCI, but with the normal effect of the business cycle removed.
+      Below 0 means conditions are looser than the economy's state would usually produce.
+    label: Chicago Fed ANFCI (conditions, adjusted for the economy)
+    what: The Chicago Fed’s National Financial Conditions Index (NFCI) provides a comprehensive
+      weekly update on U.S. financial conditions in money markets, debt and equity markets
+      and the traditional and “shadow” banking systems.
+    what_source: FRED series notes
+  BAA10Y:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: The extra yield companies pay over the government to borrow. Wider means
+      lenders want more for the risk; narrower means credit is easy.
+    label: Baa corporate spread over 10Y (%)
+    what: All rights reserved. Moody's Information is licensed to Client by Moody's.
+    what_source: FRED series notes
+  BAMLC0A0CM:
+    compared_with: Its own history over the last 3 years.
+    how_to_read: The extra yield on safer company bonds. Wider means more caution among lenders.
+    label: Investment-grade credit spread (OAS, %)
+    what: Starting in April 2026, this series will only include 3 years of observations. For
+      more data, go to the source.
+    what_source: FRED series notes
+  BAMLH0A0HYM2:
+    compared_with: Its own history over the last 3 years.
+    how_to_read: The extra yield on riskier company bonds. It widens fast when investors worry
+      about defaults.
+    label: High-yield credit spread (OAS, %)
+    what: Starting in April 2026, this series will only include 3 years of observations. For
+      more data, go to the source.
+    what_source: FRED series notes
+  BOPGIMP:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The dollar value of goods bought from abroad. Read its change over the year,
+      not its level, since prices push the level up over time.
+    label: Goods imports, BOP basis (mil. $)
+    what: This series represents monthly statistics of complete coverage.
+    what_source: FRED series notes
+  CCSA:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: People still claiming unemployment benefits after their first week. Rising
+      means people are taking longer to find work.
+    label: Continuing claims (weekly, persons)
+    what: Continued claims, also referred to as insured unemployment, is the number of people
+      who have already filed an initial claim and who have experienced a week of unemployment
+      and then filed a continued claim to claim benefits for that week of unemployment.
+    what_source: FRED series notes
+  CFNAI:
+    compared_with: 'A neutral level of 0.0: Chicago Fed CFNAI is constructed with mean zero,
+      where zero corresponds to trend growth.'
+    how_to_read: 0 means the economy is growing at its normal pace; above 0 faster, below
+      0 slower. Below -0.7 has historically come with recessions.
+    label: Chicago Fed National Activity Index
+    what: A zero value for the index indicates that the national economy is expanding at its
+      historical trend rate of growth; negative values indicate below-average growth; and
+      positive values indicate above-average growth.
+    what_source: FRED series notes
+  CFNAIDIFF:
+    compared_with: 'A neutral level of 0.0: CFNAI diffusion is the net share of the 85 components
+      contributing positively.'
+    how_to_read: 'How widely activity is shared: above 0 means more indicators are improving
+      than worsening.'
+    label: CFNAI diffusion index (breadth)
+    what: The CFNAI Diffusion Index is a metric based on the magnitude of the weight given
+      to each of the underlying indicators in the CFNAI when constructing the index as their
+      weighted average.
+    what_source: FRED series notes
+  CORESTICKM159SFRBATL:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: Inflation in prices that change rarely (rents, insurance). Slow to move,
+      so it shows how persistent inflation is.
+    label: Sticky-price core CPI (Atlanta Fed, 12m %)
+    what: The Sticky Price Consumer Price Index (CPI) is calculated from a subset of goods
+      and services included in the CPI that change price relatively infrequently.
+    what_source: FRED series notes
+  CPIAUCSL:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The most quoted inflation measure. The Fed's 2% goal is set on PCE, not CPI,
+      so CPI is not compared with 2% here.
+    label: CPI (headline, index)
+    what: 'The Consumer Price Index for All Urban Consumers: All Items (CPIAUCSL) is a price
+      index of a basket of goods and services paid by urban consumers. Percent changes in
+      the price index measure the inflation rate between any two time periods.'
+    what_source: FRED series notes
+  CPILFESL:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: CPI without food and energy, which swing a lot, so it shows the underlying
+      trend.
+    label: Core CPI (index)
+    what: 'The "Consumer Price Index for All Urban Consumers: All Items Less Food & Energy"
+      is an aggregate of prices paid by urban consumers for a typical basket of goods, excluding
+      food and energy. This measurement, known as "Core CPI," is widely used by economists
+      because food and energy have very volatile prices.'
+    what_source: FRED series notes
+  DFF:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The interest rate the Fed sets for overnight lending between banks; the main
+      policy lever.
+    label: Fed funds effective rate (%)
+    what: The federal funds rate is the interest rate at which depository institutions trade
+      federal funds (balances held at Federal Reserve Banks) with each other overnight. When
+      a depository institution has surplus balances in its reserve account, it lends to other
+      banks in need of larger balances.
+    what_source: FRED series notes
+  DFII10:
+    compared_with: 'A published estimate: Holston-Laubach-Williams r* (New York Fed), current
+      one-sided estimates.'
+    how_to_read: 'The 10-year government yield after expected inflation. Compared with r*:
+      above it, long-term borrowing is costly in real terms.'
+    label: 10Y TIPS real yield (%)
+    what: 'The yield on 10-year inflation-protected Treasury bonds (TIPS): a real, after-inflation
+      interest rate.'
+  DFII5:
+    compared_with: 'A published estimate: Holston-Laubach-Williams r* (New York Fed), current
+      one-sided estimates.'
+    how_to_read: The 5-year government yield after expected inflation, compared with r*.
+    label: 5Y TIPS real yield (%)
+    what: The yield on 5-year inflation-protected Treasury bonds (TIPS).
+  DGS10:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The 10-year government borrowing rate. It mixes expected policy, expected
+      inflation and a risk premium, so it has no single benchmark.
+    label: 10Y Treasury yield
+    what: The yield on 10-year US Treasury bonds.
+  DGS2:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The 2-year government borrowing rate; it moves closely with expected Fed
+      policy.
+    label: 2Y Treasury yield
+    what: The yield on 2-year US Treasury notes.
+  DGS30:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The 30-year government borrowing rate.
+    label: 30Y Treasury yield
+    what: The yield on 30-year US Treasury bonds.
+  DGS5:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The 5-year government borrowing rate.
+    label: 5Y Treasury yield
+    what: The yield on 5-year US Treasury notes.
+  DRTSCILM:
+    compared_with: 'A fixed boundary of 0.0: zero means equal shares of banks tightening and
+      easing C&I standards over the quarter.'
+    how_to_read: Share of banks making loans to large firms harder to get, minus those making
+      them easier. Above 0 means credit is tightening.
+    label: Banks tightening C&I standards, large firms (net %)
+    what: 'From the Fed''s survey of bank loan officers: net share of banks tightening standards
+      on business loans to large and mid-sized firms.'
+  DRTSCIS:
+    compared_with: 'A fixed boundary of 0.0: zero means equal shares of banks tightening and
+      easing standards for SMALL firms -- the credit-constrained margin.'
+    how_to_read: The same survey for loans to small firms. Above 0 means credit is tightening.
+    label: Banks tightening C&I standards, small firms (net %)
+    what: 'From the Fed''s survey of bank loan officers: net share of banks tightening standards
+      on business loans to small firms.'
+  DTWEXBGS:
+    compared_with: Its own history over the last 20 years.
+    how_to_read: 'The dollar''s value against a basket of trading partners. Higher means a
+      stronger dollar: cheaper imports, harder exports.'
+    label: Broad trade-weighted US dollar index
+    what: The Fed's broad index of the dollar against the currencies of major trading partners.
+  ECIALLCIV:
+    compared_with: 'A neutral level of 3.4: 2% PCE goal + CBO potential labour productivity
+      growth of 1.4%/yr (2024-2034).'
+    how_to_read: Growth in what employers pay for work, wages plus benefits. About 3.4% a
+      year fits 2% inflation; faster can push prices up.
+    label: Employment cost index (civilian, index)
+    what: 'The employment cost index: the cost to employers of wages, salaries and benefits,
+      for all civilian workers.'
+  FRONT_END_SPREAD:
+    compared_with: 'A fixed boundary of 0.0: zero means the market prices no net change in
+      policy over two years.'
+    how_to_read: The 2-year yield minus the Fed's rate. Above 0, markets expect rates to rise
+      over two years; below 0, to fall.
+    label: 2Y yield less fed funds (%)
+    what: The 2-year Treasury yield minus the effective fed funds rate (calculated by this
+      project).
+  GACDFSA066MSFRBPHI:
+    compared_with: 'A fixed boundary of 0.0: zero means equal shares of Philadelphia Fed respondents
+      reporting better and worse conditions.'
+    how_to_read: Survey of factories in the Philadelphia region. Above 0 means more report
+      improvement than decline.
+    label: Philadelphia Fed manufacturing survey (index)
+    what: Current General Activity reports the change in general business activity compared
+      to the previous month for reporting manufacturing firms. The General Business Activity
+      is the broadest measure of the Manufacturing Business Outlook Survey.
+    what_source: FRED series notes
+  GACDISA066MSFRBNY:
+    compared_with: 'A fixed boundary of 0.0: zero means equal shares of Empire State respondents
+      reporting better and worse conditions.'
+    how_to_read: Survey of factories in New York State. Above 0 means more report improvement
+      than decline.
+    label: Empire State manufacturing survey (index)
+    what: Current General Business Conditions reports the change in general business conditions
+      over the previous month for the state of New York. The General Business Conditions series
+      is the main index of the Empire State Manufacturing Survey and is a distinct question
+      posed on the survey.
+    what_source: FRED series notes
+  GDPC1:
+    compared_with: 'A published estimate: CBO real potential GDP, converted to a YoY growth
+      rate.'
+    how_to_read: The economy's total output after inflation, compared over the year with its
+      long-run sustainable growth rate.
+    label: Real GDP (chained)
+    what: 'Real gross domestic product: the total value of goods and services produced, adjusted
+      for inflation.'
+  GDPNOW:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The Atlanta Fed's running estimate of this quarter's growth, at an annual
+      rate, updated as data arrives. A model's estimate, not an official figure.
+    label: Atlanta Fed GDPNow (GDP nowcast, %)
+    what: GDPNow is a nowcasting model for gross domestic product (GDP) growth that synthesizes
+      the bridge equation approach relating GDP subcomponents to monthly source data with
+      factor model and Bayesian vector autoregression approaches.
+    what_source: FRED series notes
+  HOUST:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: New homes started. Sensitive to interest rates, so it often turns early.
+    label: Housing starts (thousands, SAAR)
+    what: As provided by the Census, start occurs when excavation begins for the footings
+      or foundation of a building. All housing units in a multifamily building are defined
+      as being started when this excavation begins.
+    what_source: FRED series notes
+  ICSA:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: People newly claiming unemployment benefits. The quickest sign of layoffs;
+      rising claims are an early warning.
+    label: Initial jobless claims (weekly, persons)
+    what: An initial claim is a claim filed by an unemployed individual after a separation
+      from an employer. The claim requests a determination of basic eligibility for the Unemployment
+      Insurance program.
+    what_source: FRED series notes
+  IURSA:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Share of insured workers claiming benefits. Low means few people are out
+      of work.
+    label: Insured unemployment rate (weekly, %)
+    what: The insured unemployment rate (% of covered employment) is Continued Claims (also
+      called insured unemployment) divided by Covered Employment.
+    what_source: FRED series notes
+  JTSJOL:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Unfilled jobs employers are advertising. Many openings mean strong demand
+      for workers.
+    label: Job openings (JOLTS, thousands)
+    what: Total Nonfarm Job Openings are a measure of all jobs that are not filled on the
+      last business day of the month. A job is considered open if a specific position exists
+      and there is work available for it, the job can be started within 30 days, and there
+      is active recruiting for the position.
+    what_source: FRED series notes
+  JTSQUR:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Share of workers quitting each month. People quit more when they are confident
+      of finding another job.
+    label: Quits rate (JOLTS, %)
+    what: 'The quits rate from the job openings survey (JOLTS): quits as a share of employment.'
+  LNS12300060:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Share of 25 to 54 year olds in work. Avoids the distortion of an ageing population;
+      higher means a stronger job market.
+    label: Prime-age (25-54) employment-population ratio (%)
+    what: The employment-population ratio for people aged 25 to 54.
+  MEDCPIM158SFRBCLE:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The middle price change across all CPI items. It ignores extremes, so it
+      shows how broad inflation is.
+    label: Median CPI (Cleveland Fed, 1m annualised %)
+    what: Median Consumer Price Index (CPI) is a measure of core inflation calculated the
+      Federal Reserve Bank of Cleveland and the Ohio State University. Median CPI was created
+      as a different way to get a 'Core CPI' measure, or a better measure of underlying inflation
+      trends.
+    what_source: FRED series notes
+  MICH:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: What households expect inflation to be over the next year, from the Michigan
+      survey.
+    label: Michigan 1y inflation expectations (%)
+    what: Median expected price change next 12 months, Surveys of Consumers. The most recent
+      value is not shown due to an agreement with the source.
+    what_source: FRED series notes
+  MORTGAGE30US:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: The average rate on a new 30-year home loan.
+    label: 30Y fixed mortgage rate (%)
+    what: On November 17, 2022, Freddie Mac changed the methodology of the Primary Mortgage
+      Market Survey® (PMMS®). The weekly mortgage rate is now based on applications submitted
+      to Freddie Mac from lenders across the country.
+    what_source: FRED series notes
+  MORTGAGE_SPREAD:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The mortgage rate minus the 10-year government yield; wider means lenders
+      want more to lend for homes.
+    label: Mortgage spread over 10Y (%)
+    what: The 30-year mortgage rate minus the 10-year Treasury yield (calculated by this project).
+  NEWORDER:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: Orders for business equipment, an early sign of investment. Read the change
+      over the year, since prices push the level up.
+    label: Core capital goods new orders (mil. $)
+    what: Effective May 21, 2001, data were reconstructed to reflect the switch from the Standard
+      Industrial Classification (SIC) system to the North American Industry Classification
+      System (NAICS).
+    what_source: FRED series notes
+  NFCI:
+    compared_with: 'A neutral level of 0.0: Chicago Fed NFCI is constructed with mean 0 and
+      unit SD.'
+    how_to_read: One number for borrowing costs, credit availability and market stress. 0
+      is average; below 0 is looser (easier money), above 0 tighter.
+    label: Chicago Fed NFCI (financial conditions)
+    what: The Chicago Fed's National Financial Conditions Index (NFCI) provides a comprehensive
+      weekly update on U.S. financial conditions in money markets, debt and equity markets
+      and the traditional and "shadow" banking systems.
+    what_source: FRED series notes
+  NFCICREDIT:
+    compared_with: 'A neutral level of 0.0: Chicago Fed NFCI credit subindex, mean 0 and unit
+      SD.'
+    how_to_read: 'The credit part of the NFCI: below 0 means credit is easier than usual.'
+    label: NFCI credit subindex (credit conditions)
+    what: The Chicago Fed’s National Financial Conditions Index (NFCI) provides a comprehensive
+      weekly update on U.S. financial conditions in money markets, debt and equity markets
+      and the traditional and “shadow” banking systems.
+    what_source: FRED series notes
+  NFCILEVERAGE:
+    compared_with: 'A neutral level of 0.0: Chicago Fed NFCI leverage subindex, mean 0 and
+      unit SD.'
+    how_to_read: 'The debt and equity part of the NFCI: below 0 means borrowing is less stretched
+      than usual.'
+    label: NFCI leverage subindex (debt, equity)
+    what: The Chicago Fed’s National Financial Conditions Index (NFCI) provides a comprehensive
+      weekly update on U.S. financial conditions in money markets, debt and equity markets,
+      and the traditional and “shadow” banking systems.
+    what_source: FRED series notes
+  NFCIRISK:
+    compared_with: 'A neutral level of 0.0: Chicago Fed NFCI risk subindex, mean 0 and unit
+      SD.'
+    how_to_read: 'The market-stress part of the NFCI: below 0 means calmer markets than usual.'
+    label: NFCI risk subindex (volatility, funding)
+    what: The Chicago Fed’s National Financial Conditions Index (NFCI) provides a comprehensive
+      weekly update on U.S. financial conditions in money markets, debt and equity markets,
+      and the traditional and “shadow” banking systems.
+    what_source: FRED series notes
+  PAYEMS:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: Jobs added or lost each month. The figure is revised a lot, and one month
+      is often too noisy to judge.
+    label: Nonfarm payrolls
+    what: 'All Employees: Total Nonfarm, commonly known as Total Nonfarm Payroll, is a measure
+      of the number of U.S. workers in the economy that excludes proprietors, private household
+      employees, unpaid volunteers, farm employees, and the unincorporated self-employed.'
+    what_source: FRED series notes
+  PCEPI:
+    compared_with: 'The goal of 2.0: FOMC 2% longer-run goal (Statement on Longer-Run Goals).'
+    how_to_read: Yearly rise in consumer prices on the Fed's preferred measure. The Fed aims
+      for 2%.
+    label: PCE price index
+    what: The Personal Consumption Expenditures Price Index is a measure of the prices that
+      people living in the United States, or those buying on their behalf, pay for goods and
+      services.
+    what_source: FRED series notes
+  PCEPILFE:
+    compared_with: 'The goal of 2.0: FOMC 2% longer-run goal, on the core PCE basis the SEP
+      projects.'
+    how_to_read: PCE inflation without food and energy, the Fed's main gauge of underlying
+      inflation. The goal is 2%.
+    label: Core PCE price index
+    what: The Personal Consumption Expenditures Price Index is a measure of the prices that
+      people living in the United States, or those buying on their behalf, pay for goods and
+      services.
+    what_source: FRED series notes
+  PCETRIM12M159SFRBDAL:
+    compared_with: 'The goal of 2.0: FOMC 2% longer-run goal.'
+    how_to_read: Inflation after dropping the items with the most extreme price changes. Near
+      2% while core is higher means inflation is narrow.
+    label: Trimmed-mean PCE (Dallas Fed, 12m %)
+    what: The Trimmed Mean PCE inflation rate produced by the Federal Reserve Bank of Dallas
+      is an alternative measure of core inflation in the price index for personal consumption
+      expenditures (PCE). The data series is calculated by the Dallas Fed, using data from
+      the Bureau of Economic Analysis (BEA).
+    what_source: FRED series notes
+  PERMIT:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Permits for new homes; they lead housing starts by a month or two.
+    label: Building permits (thousands, SAAR)
+    what: Starting with the 2005-02-16 release, the series reflects an increase in the universe
+      of permit-issuing places from 19,000 to 20,000 places.
+    what_source: FRED series notes
+  REAL_RATE_2Y:
+    compared_with: 'A published estimate: Holston-Laubach-Williams r* (New York Fed), current
+      one-sided estimates.'
+    how_to_read: The 2-year rate after expected inflation, compared with r*. Above r* means
+      policy is holding the economy back.
+    label: Real 2Y rate (2Y nominal less 5Y breakeven, %)
+    what: The 2-year Treasury yield minus 5-year expected inflation from bond markets (calculated
+      by this project).
+  SAHMREALTIME:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: Rises when unemployment climbs quickly. Readings at or above 0.5 have historically
+      marked the start of recessions.
+    label: Sahm rule recession indicator (real-time, pp)
+    what: This indicator is based on "real-time" data, that is, the unemployment rate (and
+      the recent history of unemployment rates) that were available in a given month. The
+      BLS revises the unemployment rate each year at the beginning of January, when the December
+      unemployment rate for the prior year is published.
+    what_source: FRED series notes
+  SMS00000000000000022:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Share of US states adding jobs. Higher means job growth is spread widely,
+      not concentrated.
+    label: State employment diffusion, 3-month span (breadth across the 50 states and DC)
+    what: A diffusion index of payroll employment across the 50 states and DC over three months.
+  T10Y2Y:
+    compared_with: 'A fixed boundary of 0.0: zero is the mathematical inversion boundary,
+      not an economic neutral and not a recession call.'
+    how_to_read: 10-year yield minus 2-year yield. Below 0 (inverted) is unusual; it is not
+      by itself a recession call.
+    label: Curve slope (10Y less 2Y, %)
+    what: Series is calculated as the spread between 10-Year Treasury Constant Maturity (BC_10YEAR)
+      and 2-Year Treasury Constant Maturity (BC_2YEAR). Both underlying series are published
+      at the U.S.
+    what_source: FRED series notes
+  T10Y3M:
+    compared_with: 'A fixed boundary of 0.0: zero is the definitional boundary between a positively
+      sloped and an inverted curve.'
+    how_to_read: 10-year yield minus 3-month yield, another reading of the curve's slope.
+    label: Curve slope (10Y less 3M, %)
+    what: Series is calculated as the spread between 10-Year Treasury Constant Maturity (BC_10YEAR)
+      and 3-Month Treasury Constant Maturity (BC_3MONTH).
+    what_source: FRED series notes
+  T10YIE:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The inflation investors are paying to protect against over 10 years, read
+      from bond prices. Includes a risk premium, so not a pure forecast.
+    label: 10Y breakeven inflation (market-implied)
+    what: The latest value implies what market participants expect inflation to be in the
+      next 10 years, on average.
+    what_source: FRED series notes
+  T5YIE:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: The same over 5 years.
+    label: 5Y breakeven inflation (market-implied)
+    what: The latest value implies what market participants expect inflation to be in the
+      next 5 years, on average.
+    what_source: FRED series notes
+  T5YIFR:
+    compared_with: Its own history over the last 23 years.
+    how_to_read: Expected inflation for the 5 years starting 5 years from now. Steady means
+      people trust the 2% goal in the long run.
+    label: 5y5y forward breakeven inflation
+    what: This series is a measure of expected inflation (on average) over the five-year period
+      that begins five years from today.
+    what_source: FRED series notes
+  TARIFF_RATE:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: 'Customs duties actually collected divided by goods imported: the tariff
+      cost really being paid. About 1.5% was normal before 2025.'
+    label: Effective tariff rate (gross duties / goods imports, ratio)
+    what: Gross customs duties collected (US Treasury) divided by the value of goods imports
+      (calculated by this project).
+  TCU:
+    compared_with: Its own recent trailing average.
+    how_to_read: Share of factory capacity in use. High means little spare capacity, which
+      can push prices up.
+    label: Capacity utilisation (%)
+    what: 'Capacity utilisation: output as a share of the economy''s industrial capacity (Federal
+      Reserve).'
+  THREEFYTP10:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: The extra yield investors want for holding a long bond rather than rolling
+      short ones. A model estimate.
+    label: 10Y term premium (Kim-Wright, %)
+    what: Kim and Wright (2005) produced this data by fitting a simple three-factor arbitrage-free
+      term structure model to U.S. Treasury yields since 1990, in order to evaluate the behavior
+      of long-term yields, distant-horizon forward rates, and term premiums.
+    what_source: FRED series notes
+  TOTALSA:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: Cars and light trucks sold, at an annual rate. A quick read on big household
+      purchases.
+    label: Total vehicle sales (millions, SAAR)
+    what: Total sales of cars and light trucks, seasonally adjusted at an annual rate.
+  UMCSENT:
+    compared_with: Its own history over the last 25 years.
+    how_to_read: How households feel about their finances and the economy. Mood, not spending;
+      it can be low while spending holds up.
+    label: Michigan consumer sentiment (index)
+    what: 'At the request of the source, the data is delayed by 1 month. This data should
+      be cited as follows: "Surveys of Consumers, University of Michigan, University of Michigan:
+      Consumer Sentiment © [UMCSENT], retrieved from FRED, Federal Reserve Bank of St.'
+    what_source: FRED series notes
+  UNEMPLOY:
+    compared_with: 'No benchmark: no single reference level is valid for it.'
+    how_to_read: Number of people unemployed; the unemployment rate is the easier figure to
+      compare over time.
+    label: Unemployment level (thousands)
+    what: Someone in the labor force is defined as unemployed if they were not employed during
+      the survey reference week, were available for work, and made at least one active effort
+      to find a job during the 4-week survey period. The Unemployment Level is collected in
+      the CPS and published by the BLS.
+    what_source: FRED series notes
+  UNRATE:
+    compared_with: 'A published estimate: CBO noncyclical rate of unemployment (u*), quarterly.'
+    how_to_read: Share of people who want work but have none. Below the CBO's natural rate
+      (about 4.4%) means the job market is tight.
+    label: Unemployment rate
+    what: The unemployment rate represents the number of unemployed as a percentage of the
+      labor force.
+    what_source: FRED series notes
+  VACANCIES_PER_UNEMPLOYED:
+    compared_with: 'A fixed boundary of 1.0: one posted vacancy per unemployed person -- the
+      arithmetic balance point of the Beveridge curve, not a target anyone steers to.'
+    how_to_read: Job openings per unemployed person. Above 1 means more jobs than job seekers,
+      a tight market.
+    label: Vacancies per unemployed person (V/U)
+    what: Job openings divided by the number of unemployed people (calculated by this project).
+  WEI:
+    compared_with: Its own history over the last 15 years.
+    how_to_read: A weekly index of activity, scaled to read like yearly GDP growth. Quick
+      but noisy.
+    label: Weekly Economic Index (Lewis-Mertens-Stock)
+    what: The WEI is an index of real economic activity using timely and relevant high-frequency
+      data. It represents the common component of ten different daily and weekly series covering
+      consumer behavior, the labor market, and production.
+    what_source: FRED series notes
+  cleveland_inflation_nowcast:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: An estimate ahead of the official figure; read it beside the published prints.
+    label: Cleveland Fed inflation nowcast
+    what: The Cleveland Fed's daily model estimate of this month's CPI and PCE inflation.
+  cleveland_recession_prob:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: A forecast by that model, reported as a fact about the model, never as this
+      project's own call.
+    label: Cleveland Fed recession probability
+    what: A model's probability of recession in the coming year, based on the yield curve.
+  hlw_rstar:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: Real rates above r* hold the economy back; below it, they push it forward.
+      Estimates are uncertain by more than a point.
+    label: HLW r* (natural rate of interest)
+    what: The New York Fed's Holston-Laubach-Williams estimate of r*, the real interest rate
+      that neither speeds up nor slows the economy.
+  nyfed_mct:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: Shows which sectors share the price pressure. A supporting estimate; the
+      median and trimmed-mean measures are the main breadth test.
+    label: NY Fed Multivariate Core Trend
+    what: The New York Fed's split of underlying inflation into a part shared across sectors
+      and parts specific to individual sectors.
+  nyfed_nowcast:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: 'A model''s estimate, reported as such. Compare with GDPNow: agreement between
+      two different models is more informative.'
+    label: NY Fed Staff Nowcast
+    what: The New York Fed's model estimate of this quarter's GDP growth, at an annual rate,
+      updated weekly.
+  shapiro_supply_demand:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: A model's attribution of inflation to supply or demand, used by the supply-vs-demand
+      desk.
+    label: SF Fed supply/demand decomposition
+    what: The San Francisco Fed's split of core PCE inflation into supply-driven, demand-driven
+      and ambiguous parts.
+  treasury_customs_duties:
+    compared_with: Reported as published, attributed to its publisher.
+    how_to_read: 'The numerator of the effective tariff rate: what tariffs actually cost importers.'
+    label: US Treasury customs duties
+    what: Gross customs duties collected each month, from the Treasury's monthly statement.
+states:
+  expectations:
+    anchored: People expect inflation to settle near the goal, whatever this year's prices
+      do.
+    anchored_with_drift: Still broadly anchored, but edging away from the goal.
+    drifting_down: Long-run inflation expectations are moving down.
+    drifting_up: Long-run inflation expectations are moving up.
+  financial_conditions:
+    around_average: Borrowing conditions are about normal.
+    loose: Borrowing is easy and markets are calm.
+    modestly_loose: Borrowing is somewhat easier than usual.
+    modestly_tight: Borrowing is somewhat harder than usual.
+    tight: Borrowing is hard and markets are stressed.
+  fiscal_stance:
+    contractionary: Government is taking away from demand.
+    expansionary: Government is adding to demand.
+    neutral: Government is neither adding to nor taking from demand.
+  growth:
+    above_trend: Growing faster than its normal long-run pace.
+    around_trend: Growing at about its normal long-run pace.
+    below_trend: Growing more slowly than its normal pace (not necessarily shrinking).
+  inflation:
+    above_goal: Inflation is running above the Fed's 2% goal.
+    at_goal: Inflation is close to the Fed's 2% goal.
+    below_goal: Inflation is running below the Fed's 2% goal.
+  labour:
+    balanced: Demand for workers roughly matches supply.
+    slack: Workers are competing for jobs.
+    tight: Employers are competing for workers.
+    very_slack: Far more workers than jobs.
+    very_tight: Far more demand for workers than supply.
+  policy_stance:
+    accommodative: 'Rates are well below neutral: policy is supporting the economy.'
+    around_neutral: Rates are close to neutral, neither holding back nor pushing.
+    modestly_accommodative: Rates are somewhat below neutral.
+    modestly_restrictive: Rates are somewhat above neutral.
+    restrictive: 'Interest rates are well above neutral: policy is holding the economy back.'
+    robust_to_rstar: The call holds under other estimates of r*.
+    sensitive_to_rstar: The call would change under a different estimate of r*, so treat it
+      with care.
+  soft_hard_gap:
+    aligned: Surveys (soft data) and actual activity (hard data) tell the same story.
+    soft_above_hard: Surveys are more upbeat than actual activity.
+    soft_below_hard: Surveys are gloomier than actual activity.
+  supply_vs_demand:
+    demand_signature: Growth and inflation are moving together, the pattern of a demand change.
+    indeterminate: The evidence cannot tell supply from demand.
+    mixed_signature: Some signs point to supply and some to demand.
+    supply_signature: Growth and inflation are moving in opposite directions, the pattern
+      of a supply change.
+  synthesis:
+    coherent: The desks describe one consistent economy.
+    coherent_with_tensions: One economy, with some tensions that can be explained. The ordinary
+      case.
+    contradictory: Two desks' reads cannot both be true.
+    too_thin_to_assemble: Too many desks declined to draw an overall picture.
+  trade_restriction:
+    liberalising: Trade barriers actually being paid are falling.
+    liberalising_new: New announcements this week reduce trade barriers.
+    modest_new: Modest new trade restrictions were announced this week.
+    modest_restriction: Tariffs actually paid are noticeably above normal.
+    no_material_restriction: Tariffs actually paid are near their old normal.
+    no_new_announcements: No new trade measures were announced this week. This does not mean
+      restrictions were lifted.
+    substantial_new: Substantial new trade restrictions were announced this week.
+    substantial_restriction: Tariffs actually paid are several times their old normal.

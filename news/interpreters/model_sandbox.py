@@ -583,13 +583,15 @@ def _print_comparison(results: list[dict]) -> None:
         for f in ("status", "state", "growth_impulse", "inflation_impulse",
                   "persistence", "measure_breadth", "importance"):
             print(f"  {f:<22} {out.get(f)}")
-        shown = {"theme", "summary", "read", "evidence", "flags",
+        shown = {"theme", "summary", "read", "evidence", "flags", "plain_summary",
                  "importance_rationale", "status", "state", "growth_impulse",
                  "inflation_impulse", "persistence", "measure_breadth", "importance"}
         for k, v in out.items():
             if k not in shown:
                 print(f"  {k}: {v}")
         print(f"  read: {out.get('read') or out.get('summary')}")
+        if out.get("plain_summary"):
+            print(f"  plain: {out['plain_summary']}")
         print(f"  evidence ({len(out.get('evidence', []))}):")
         for ev in out.get("evidence", []):
             print(f"    - {ev.get('ref')}: {ev.get('role')}")

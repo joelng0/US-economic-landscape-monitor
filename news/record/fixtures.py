@@ -32,6 +32,7 @@ def read_unit(theme: str, state: str, *, tier: str = "base",
               cited_articles: dict | None = None,
               data_as_of: str = "2026-08-21",
               extra_states: dict | None = None,
+              plain_summary: str | None = None,
               error: str | None = None) -> dict:
     """One unit in the stage-3 seam shape: `{output, tools_used, usage, error,
     tier, computed}`."""
@@ -49,6 +50,7 @@ def read_unit(theme: str, state: str, *, tier: str = "base",
         "flags": flags or [],
         "state": state,
         **(extra_states or {}),
+        "plain_summary": plain_summary or f"plain summary for {theme}.",
     }
     return {
         "output": None if error else output,
@@ -92,7 +94,8 @@ def edition_one() -> dict:
 def edition_two() -> dict:
     """Week two, built to separate material from immaterial movement:
 
-    * `growth` — `measure_breadth` and `persistence` both move, nothing else.
+    * `growth` — `measure_breadth`, `persistence` and the plain wording move,
+      nothing else.
       MUST derive `unchanged`; these are the two fields excluded on measured
       grounds, and including either would report a change most weeks.
     * `policy_stance` — `rstar_sensitivity` flips and nothing else. Also
@@ -103,7 +106,8 @@ def edition_two() -> dict:
         "growth": read_unit("growth", "around_trend", growth_impulse="negative",
                             importance="high", persistence="building",
                             measure_breadth="mixed",
-                            pipeline_flags=["revision_sensitive"]),
+                            pipeline_flags=["revision_sensitive"],
+                            plain_summary="Reworded: growth is normal."),
         "policy_stance": read_unit(
             "policy_stance", "modestly_restrictive", importance="high",
             extra_states={"rstar_sensitivity": "robust_to_rstar"}),

@@ -28,7 +28,7 @@ from news.record.store import utc_now
 BASE_OUTPUT_FIELDS = frozenset({
     "theme", "evidence", "status", "persistence", "measure_breadth",
     "growth_impulse", "inflation_impulse", "importance",
-    "importance_rationale", "read", "flags",
+    "importance_rationale", "read", "flags", "plain_summary",
 })
 
 # WHAT COUNTS AS A CHANGED READ. One constant, one home, so widening it is
@@ -178,14 +178,16 @@ def _insert_read(conn, edition_id: int, as_of: str, theme: str, unit: dict) -> d
         "INSERT INTO read_events ("
         "edition_id, theme, tier, as_of, data_as_of, model_status, material_key, "
         "persistence, measure_breadth, growth_impulse, inflation_impulse, "
-        "importance, importance_rationale, read, provisional, quarantined) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "importance, importance_rationale, read, provisional, quarantined, "
+        "plain_summary) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (edition_id, theme, unit.get("tier") or "", as_of,
          computed.get("data_as_of"), output.get("status"), material_key(output),
          output.get("persistence"), output.get("measure_breadth"),
          output.get("growth_impulse"), output.get("inflation_impulse"),
          output.get("importance"), output.get("importance_rationale"),
-         output.get("read"), provisional, quarantined))
+         output.get("read"), provisional, quarantined,
+         output.get("plain_summary")))
     event_id = cursor.lastrowid
 
     for name, slot in states.items():

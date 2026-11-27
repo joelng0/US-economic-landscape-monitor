@@ -42,7 +42,7 @@ SNAPSHOT_VERSION = 13
 # and most of its shape and fork INSIDE stage 3, so two siblings differing only
 # in the meaning of their judgment fields is a mix-up nothing downstream could
 # detect -- hence written and checked before the second product exists.
-INTERPRETATIONS_VERSION = 3
+INTERPRETATIONS_VERSION = 4
 PRODUCT = "landscape_monitor"
 
 

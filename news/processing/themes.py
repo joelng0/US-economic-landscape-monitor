@@ -66,7 +66,7 @@ _SLOT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 RESERVED_STATE_NAMES = frozenset({
     "state", "theme", "evidence", "status", "persistence", "measure_breadth",
     "growth_impulse", "inflation_impulse", "importance", "importance_rationale",
-    "read", "flags",
+    "read", "flags", "plain_summary",
 })
 
 
@@ -290,6 +290,11 @@ def validate(config: dict | None = None) -> list[str]:
             seen.add(tid)
             if not spec.get("question"):
                 problems.append(f"{where}: no `question` -- a theme IS its question")
+            # The render reads this to say "not this desk's question" instead of
+            # "can't tell"; the brief must say the same thing in words.
+            if "impulses" in spec and spec["impulses"] != "not_asked":
+                problems.append(f"{where}: `impulses` may only be 'not_asked', "
+                                f"got {spec['impulses']!r}")
             if not (spec.get("brief") or "").strip():
                 problems.append(f"{where}: no `brief` -- a desk with no brief runs "
                                 f"on the placeholder and its speciality is lost")
@@ -375,6 +380,17 @@ def _run_selftest() -> bool:
     problems = validate(cfg)
     _check(not problems, "themes.yaml validates against benchmarks, derived, "
            "taxonomy and PUBLISHED_SOURCES", "; ".join(problems))
+
+    import copy as _copy
+    _bad = _copy.deepcopy(cfg)
+    _bad["derived"]["soft_hard_gap"]["impulses"] = "sometimes"
+    _check(any("`impulses` may only be" in p for p in validate(_bad)),
+           "an `impulses` marker other than 'not_asked' is refused")
+    _check({t for tier in TIERS for t, s in (cfg.get(tier) or {}).items()
+            if s.get("impulses") == "not_asked"}
+           == {"policy_stance", "financial_conditions", "supply_vs_demand",
+               "soft_hard_gap", "synthesis"},
+           "exactly the five desks whose question is not a direction carry not_asked")
 
     _check(len(theme_ids(cfg)) == 11, "eleven themes: 8 base + 2 derived + 1 synthesis",
            f"got {len(theme_ids(cfg))}")

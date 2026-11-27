@@ -286,9 +286,27 @@ def _camel(s: str) -> str:
     return "".join(p.title() for p in s.split("_"))
 
 
+# The reader-facing restatement. Appended AFTER the states, so the desk
+# simplifies a judgment it has already made rather than steering one.
+PLAIN_SUMMARY_DESCRIPTION = (
+    "Written last, for a reader with no economics training: ONE short sentence, "
+    "under 30 words, saying what you found. Include the figure that matters "
+    "most, in plain units (for example 'unemployment is 4.1%, below the 4.4% "
+    "the economy can sustain'), taken from the evidence shown to you. Add no "
+    "claim or forecast beyond what you concluded above. Call each measure by a "
+    "plain name, not its id. If you could not tell, say so plainly and why.")
+SYNTHESIS_PLAIN_SUMMARY_DESCRIPTION = (
+    "Written last, for a reader with no economics training: EXACTLY THREE short "
+    "sentences giving this week's picture, under 60 words in all -- no lists. "
+    "Keep only the few figures that matter most. Add no claim, forecast or "
+    "ranking the desks did not make. Where desks disagree, say so rather than "
+    "resolving it.")
+
+
 def build_theme_schema(theme_id: str, state_slots: list[str],
                        state_description: str,
                        extra_states: dict | None = None,
+                       tier: str = "base",
                        ) -> type[InterpreterOutput]:
     """The shared base plus the theme's frozen state enum(s). Pure: takes the
     slots as arguments and reads no config, so it stays testable without
@@ -308,7 +326,8 @@ def build_theme_schema(theme_id: str, state_slots: list[str],
     """
     specs = {"state": (state_slots, state_description)}
     for name, spec in (extra_states or {}).items():
-        if name in specs or name in InterpreterOutput.model_fields:
+        if (name in specs or name in InterpreterOutput.model_fields
+                or name == "plain_summary"):
             raise ValueError(
                 f"{theme_id}: extra state {name!r} collides with an existing "
                 f"field; it would shadow it rather than adding a state")
@@ -331,6 +350,12 @@ def build_theme_schema(theme_id: str, state_slots: list[str],
         annotations[name] = enum
         fields[name] = Field(description=description)
         abstaining[name] = enum(STATE_ABSTENTION_SLOT)
+
+    annotations["plain_summary"] = str
+    fields["plain_summary"] = Field(
+        min_length=1,
+        description=(SYNTHESIS_PLAIN_SUMMARY_DESCRIPTION if tier == "synthesis"
+                     else PLAIN_SUMMARY_DESCRIPTION))
 
     return type(
         f"{_camel(theme_id)}Output",
@@ -369,7 +394,7 @@ def schema_for(unit_name: str, *, kind: str = "theme") -> type[InterpreterOutput
                 for tid, spec in (cfg.get(tier) or {}).items():
                     _THEME_SCHEMAS[tid] = build_theme_schema(
                         tid, spec["state_slots"], spec["state_description"],
-                        spec.get("extra_states"))
+                        spec.get("extra_states"), tier=tier)
         except Exception:  # noqa: BLE001 - an unreadable config must not sink the base
             _THEME_SCHEMAS["__unavailable__"] = InterpreterOutput
     return _THEME_SCHEMAS.get(unit_name, InterpreterOutput)
@@ -489,9 +514,17 @@ if __name__ == "__main__":
            "build_theme_schema returns a named subclass of the shared base")
     _check("state" in Infl.model_fields and "state" not in InterpreterOutput.model_fields,
            "the state field is on the SUBCLASS only -- the base is untouched")
-    _check(list(Infl.model_fields)[-1] == "state",
-           "state generates LAST, after the evidence, the judgment and the prose",
+    _check(list(Infl.model_fields)[-2:] == ["state", "plain_summary"],
+           "state generates after the evidence, the judgment and the prose; "
+           "only the plain restatement follows it",
            f"got {list(Infl.model_fields)}")
+    _check("ONE short sentence" in repr(Infl.model_json_schema())
+           and "EXACTLY THREE" not in repr(Infl.model_json_schema()),
+           "a base desk gets the desk plain-summary description")
+    _Syn = build_theme_schema("synthesis", ["coherent", "cant_tell"], "d",
+                              tier="synthesis")
+    _check("EXACTLY THREE" in repr(_Syn.model_json_schema()),
+           "the synthesis desk gets the synthesis plain-summary description")
     _check("2% goal" in repr(Infl.model_json_schema()),
            "the state description reaches the model (Field(description=...), "
            "which a `#` comment would not)")
@@ -504,7 +537,8 @@ if __name__ == "__main__":
            "...and the BASE's map is not mutated -- otherwise one theme's state "
            "field would leak into every other theme's validation")
 
-    _t = {"theme": "inflation", "importance_rationale": "r", "read": "r"}
+    _t = {"theme": "inflation", "importance_rationale": "r", "read": "r",
+          "plain_summary": "p"}
     try:
         Infl(**_t, evidence=[], status="too_thin", **_abstained, state="at_goal")
     except ValidationError:
@@ -524,6 +558,13 @@ if __name__ == "__main__":
 
     _check(read_ok.model_dump(mode="json")["state"] == "at_goal",
            "state round-trips to its plain string, not an Enum repr")
+    try:
+        Infl(**{**_t, "plain_summary": ""}, evidence=_num, status="read",
+             **{**_abstained, "importance": "high"}, state="at_goal")
+    except ValidationError:
+        _check(True, "an empty plain_summary is rejected")
+    else:
+        _check(False, "an empty plain_summary is rejected", "accepted")
 
     try:
         build_theme_schema("bad", ["a", "b", "c"], "no abstention slot")
@@ -541,14 +582,16 @@ if __name__ == "__main__":
                                         "cant_tell"],
                               "description": "What was announced in this window."}})
 
-    _check(list(Pair.model_fields)[-2:] == ["state", "announced_policy"],
-           "both states generate LAST, primary first",
-           f"got {list(Pair.model_fields)[-2:]}")
+    _check(list(Pair.model_fields)[-3:] == ["state", "announced_policy",
+                                            "plain_summary"],
+           "both states generate last but the restatement, primary first",
+           f"got {list(Pair.model_fields)[-3:]}")
     _check(Pair.ABSTAINABLE.keys() == {*ABSTENTION_MEMBERS, "state",
                                        "announced_policy"},
            "every extra state registers its own abstention member")
 
-    _p = {"theme": "trade_restriction", "importance_rationale": "r", "read": "r"}
+    _p = {"theme": "trade_restriction", "importance_rationale": "r", "read": "r",
+          "plain_summary": "p"}
     try:
         Pair(**_p, evidence=[], status="too_thin", **_abstained,
              state="cant_tell", announced_policy="substantial_new")
@@ -573,6 +616,14 @@ if __name__ == "__main__":
         _check(True, "an extra state shadowing a base field is refused")
     else:
         _check(False, "an extra state shadowing a base field is refused")
+    try:
+        build_theme_schema("bad", ["a", "cant_tell"], "d",
+                           {"plain_summary": {"slots": ["x", "cant_tell"],
+                                              "description": "d"}})
+    except ValueError:
+        _check(True, "an extra state shadowing plain_summary is refused")
+    else:
+        _check(False, "an extra state shadowing plain_summary is refused")
 
     # --- (l) the real config builds, and every theme differs ------------------
     live = schema_for("inflation")

@@ -91,6 +91,9 @@ FAR_FROM_BENCHMARK = {"far_below", "far_above"}
 # so the token then scores as a quoted measure. Same for the range `0.8-1.3pp`
 # and for `+/-122k`, where the hyphen is half a plus-or-minus sign.
 _NUMBER_RE = re.compile(r"(?<![\w./])-?\d+(?:,\d{3})*(?:\.\d+)?")
+# `sanitize.fence`'s nonce shape: the one id-like token a desk sees that is not
+# evidence. Diagnoses the hard fail; never excuses it.
+_FENCE_NONCE = re.compile(r"[0-9a-f]{8}")
 _IGNORE_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 100.0}
 _YEAR_RANGE = range(1900, 2200)
 # Three ways a numeral is NOT a quoted quantity, each decided by how it is
@@ -436,6 +439,9 @@ def check_faithfulness(output: dict, ns: RefNamespace, tools_used: list) -> tupl
                 "hallucinated_citation" if hard else "unresolved_ref",
                 "hard" if hard else "review",
                 f"resolves to nothing in the bucket: {ref!r}"
+                + (" -- shaped like a fence-marker nonce (e.g. the code around "
+                   "the research notes), not an evidence id"
+                   if _FENCE_NONCE.fullmatch(ref) else "")
                 + ("" if hard else " (a tool fired -- may come from a tool result)")))
     stats = {"n_evidence": len(evidence), "n_clean": counts["clean"],
              "n_malformed": counts["malformed"], "n_unresolved": counts["unresolved"]}
@@ -540,7 +546,7 @@ def check_verification_overclaim(output: dict, ns: RefNamespace,
             weak.append((ref, corroboration))
     if not weak:
         return findings, {}
-    for field in ("read", "importance_rationale"):
+    for field in ("read", "importance_rationale", "plain_summary"):
         match = _first_pattern_match(output.get(field) or "",
                                      VERIFICATION_OVERCLAIM_PATTERNS)
         if match:
@@ -818,7 +824,9 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
         except ValueError:
             cutoff_year = None
 
-    for field in ("read", "importance_rationale"):
+    # `plain_summary` is the reader-facing restatement: its figures are traced
+    # exactly like the read's, since that is the text a human acts on.
+    for field in ("read", "importance_rationale", "plain_summary"):
         text = output.get(field) or ""
         # A date's year still faces the cutoff check; the rest of it is masked
         # (same length, so match offsets below stay valid).
@@ -1265,6 +1273,14 @@ def _run_selftest() -> bool:
            "an unresolved ref with no tool fired is a HARD hallucinated_citation",
            f"got {bad['findings']}")
 
+    # (b0) a fence nonce cited as news is still HARD, and the message says why.
+    nonce = run(good_mp(evidence=[{"ref": "49f664ee", "role": "reported_in_news"}]))
+    _check(nonce["hard_fails"] == 1 and "fence-marker nonce" in str(nonce["findings"]),
+           "a cited fence nonce is a HARD fail that names the fence",
+           f"got {nonce['findings']}")
+    _check("fence-marker" not in str(bad["findings"]),
+           "...and an ordinary bogus ref is not misdiagnosed as one")
+
     # (b1) a level's BENCHMARK ref was shown to the desk, so citing it is clean;
     # it has no axis, so it grounds no impulse on its own.
     _bm_bucket = {"evidence": {"levels": [{"measure": "UNRATE", "axis": "growth",
@@ -1334,7 +1350,8 @@ def _run_selftest() -> bool:
            f"got {as_theme}")
 
     stated = check_discipline({**theme_out, "state": "restrictive",
-                               "rstar_sensitivity": "robust_to_rstar"},
+                               "rstar_sensitivity": "robust_to_rstar",
+                               "plain_summary": "Interest rates are high."},
                               "policy_stance", "theme")[0]
     _check(not [f for f in stated if f["code"] == "schema_invalid"],
            "...and both frozen enums, filled, validate", f"got {stated}")
@@ -1479,6 +1496,26 @@ def _run_selftest() -> bool:
         {"read": "Unlike 2021, breadth is narrow.", "importance_rationale": ""},
         num_bucket, {}, "2026-08-09")
     _check(not past, "a year BEFORE the cutoff is ordinary prose", f"got {past}")
+
+    # The plain restatement may carry figures, traced like the read's.
+    plain_ok, _ = check_numbers(
+        {"evidence": [{"ref": "CPIAUCSL", "role": "level"}], "read": "",
+         "importance_rationale": "", "plain_summary": "Prices are up 3.5% on a year ago."},
+        num_bucket, {}, "2026-08-09")
+    _check(not plain_ok, "a supplied figure in plain_summary passes", f"got {plain_ok}")
+    plain_bad, _ = check_numbers(
+        {"evidence": [], "read": "", "importance_rationale": "",
+         "plain_summary": "Prices are up 4.7% on a year ago."},
+        num_bucket, {}, "2026-08-09")
+    _check([f["code"] for f in plain_bad] == ["uncited_number"]
+           and "plain_summary" in plain_bad[0]["message"],
+           "an invented figure in plain_summary is flagged, naming the field",
+           f"got {plain_bad}")
+    plain_fc, _ = check_discipline(
+        {"theme": "x", "plain_summary": "Inflation will fall next year."}, "x")
+    _check(any(f["code"] == "forecast_language" and "plain_summary" in f["message"]
+               for f in plain_fc),
+           "forecast wording in plain_summary is flagged", f"got {plain_fc}")
 
     # (h5) the number checker treats a supplied value as a QUANTITY, not a float.
     # One case per consequence of that, not one per symptom.
