@@ -1,133 +1,201 @@
-# Macro tracker
+# US Economic Landscape Monitor
 
-An agentic macroeconomic tracker. One shared retrieval and interpretation
-pipeline feeds two products that diverge only at the consumer end.
+**A weekly, AI-assisted read of the US economy that can be audited.** Every
+Friday it places 67 economic measures against explicit benchmarks (the Fed's 2%
+inflation target, published estimates of the neutral interest rate, definitional
+thresholds), has eleven AI "desks" write structured judgments that must cite
+those numbers, and records every judgment with its date, so what was claimed and
+when is a matter of record.
 
-**Product 1 — the economic landscape monitor.** *Active.* A weekly read of what
-the economy is doing: every tracked measure against its own history and an
-explicit benchmark, plus what no indicator has registered yet. The object of
-analysis is the economy — market prices are instruments for measuring it
-(breakevens for expectations anchoring, the curve for the expected policy path,
-spreads for financing conditions), never a definition of importance.
-**Auditable, not accurate**: the narrative is not scoreable, but the levels and
-transitions are, and what was claimed and when is a matter of record.
+**The central idea: news measures how loud a story is, not how important it
+is.** Markets treat *surprise* as importance, because only the unexpected moves
+prices. For understanding the economy that is the wrong test. Here importance
+means **level, persistence and breadth**: where a measure sits against its
+benchmark, how long it has been there, and how much of the economy shares it.
 
-**Product 2 — the shadow book.** *Deferred* until Product 1 ships. A market
-participant's scored prediction journal against a priced baseline.
+![The weekly summary page: a plain-language headline, then one tile per theme](docs/images/Summary.png)
 
-**Design principle: run only when triggered. No background polling.** Cadence is
-weekly, Friday.
+**[See the full example page (edition of 11 December 2026) →](https://joelng0.github.io/US-economic-landscape-monitor/examples/summary-2026-12-11.html)**
 
-## Status
+## What it does
 
-Four stages. A stage boundary exists only where output *persists* or crosses a
-cost boundary.
+Each weekly run produces a one-page summary in three layers: *this week* (a
+plain-language headline and one tile per theme), *why* (each desk's reasoning
+and the numbers it cites) and *check this* (automated warnings about the
+judgments themselves).
 
-| Stage | What it does | State |
-|---|---|---|
-| 1. Retrieve | sources → the raw legs | **complete**; extending |
-| 2. Measure | levels against benchmarks, triage, theme routing → one snapshot | clustering and join **complete**; the levels layer is the central gap |
-| 3. Interpret | 8 base themes → 2 derived → 1 synthesis, each a structured judgment | **complete** as buckets, live-verified; being re-pointed to themes |
-| 4. Record | the durable register: each read, its date, its evidence | not built — the only irregenerable artifact here |
+- **Measures levels, not just changes.** Every measure gets a benchmark, or a
+  stated reason it cannot have one. Nearly half decline to place themselves:
+  a nominal bond yield, for example, has no fixed "normal" level.
+- **Eleven economic questions, three tiers.** Eight base desks (growth, labour,
+  inflation, expectations, policy stance, financial conditions, trade
+  restriction, fiscal stance) read the evidence independently. Two derived desks
+  (supply versus demand, the gap between surveys and hard data) read the base
+  desks' conclusions. One synthesis desk restates the whole picture and may add
+  no claim of its own.
+- **Abstains openly.** "Too thin to tell" and "the evidence conflicts" are
+  first-class answers rather than failures.
+- **Keeps a permanent record.** Each read is stored with its evidence and date
+  in an append-only database, so changes from week to week can be audited.
 
-**Render is a view over Interpret and the Record, not a stage** — the Friday
-summary regenerates from the interpretations plus the record. The trigger is a
-person or
-a cron line, not an orchestrator.
+## How it works
 
-Stages 1–2 and stage 3's *research* pass are shared by both products. The fork is
-**inside stage 3**, at the judgment pass: gathering evidence is product-neutral,
-but an economist's read and a priced-vs-mispriced read are different judgments
-over the same evidence.
-
-**Two structures, not one.** *Buckets* file the news — a retrieval routing
-problem. *Themes* carry the judgment — the economic questions tracked over time,
-connected to buckets many-to-many. Collapsing them is how a news taxonomy quietly
-becomes a model of the economy.
-
-## Quickstart
-
-```powershell
-# 1. Environment (Windows / PowerShell)
-agent.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-
-# 2. Credentials
-cp .env.example .env      # then fill in the four keys
-gcloud auth application-default login   # for the GDELT BigQuery mirror
-
-# 3. Free: fetch + process → data/runs/run_<timestamp>.json
-python -m news.run
-
-# 4. PAID: interpret a saved snapshot → run_<timestamp>_interpretations.json
-python -m news.interpreters.run
-
-# 5. Free: deterministic quality checks on that interpretation
-python -m news.interpreters.evaluate_interpret
+```mermaid
+flowchart LR
+    A["Retrieve<br/>FRED, market prices,<br/>Fed and ECB releases,<br/>published estimates, news"] --> B["Measure<br/>levels against<br/>benchmarks"]
+    B --> C["Interpret<br/>11 AI desks<br/>(the only paid step)"]
+    C --> D[("Record<br/>dated, append-only")]
+    C --> E["Summary page"]
+    D --> E
 ```
 
-Run modules from the project root (`python -m news.run`, not
-`python news/run.py`) so imports resolve.
+1. **Retrieve.** Pulls five kinds of evidence: official data (FRED), market
+   prices, central-bank releases, other institutions' published model output
+   (Fed nowcasts, estimates of the neutral rate, recession probabilities) and
+   news (GDELT, via BigQuery). They are trusted in that order: hard data most,
+   news least.
+2. **Measure.** Places each measure against its benchmark and describes it in a
+   fixed vocabulary ("above target", "not distinguishable from zero"), so this
+   week's word means the same as last week's. Routes the evidence to the
+   economic questions it answers.
+3. **Interpret.** Each desk runs two passes. A cheap research pass gathers
+   evidence: it may open articles and look up history, from a fixed list of
+   allowed sources only. A judgment pass then writes a structured read. Spending
+   is capped in code, per desk and per run.
+4. **Record and render.** Judgments go into the permanent record, and the
+   summary page is generated from the judgments plus the record.
 
-Every module has an offline self-test that hits no network, key, or spend:
+## Design decisions
+
+These are the choices that shape the project, with the reasoning for each. The
+full history is in [`DEVLOG.md`](DEVLOG.md).
+
+- **Every judgment must cite a number, on the axis it judges.** AI models have
+  memorised years of economic data and theory. Without this rule, "tariffs are
+  inflationary" arrives from textbook theory wearing a citation. Requiring a
+  supplied number that actually measures the thing being judged is the one
+  check that bites.
+- **The desks never see last week's read.** If they did, each week would anchor
+  on the last, and a gradual shift in the economy would never show up as a
+  change. Whether a read is "unchanged" is worked out afterwards, by comparing
+  against the record.
+- **Read, don't forecast.** Every structured field describes the supplied
+  evidence. A recession *probability* is a forecast, so the project reports a
+  published model's number as a fact about that model and never forms its own.
+- **Hard data outweighs news and prices.** Combining sources only helps when
+  their errors are independent. News coverage and market reactions are driven
+  by the same events, read through the same lens, so they do not confirm each
+  other the way they appear to.
+- **Use published tools; build almost nothing.** Where an institution publishes
+  a nowcast, a neutral-rate estimate or a breadth index, the project consumes
+  and credits it rather than fitting its own. A home-made model would need
+  freezing to stay comparable week to week, and would be less trustworthy.
+
+## Testing the judgments
+
+There is no answer key for "good economic judgment", so the checks test
+honesty and stability instead of accuracy:
+
+- **Check A (free, every run)** verifies each judgment's citations against the
+  evidence actually supplied and flags numbers that appear nowhere in it, as
+  well as forecast language and overclaiming.
+- **Check B (paid, occasional)** re-runs one desk on the same evidence to measure
+  how much its answers vary. The judgment model agreed with itself on 92% of
+  categorical fields across 15 repeats, so any change smaller than that is
+  noise, not a finding.
+- **A placebo check** tests whether thin evidence gets filled in from the
+  model's memory, which no instruction can prevent.
+
+## Security
+
+The AI desks read text from the open web, which could contain instructions
+aimed at the model (prompt injection). The defences are structural rather than
+promises in a prompt:
+
+- **The model picks from a fixed list; it never supplies a destination.** It can
+  open article number 7 from a list built before it ran, but cannot name a URL.
+  (One deliberate exception, an encyclopedia search whose query text does leave
+  the process, is documented rather than hidden.)
+- **Suspicious text is flagged, never silently removed**, so a cleaned page can
+  never pass for a genuinely clean one.
+- **The summary page loads nothing from the internet.** A remote image in a
+  report is a classic way for injected content to leak data when a person opens
+  it, so this is enforced by an automated check on every page.
+- **API keys are kept apart.** The paid AI step can read only the two model keys,
+  never the data-source credentials.
+
+## How it was built
+
+I designed this project and directed its implementation using
+[Claude Code](https://claude.com/claude-code). I made the economic and
+architectural decisions (what to measure, against which benchmarks, how
+judgments are constrained and checked), and Claude Code wrote most of the code.
+Every decision and the evidence behind it is recorded in
+[`DEVLOG.md`](DEVLOG.md).
+
+## Running it
+
+Requires Python 3.12 on Windows (PowerShell). Other platforms are untested.
+
+```powershell
+python -m venv agent.venv
+agent.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+```
+
+**Try it for free first.** Every stage has an offline self-test that needs no
+API keys, no network and no money:
 
 ```powershell
 python -m news.run --self-test
 python -m news.interpreters.run --self-test
+python -m news.record --self-test
+python -m news.render --self-test
 ```
 
-## Costs
+**A full weekly run** needs API keys. Copy `.env.example` to `.env` and fill it
+in; the file explains where each key comes from. Then:
 
-Step 3 is free. **Step 4 spends money** — it calls two paid model providers, so
-it lives behind its own command with a y/N gate, per-pass, per-tier and per-run
-token ceilings, and a per-theme tool-call cap. A full run over the eleven themes
-is ~250k tokens and ~13 minutes. Caps live in code, never in the prompt.
+```powershell
+gcloud auth application-default login                # Google BigQuery, for news
+python -m news.run                                   # 1. Retrieve + Measure (free, ~20 min)
+python -m news.interpreters.run                      # 2. Interpret (PAID, ~13 min; asks to confirm)
+python -m news.interpreters.evaluate_interpret       # 3. Check A (free)
+python -m news.record backup                         # 4. Back up the record,
+python -m news.record ingest data\runs\run_<timestamp>_interpretations.json  #    then add this run
+python -m news.render                                # 5. Write the summary page
+```
 
-Stage 2 queries GDELT's multi-terabyte BigQuery mirror under the free Sandbox
-tier. Queries always filter on the partition column; a run reports its bytes
-billed.
+Step 2 is the only one that costs money. It shows the plan and waits for
+confirmation; a typical run uses 320,000 to 400,000 tokens against a hard cap
+of 480,000. News retrieval uses BigQuery's free tier, and a run uses about 1–2%
+of the monthly allowance.
 
-## Data
+## Status and limits
 
-Organised by epistemic role, which drives how each source is used downstream.
-
-- **Tier 1, hard/primary** — FRED (releases, the rates curve, credit spreads,
-  financial conditions), Yahoo Finance (cross-asset prices), Fed and ECB RSS
-  (policy text, unmediated). Never deduplicated or scored.
-- **Tier 2, noisy discovery** — GDELT via BigQuery. Published evaluations put
-  its key-field accuracy near 55%, which is why the credibility filter and
-  clustering exist and why news is never promoted to primary evidence.
-- **Tier 3, cross-check** — Wikipedia current events and encyclopedia lookup.
-  Never reported as content.
-
-**Saved runs are disposable.** A file in `data/runs/` or `data/raw/articles/` is
-a frozen dump of that day's code, not an asset. Version constants invalidate
-rather than migrate: regenerating is cheap, and no code should bend to keep an
-older file working. Both directories are gitignored.
+- **Seven weekly editions recorded** (August to December 2026), with all eleven
+  desks producing a read each time.
+- **US economy only.** International data on FRED is often stale, so global
+  coverage needs other sources.
+- **Judgments cannot be scored against a right answer**, which is why the
+  design aims at auditability rather than accuracy. The real test is the first
+  turning point in the economy: whether the record shows the shift at the time,
+  with the evidence cited.
+- **Evaluation is limited by the model's memory.** Testing judgment on past
+  data mostly measures what the model remembers, so only editions after its
+  training cutoff count.
+- **Planned:** a second product built on the same pipeline, a scored prediction
+  journal that measures judgments against what markets had priced (see
+  [`docs/product-2-shadow-book.md`](docs/product-2-shadow-book.md)).
 
 ## Documentation
 
-| File | Job |
+| File | What it is |
 |---|---|
-| `OVERVIEW.md` | **Start here.** Plain-language guide to the pipeline, for a person |
-| `docs/product-1-landscape-monitor.md` | The active product in full — philosophy, themes, data inventory |
-| `docs/product-2-shadow-book.md` | Deferred; design preserved so it survives |
-| `docs/evidence-base.md` | Sources by the decision each defends, including §E — evidence *against* the design |
-| `CLAUDE.md` | Durable facts and gotchas an LLM needs every session |
-| `TODO.md` | What to do next — `Next steps` and `Parked`, nothing else |
-| `DEVLOG.md` | Append-only history: debugging journeys, evidence, decisions |
-
-## Security posture
-
-The interpreter agents read third-party text, so two legs of the "lethal
-trifecta" are broken structurally rather than filtered:
-
-- **The model picks which of N pre-authorised destinations, never what the
-  destination is.** `read_article` takes an article *id* resolved against a
-  per-bucket allowlist fixed before the model runs.
-- **The final report loads no remote resources** — a remote image or link in a
-  rendered report is an exfiltration channel that fires when a human opens it.
-
-Untrusted text is stripped, scanned, and fenced before it reaches a model, and
-suspicious content is **flagged, never dropped** — a silently cleaned page looks
-identical to a genuinely clean one.
+| [`OVERVIEW.md`](OVERVIEW.md) | Plain-language guide to the whole pipeline. Start here |
+| [`docs/product-1-landscape-monitor.md`](docs/product-1-landscape-monitor.md) | The active product in full: philosophy, themes, data |
+| [`docs/evidence-base.md`](docs/evidence-base.md) | The research behind each design decision, including evidence against it |
+| [`docs/measure-calibration.md`](docs/measure-calibration.md) | How every benchmark and change band was built |
+| [`DEVLOG.md`](DEVLOG.md) | Append-only history of every decision and finding |
+| [`CLAUDE.md`](CLAUDE.md), [`.claude/rules/`](.claude/rules/) | The standing instructions used to direct Claude Code |
+| [`TODO.md`](TODO.md) | Current state and next steps |
