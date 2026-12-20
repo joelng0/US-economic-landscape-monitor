@@ -209,8 +209,9 @@ python -m news.run                                   # 1. Retrieve + Measure (fr
 python -m news.interpreters.run                      # 2. Interpret (PAID, ~13 min; asks to confirm)
 python -m news.interpreters.evaluate_interpret       # 3. Check A (free)
 python -m news.record backup                         # 4. Back up the record,
-python -m news.record ingest data\runs\run_<timestamp>_interpretations.json  #    then add this run
+python -m news.record ingest                         #    then add the latest run
 python -m news.render                                # 5. Write the summary page
+ii (Get-ChildItem data\runs\*_summary.html)[-1]      # 6. Open it in the browser
 ```
 
 Step 2 is the only one that costs money. It shows the plan and waits for
