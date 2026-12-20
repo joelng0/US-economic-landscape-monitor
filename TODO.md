@@ -50,17 +50,16 @@ at the date given.
 | `interpreters/paths.py` | **Own `__main__`, 11 checks (09-25).** `SNAPSHOT_VERSION` **13** + `load_snapshot`; `INTERPRETATIONS_VERSION` **4** (11-23: `plain_summary`) + `PRODUCT` gates | 07-30, 08-02/10/12, 08-13/14, 08-18/20 |
 | `interpreters/evaluate_interpret.py` | Check A, 0 tokens, 9 checks incl. `off_axis_impulse` (**a TYPE check, not a support check — `DEVLOG.md` 09-18**), `unsupported_importance`, `uncited_number` (**unit-aware: renderings incl. money, same-measure differences, tolerance from the literal, magnitude matching, article-id exclusion; 14.7% escape rate, measured**), `news_only_read`; resolves THEME units via `_unit_for`, which now also returns the NAMESPACE so a theme is validated against its own schema; reads-tier namespaces via `_inherit_from_reads` (+ `theme_reads`, `upstream_role_misuse`); central-bank `cb` ids in the namespace, selection mirrored + drift-asserted. **`_supplied_numbers` walks NESTED published values (09-26): sector dicts were passed to `add`, which drops anything `float()` rejects, so every per-sector number scored as unsupplied — a desk citing the breadth split would have been marked as inventing it** | 07-26/27, 08-02, 08-10/12, 08-18/20 |
 | `interpreters/model_sandbox.py` | Check B (consistency) **and Check C's placebo half**, both paid + manual. Re-pointed bucket->theme 08-12; it had been dead code since the schema change. Re-run 08-30 — first proof the repair works. **Placebo built and RUN 09-04; paid runs now PERSIST beside their snapshot** | 07-27, 08-12, 08-30, 09-04 |
-| `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **Four editions ingested (latest 11-20); the diff is live-verified.** Record v2 (11-23): `plain_summary` column, never in `material_key` | 09-07 |
+| `record/` (stage 4) | **THE DURABLE REGISTER, BUILT 09-07.** stdlib `sqlite3`, `data/record.db`, append-only + migrating. `store` (schema, `MIGRATIONS`, two source guards), `ingest` (`material_key`, quarantine, idempotent), `query` (`unchanged` derived via `LAG`, never stored), `__main__` (ingest/show/history/citing/confirm/revert/backup). 40 self-tests. **The `unchanged` sequence orders on `editions.as_of`, never on the denormalised `read_events.as_of` (09-26); `query.as_of_divergences` asserts the two cannot diverge, probed with the two columns in OPPOSITE orders.** **Six editions ingested (latest 12-06); the diff is live-verified.** Record v2 (11-23): `plain_summary` column, never in `material_key` | 09-07 |
 | `run.py` / `interpreters/run.py` | Stage-1/2 CLI + per-leg retrieval profile; stage-3 PAID CLI + gate + per-provider usage; `computed.cited_articles` resolves positional ids to url+title | 07-22, 08-02, 08-10, 08-20 |
 | `render/` | **NEW 11-23.** The Friday summary page in THREE LAYERS (this week / why / check this), a view over interpretations + Record + Check A; headline and tiles are the desks' own `plain_summary`; Record opened read-only; no-remote is an allowlist assertion over the parsed page. 29 self-tests | 11-23 |
 | `*/fixtures.py`, `ground_truth_*.json` | Offline test data + dedup labels | 07-17/18 |
 | `docs/` | Design specs: product 1 (active), product 2 (deferred), evidence base, **measure calibration (v1, dated)** | 08-03, 08-06/07, 08-14 |
 | `.claude/rules/` | 6 path-scoped rule files | 08-03, 08-06/07, 08-10 |
 
-**Latest edition: 4, `run_20261120T120912Z` (11-20)** — snapshot v13, 11/11
-reads, 338,881 tokens of 480,000, Check A 2 hard / 9 review. Ran 3 days after
-edition 3, so its diff is mostly model noise. **The Record holds FOUR editions**
-(08-30, 09-07, 11-17, 11-20); 3 and 4 are on the current prompts and slots.
+**Latest edition: 7, `run_20261211T113051Z` (12-11)** — 11/11 reads, 394,204
+tokens of 480,000, Check A 0 hard / 5 review (untriaged).
+**The Record (v2) holds SEVEN editions** (08-30, 09-07, 11-17, 11-20, 11-27, 12-06, 12-11).
 Every edition renders free with `python -m news.render`. Benchmark cache built
 09-26.
 
@@ -89,46 +88,36 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
 
 ## Next steps, in priority order
 
-**FOCUS (set 11-23): summary readability, then security.** In order:
-1. Commit. (`NROU` fixed 11-23.)
-2. **Edition 5, Fri 11-27** (paid) — item 0.
-3. **Readability** (item 3). **Built 11-23 on branch `plain-summary`:** every
-   desk writes a `plain_summary` last (synthesis: up to five lines = the
-   page headline); the page is three layers, no charts. First real look:
-   edition 5. Layer 1 = the synthesis desk's three sentences + one bullet
-   per desk. **Glossary DRAFTED 11-23** (`news/config/glossary.yaml`: 43
-   "what it is" from FRED notes, the rest hand-written) -- **awaiting user
-   review**. Next: the announced-policy table. Edition 4 and older no longer render
-   (`INTERPRETATIONS_VERSION` 4).
+**FOCUS (set 11-27): checking the figures, then readability, then security.**
+1. **Figure check on the summary page -- NEXT; user reviews the design
+   carefully before it ships.** Every figure in a desk's text becomes a hover
+   + in-page link to a "Figures check" table: which measure it matched (via
+   Check A's `_supplied_numbers`), exact value, period, publish date, source.
+   Three marks: matched / derived (show the subtraction) / no match
+   (highlighted; article figures name the article read). Ambiguous values list
+   every candidate, never guess. **Direct FRED links chosen (11-27)**, built
+   by our code from the config series id, never from model text: the FIRST
+   exception to the no-remote-links rule, so `assert_no_remote` needs a
+   narrow allowance (exact `https://fred.stlouisfed.org/series/<ID>` with
+   `^[A-Z0-9_]+$` ids, `rel=noopener noreferrer`) and the rule text in
+   `CLAUDE.md` must say so. Free; works on any v4 edition.
+2. **Readability** (item 3). Plain summaries + three layers SHIPPED (edition
+   5, 11-27). Open: **glossary awaiting user review**
+   (`news/config/glossary.yaml`); the announced-policy table.
+3. **Synthesis ignored its "leave impulses at cant_tell" brief** on edition 5
+   (`positive`/`positive`, citing only `upstream_read`; complied on edition
+   6); Check A missed it. Add a check: a desk marked `impulses: not_asked`
+   that gives a direction.
 4. **Security:** CSP meta on the summary page (defence in depth); item 15
    (`wikipedia_lookup` egress); item 7 (`published.py` IP + payload checks).
-5. Grade cross-time-frame reasoning by hand on editions 3-4 (free).
+5. Grade cross-time-frame reasoning by hand on editions 3-5 (free).
 6. Small data bugs: `cleveland_inflation_nowcast` has no `latest_date`;
    confirm whether a Q3 HLW r* estimate is out; FRED's UMCSENT lags the
-   publisher by a month.
+   publisher by a month; benchmark cache is from 09-26 (refresh deliberately).
 7. Check C necessity half (paid) — item 1.
-
-0. **Edition 5, Friday 2026-11-27.** Edition 4 ran early on 2026-11-20
-   (`DEVLOG.md`), only 3 days after edition 3: one desk's data moved, so the
-   3 -> 4 diff is mostly run-to-run noise, not the economy. Re-run stages 1-3
-   on **Friday 2026-11-27** (weekly Friday cadence from here on), Check A,
-   back up, ingest. Two post-v4 editions now exist, so the announced-policy
-   accumulation (item 3) is unlocked.
-     - **Edition 4's hard fail:** `trade_restriction` cited a fabricated id
-       `588164a4` -- repeated in the 11-23 preview (`49f664ee`); cause found and fixed 11-27 (the desk cited the research notes' fence nonce). Confirm on edition 5. (`NROU` fixed 11-23: Check A now
-       resolves a level's benchmark ref.)
-     - **Prompt size: no limit to raise (decided 11-18).** The 16,000 ceiling
-       is a self-test tripwire on the BASE prompts over a fixture and never
-       applied to the reads tier. Real synthesis is 17,548 chars (~5k tokens),
-       nowhere near a model limit; no basis exists yet to call that too long,
-       since no read has been judged good or bad. Revisit once reads are read.
-     - **Edition 4 is the first run on three prompt/checker changes**, so read
-       its diff with them in mind: `supply_vs_demand` abstains on impulses,
-       the inflation brief now tests breadth on median/trimmed first with
-       MCT as the sector decomposition (11-18), and Check A no longer
-       fails stale reads or flags horizon labels, ISO dates, `k`-suffixed
-       counts or attributed forecasts. The Shapiro parse is sane on a real
-       fetch (components sum to 3.11pp vs core PCE 3.12%).
+8. **Edition 7, Fri 12-11** (paid, needs approval). Both 11-27 fixes held on
+   editions 5 and 6; keep watching. New on edition 6: a desk mistyped a
+   long FRED id by one letter (DEVLOG 12-06) -- a pattern if it repeats.
 
 1. **Check C's NECESSITY half.** The placebo half is done and run
    (`DEVLOG.md` 09-04): 0/3 manufactured impulses, 1/3 overstated importance,
@@ -414,6 +403,12 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
 ## Parked
 
 Real work, blocked on something external or awaiting a forcing function.
+
+- **Check A false alarms (user: look at later, 11-27).** `uncited_number`
+  flags figures quoted from an article the desk actually READ (edition 5:
+  Section 301, 14 partners, 20% -- 7 findings); `verification_overclaim`
+  fires on a negated "not yet confirmed". Fix: supply read-article figures
+  to `check_numbers`, and skip negated matches.
 
 - **Fold `data/nowcast_vintages.jsonl` into the Record.** The store accumulates
   under the 08-17 write-only decision and the Record is now the durable home for

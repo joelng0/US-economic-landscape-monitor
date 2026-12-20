@@ -1,264 +1,179 @@
-# Product 2 — The Shadow Book
+# Product 2 — The Market Monitor
 
-> **STATUS: DEFERRED.** Do not build toward this while Product 1 is unfinished.
-> The forcing function is Product 1 shipping and running for a couple of months —
-> that experience is itself the input that says whether this is worth building.
-> This document exists so the design survives the wait.
+> **STATUS: DEFERRED, REDEFINED 2026-11-27 — DRAFT FOR REVIEW.** Product 2 was
+> previously specified as a paper-trading "shadow book" (positions, P&L,
+> attribution). That design is set aside, summarised in the Appendix, and
+> kept in full in git history (`80f9ceb`). Build only after Product 1's trust
+> work (figure checking, brief-compliance check) is done.
 
-A market participant's scored prediction journal against a priced baseline.
-Falsifiable, unlike Product 1 — which is the entire reason it is worth having.
-
-Reasoning: `DEVLOG.md` 2026-08-03. Citations: `docs/evidence-base.md` §C.
-Parked entry with constraints: `TODO.md`.
-
----
-
-## 0. Read this before anything else
-
-**Macro is a weak predictor of asset returns at almost every horizon.** Correct
-macro calls routinely produce wrong market calls because of what was already
-priced. Global macro as a fund category has mediocre aggregate performance
-despite enormous resources. And the arithmetic is brutal: at a true Sharpe near
-0.5 you need *many years* before a track record separates from luck.
-
-**This book will never be statistically conclusive.** The product is therefore
-**the record, not the call.** Its value is forcing a prior to be written,
-compared against what was priced, and scored — the discipline that measurably
-improves forecasters. Any returns are a byproduct, and treating them as the goal
-is how the discipline gets abandoned the first time it is inconvenient.
-
-**It is not reinforcement learning.** A slow shadow book yields ~50–100 scored
-decisions in two years: hopelessly data-starved for training a policy, sufficient
-to calibrate a human. Build it as a scored prediction journal. The reward updates
-*you*, not a weight matrix.
+A weekly summary of **what the markets did and why**, explained from hard
+figures and credible news. Product 1 reads the economy; Product 2 reads the
+market. They are related, but they behave differently: the economy moves
+slowly and is observed late, while markets move daily on how news compares
+with what was already expected.
 
 ---
 
-## 1. What it emulates
+## 0. How it differs from Product 1
 
-| Candidate | Fit | Verdict |
+| | Product 1 — the economy | Product 2 — the market |
 |---|---|---|
-| **Discretionary global macro fund** | Top-down, cross-asset, thesis-driven, few concentrated positions. Vocabulary matches well. | Aspirational. They have intraday execution, positioning data, paid consensus, and a risk department. |
-| **Systematic macro / GTAA** | Rules-based cross-asset allocation on carry, value, momentum. Well documented, definitions public. | Partly — but systematic macro is largely *price*-based, not macro-narrative-driven. Adopting it wholesale makes the seven desks ornamental. |
-| **Forecasting tournament (Good Judgment Project)** | Explicit probabilistic claims, resolution dates, Brier scoring, express goal of improving the *forecaster*. | **Best fit.** This is what the product actually is. |
+| Question | Where is the economy, against its benchmarks? | What did markets do, and what drove it? |
+| Object | Growth, jobs, inflation, policy, trade, fiscal | Rates, the dollar, equities, credit, commodities, volatility |
+| Role of prices | Instruments that measure the economy | **The subject** |
+| Role of surprise | Filters the inbox, never judges importance | **The core mechanism** — markets move on the gap between news and expectations |
+| Role of news | Weakest leg, measures salience | **A main leg**, alongside hard figures |
+| Importance | Level, persistence, breadth | Size of the move against that market's normal range, and how widely it spread |
+| Honest "don't know" | Too thin to tell | **No identifiable cause** |
 
-GJP numbers worth internalising: superforecasters averaged Brier ≈ 0.166 against
-≈ 0.259 for regular forecasters, and beat professional analysts *with access to
-classified intelligence* by ~30%. About 1.5% of ~14,300 participants reached that
-tier; skill persisted (~70% year-to-year retention). **Calibration is real and
-trainable — and rare.**
-
----
-
-## 2. Scope decision to make first
-
-The flow below is the **full stock book**. Before committing, weigh the
-alternative:
-
-> **An eleven-sector ETF book** captures essentially the entire macro-to-equity
-> transmission, has clean price history, no survivorship problem, and needs no
-> fundamentals plumbing. Roughly 90% of the value for roughly 10% of the build.
-> Steps 3, 4 and 9 disappear entirely.
-
-Recommendation: start there and add single names only if the sector layer proves
-it works.
+Shared: the whole Retrieve and Measure pipeline, one snapshot, one news cache,
+one security boundary, and the Record's append-only discipline. **Fork the
+consumer, never the repo** (`CLAUDE.md`): Product 2 is new desks, briefs,
+schemas and a summary page over the same snapshot.
 
 ---
 
-## 3. The flow
+## 1. Governing rules
 
-1. **Shared snapshot** — identical to Product 1, from the same paid stage-3 run.
-   This is why the split belongs after stage 3: one paid run feeds both products.
-2. **Extract the priced baseline** — forward rates from the curve, `T5YIFR`, NY
-   Fed ACM term-premium decomposition. *Without this the product has no thesis to
-   hold.*
-3. **Resolve the universe** — *new.* Which names are investable **as of this
-   date**, with sector classification. Point-in-time membership, or every
-   backtest is survivorship-biased.
-4. **Load fundamentals** — *new.* Earnings, revenue, margins, share count per
-   name, stamped with the filing date so the data is point-in-time.
-5. **Aggregate to sector** — *new.* Cap-weighted and median multiples, earnings
-   revision breadth, margin trend — each **relative to that sector's own
-   history**, never cross-sector.
-6. **Estimate macro→sector transmission** — *new, and load-bearing.* Rolling
-   sensitivity of each sector to rates, oil, dollar, growth surprises. **The only
-   thing connecting the macro desks to a position.** Without it the desks are
-   decorative.
-7. **Form or update a thesis** — a macro claim with direction, horizon, explicit
-   probability, and a falsification trigger.
-8. **Translate to sector tilts** — thesis + transmission estimates imply
-   over/under-weights. Mechanical and inspectable.
-9. **Select within sector** — *optional sleeve.* Quality, momentum, valuation. Be
-   honest that macro has stopped helping by this point.
-10. **Size** — volatility-scaled, with sector caps and single-name limits. Not
-    conviction-scaled.
-11. **Record before the outcome** — prior written and timestamped before
-    resolution. This is the whole discipline; everything else is bookkeeping.
-12. **Resolve, score, attribute** — Brier on the claim, P&L on the book after
-    costs, and a decomposition into market beta, sector allocation, and selection.
+### 1.1 The object is the market; the economy is one of its inputs.
+A strong economy can sell off bonds and stocks at once; a weak payroll print
+can lift equities if it brings rate cuts closer. Product 2 explains the price,
+not the economy behind it. Where it uses Product 1's read, it cites it as an
+input, never restates it as its own finding.
 
----
+### 1.2 A market moves on news *relative to what was expected*.
+A rate cut that was fully expected moves nothing; a small surprise can move a
+lot. So every explanation should say what was expected and what arrived. This
+is exactly the reasoning Product 1 forbids itself, and it belongs here.
 
-## 4. What must be built
+### 1.3 An explanation must be dated, sized and sourced — or it says "no identifiable cause".
+This is Product 2's equivalent of Product 1's "a judgment must cite a number".
+A model asked "why did yields rise?" will always produce a plausible story, so
+the discipline is structural:
+- **Dated:** the cited release or news item is dated on or before the move,
+  never after it.
+- **Sized:** the move is stated in that market's own units and against its own
+  normal range (a 10bp move in the 2-year is large in a calm month and noise in
+  a volatile one).
+- **Sourced:** the cause cites a release, a central-bank statement or a credible
+  news item by id, the same way Product 1 cites measures.
+- **"No identifiable cause" is a valid answer**, and on many days the honest one.
+  A desk that always finds a cause is fitting stories, not explaining.
 
-### The macro spine
+Co-occurrence is not causation (`.claude/rules/scoring.md`): a release and a
+move on the same day is a candidate link, never a proven one. Where two causes
+compete, say so rather than picking one.
 
-- **Priced-baseline extraction.** Forwards are computable from the curve already
-  fetched; `T5YIFR` is on FRED; ACM term premium is published free by the NY Fed.
-  No paid feed required. The one genuine gap is the priced policy path from fed
-  funds futures / OIS, which is not cleanly free — forwards off the Treasury
-  curve are a workable approximation.
-- **The thesis register.** Claim, probability, horizon, falsification trigger,
-  status — **immutable once written.** An edited prior is worthless; the
-  immutability *is* the epistemic value.
-- **Position ledger with costs.** Entry, size, and *modelled transaction costs
-  and slippage*. Shadow books without costs flatter enormously.
+### 1.4 Hard figures first, credible news second — and not all news is evidence.
+News is graded by what kind of thing it is:
+- **Primary:** the release itself, a central-bank statement, an official
+  announcement. Strongest.
+- **Reporting of an event:** a credible outlet reporting what happened. Good.
+- **Market-wrap commentary** ("stocks fell on growth fears"): a journalist's
+  after-the-fact story for the same move we are explaining. **Weakest** — it is
+  a narrative, not a cause, and citing it is circular.
 
-### The equity layer
+Triangulation only pays when errors are independent. Market reaction and news
+salience are driven by the same events read through the same prior, so a wrap
+article agreeing with the price move is not corroboration.
 
-- **Point-in-time universe.** Building from today's constituents and backtesting
-  is survivorship bias in its purest form; it manufactures returns that never
-  existed.
-- **Fundamentals with filing dates.** SEC EDGAR's XBRL `companyfacts` API is
-  free, structured, covers every filer, and carries filing dates — far more
-  reliable here than yfinance, whose fundamentals are its weakest area.
-- **Sector aggregation engine.** Roll names up, then express every metric against
-  that sector's own history. "Semis at 28×" is uninterpretable; "semis at the
-  80th percentile of their own ten-year range" is a statement.
-- **Macro→sector transmission estimates.** Rolling regressions of sector excess
-  returns on macro factor changes. Re-estimate often — these are **not stable**,
-  and that instability is the biggest open risk in the design.
-- **Attribution engine.** Decompose realised P&L into market beta, sector
-  allocation, and selection. Without it you cannot answer the only question that
-  matters: *did the macro view add anything, or did I own equity beta in a rising
-  market?* Nearly every amateur book skips this and learns nothing from years of
-  data.
-
-### Discipline, not code
-
-- **Multiple-testing hygiene — worse here than anywhere.** With hundreds of names
-  and many candidate factors the search space is enormous. Log every variant
-  tried, including abandoned ones, and deflate the reported Sharpe for selection
-  bias.
-- **Restatement risk.** Filing-date stamping handles first-print; decide
-  explicitly whether a later restatement may change history. For scoring: it must
-  not.
-- **Minimum track record length.** See §0.
-
-### Schema constraint
-
-A position is a claim about the future, so this needs **one explicitly-labelled
-forecast object** (direction + horizon + falsification trigger) on the otherwise
-read-only shared base schema. Relaxed in that one place or not at all — letting
-forecasting leak into the read fields destroys what makes the output honest.
+### 1.5 Read, don't forecast. No recommendations.
+Product 2 explains what happened. It does not say where markets go next, and it
+makes no trade or allocation recommendation. A published forecast (a nowcast, a
+survey) can be reported as a fact about its publisher, as in Product 1.
 
 ---
 
-## 5. Data additions beyond Product 1
+## 2. Desks (draft)
 
-Everything in Product 1's inventory is available here — same snapshot, same
-desks. The organising difference: **Product 1 reads prices as information about
-the economy; Product 2 reads them as the competition's forecast.**
+One desk per market, each reading the moves in its instruments over the week.
 
-| Addition | What it gives you |
-|---|---|
-| **Implied forward rates** (derived from `DGS2/5/10/30`, no new fetch) | The path of short rates already priced. Being right that the Fed cuts earns nothing if three cuts are in the curve. |
-| **ACM term premium** (NY Fed, daily, free) | Splits a yield into expected short rates and risk compensation. A 10y rising on term premium means something completely different from one rising on rate expectations. |
-| **CFTC Commitment of Traders** (free, weekly) | **The biggest single gap.** Positioning is why good news sells off: when everyone is long, a good number has nobody left to buy it. Frequently more explanatory than the macro itself. |
-| **Carry / momentum / value** (derived) | Not a strategy — **the benchmark.** If a seven-agent LLM pipeline can't beat 12-1 trend-following, that is the finding. |
-| **Stock–bond correlation** (derived) | Flipped sign in 2022 after two decades negative. Determines whether the 60/40 null even functions as a hedge. |
-| **Options skew, vol term structure, variance risk premium** | VIX gives the *level* of expected vol; skew says which tail is being paid for; term structure says whether stress is now or later. |
-| **Funding plumbing** (`SOFR`, `EFFR`, `IORB`, `RRPONTSYD`, `WRESBAL`, `WTREGEN`) | All free and on FRED. A large share of moves are mechanical; without these you write confident macro narratives about repo. |
-| **SEC EDGAR XBRL** | Filing-date-stamped fundamentals — only if building the full stock book. |
+| Desk | Reads | Already fetched |
+|---|---|---|
+| **Rates** | The Treasury curve, real yields, breakevens, Fed path | FRED curve (`DGS2/5/10/30`), TIPS, breakevens |
+| **Dollar and FX** | Broad dollar, major and commodity crosses | DXY, EUR, JPY, GBP, CNY, AUD |
+| **Equities** | Broad US, rate-sensitive, small-cap, global | S&P 500, Nasdaq, Russell 2000, Euro Stoxx, Nikkei, EM |
+| **Credit** | Investment-grade and high-yield spreads | FRED spread series |
+| **Commodities** | Oil, gas, gold, copper | WTI, Brent, natural gas, gold, copper |
+| **Volatility and cross-asset** | Equity and bond volatility; whether markets moved together | VIX, MOVE |
+| **Synthesis** | One picture: what drove markets this week, across desks | — |
 
-**On P/E specifically:** cross-sector comparisons are close to meaningless —
-semis and utilities differ structurally for real reasons. Two adjustments make it
-usable: read it *relative to the sector's own history*, and weight **earnings
-revision direction** far more heavily than the multiple's level. Over these
-horizons, revisions move sectors and multiples mostly don't.
+Each desk's output (sketch): what moved and by how much against normal; the
+cause or causes with dated citations; the cause type (data surprise, policy
+signal, news event, no identifiable cause); whether its markets moved together
+or split; and a one-sentence `plain_summary`, as in Product 1.
 
 ---
 
-## 6. Tools
+## 3. Data: what exists, what is missing
 
-Everything in Product 1's built list is inherited unchanged. Additions:
+**Already in the snapshot:** daily prices on 19 instruments with history, the
+Treasury curve and spreads, central-bank text, credible-source news with
+release-day co-occurrence (the ~3-day event window), the release calendar, and
+published nowcasts.
 
-| Tool | What it extracts |
-|---|---|
-| **Forward-rate bootstrapper** | Implied forwards from the spot curve. Pure arithmetic on data already held, producing the single most important object in the product. |
-| **Surprise-versus-priced** | What happened vs what was priced. The honest version of the z-score proxy: the z-score says a move was large, this says what it was large *relative to*. |
-| **Carry / momentum / value calculators** | Three formulas per asset class. Their combined series is the benchmark every thesis must beat. |
-| **Positioning z-score** | Net speculative position as a share of open interest, standardised. Turns a raw COT number into "95th percentile of the last three years". |
-| **Shrunk covariance estimator** (Ledoit–Wolf) | **Necessary, not optional.** With ~20 instruments and a few hundred observations a raw sample covariance inverts into nonsense. Underpins the risk model, turbulence, and correlation-regime detection. |
-| **Turbulence index** (Mahalanobis, Kritzman–Li) | How unusual today's whole cross-asset vector is, accounting for normal correlations. Catches what individual z-scores cannot: correlated assets decoupling, uncorrelated assets converging. |
-| **Absorption ratio** (PCA variance share) | How tightly coupled markets are. High absorption means one shock, not seven stories — and that diversification is not working. |
-| **Macro→sector transmission betas** | Rolling regressions. The load-bearing component of the equity version. |
-| **Volatility-targeted sizer** | Size inversely proportional to instrument volatility, scaled to a portfolio target. Sizing by *risk* rather than conviction stops one violent instrument dominating. |
-| **Portfolio risk model** | Expected vol, correlation, drawdown limits, stress scenarios. Answers what a ledger cannot: do I hold three positions or one position expressed three ways? |
-| **Brinson attribution** | Allocation vs selection decomposition. |
-| **Brier scorer** | Calibration and resolution decomposition. Calibration improves fastest with feedback and transfers to every other decision you make. |
-| **Deflated Sharpe / trial log** | Corrects reported Sharpe for selection bias under multiple testing. Without it, "the best of forty things I tried" reads as skill. |
-
----
-
-## 7. How it all comes together
-
-*Written as the market participant would explain the design.*
-
-The premise is one sentence: **prices already contain a forecast, and I only get
-paid where my view differs from that forecast and turns out to be right.**
-
-This is where an economist's instincts actively mislead. Being right that
-inflation falls earns nothing if the curve already prices it. The question is
-never "what will happen" but "what will happen that is not already in the price".
-So the first substantive step is not analysis at all — it is **extracting the
-priced baseline**. Only against that does a macro read become a position rather
-than an opinion.
-
-The macro desks do their work unchanged. What changes is the question put to
-them: not "what does this mean for the economy" but "does this differ from what
-is priced". Most days the answer is no, and that is the correct answer.
-
-Where a genuine gap appears it becomes a **thesis**: a claim, a probability, a
-horizon, and — the part that does the work — *a falsification trigger written
-before the outcome*. An unrecorded prior is unfalsifiable; an editable one is
-worse than none, because it launders hindsight into apparent skill.
-
-Translating a thesis into a position is mechanical rather than intuitive. The
-transmission betas do it: a rates thesis implies particular sector exposures
-because sectors have measurable, if unstable, rate sensitivities. Then
-**volatility targeting** sizes it — not conviction, which is exactly the quantity
-I am worst at estimating.
-
-Around all of this sits the **risk model**, answering what a ledger cannot:
-whether I hold three positions or one bet wearing three costumes. Macro trades
-correlate viciously, and a book that looks diversified by name is regularly a
-single bet on the dollar.
-
-Then resolution — where nearly every amateur effort ends and the value begins.
-Brier on the claim. P&L after modelled costs. And **attribution**, because
-without it I cannot distinguish a good macro call from having owned equities in a
-rising market, and I will confidently learn the wrong lesson for years.
-
-Running alongside, permanently, are two benchmarks: the **null** (60/40 or
-buy-and-hold), because beating nothing is not a result; and **carry, momentum,
-value**, because most discretionary macro P&L decomposes into those three with a
-narrative laid over the top. Finding out that mine does too would be among the
-most valuable things this project could teach me.
+**Gaps, in order of importance:**
+1. **What was expected.** Release surprises need a consensus forecast, which is
+   mostly behind paid feeds. Free substitutes: published nowcasts (GDPNow, the
+   Cleveland inflation nowcast) as the expectation for GDP and inflation, and
+   **forward rates from the curve** for the priced policy path. An honest gap
+   for payrolls and CPI consensus.
+2. **Better news.** Today's news leg is GDELT filtered to credible outlets, at
+   roughly 55% key-field accuracy, and is deliberately the weakest leg. Product 2
+   needs more primary text (central banks, official releases) and more full
+   article reads.
+3. **Timing within the day.** Daily closes cannot separate an 8:30 release from
+   a 14:00 Fed speech on the same day. Accept it and say so, or add intraday
+   data later.
+4. **Optional:** sector equity ETFs, the NY Fed's term-premium estimate, CFTC
+   positioning.
 
 ---
 
-## 8. Open risks
+## 4. Checks
 
-- **Transmission-beta instability.** Sector sensitivities are estimated on
-  rolling windows and are genuinely unstable — the rate beta of banks is not a
-  constant of nature. How badly this degrades the equity version is unknown.
-- **Any LLM edge decays.** Published results show an LLM-driven strategy's Sharpe
-  falling sharply year over year as adoption rises. The premise must survive that.
-- **Volatility targeting is risk control, not alpha.** Defensible for stabilising
-  exposure and bounding drawdown; not defensible as a claimed return source.
-- **Daily close-to-close rules out anything tactical.** No release-window trading,
-  no reaction-function work.
-- **The LLM layer's contribution is unvalidated.** Existing evals check honesty,
-  not accuracy. The cheapest disconfirming test is whether the pipeline beats
-  carry + momentum — run that before building the rest.
+Product 2 inherits Check A's machinery and adds its own:
+- **Timing check:** every cited cause is dated on or before the move it explains.
+- **Size check:** a stated move matches the price data.
+- **Source-grade check:** an explanation resting only on market-wrap commentary
+  is flagged.
+- **Quiet-week placebo** (as Product 1's Check C): on a week with no news,
+  does the desk still invent a cause?
+- **"No identifiable cause" rate,** tracked over editions: zero is a warning sign.
+
+---
+
+## 5. Open questions for review
+
+1. **Cadence.** Weekly on Product 1's Friday run (cheapest, one paid run feeds
+   both), or more often?
+2. **Coverage.** Are the desks above the right markets? Add sectors?
+3. **Link to Product 1.** Should market desks see Product 1's economic read
+   ("the economy is at trend, yet yields rose because…")? Powerful, but it
+   couples the products.
+4. **News sources.** Which additional credible sources are worth adding?
+5. **Consensus data.** Accept the free substitutes, or consider a paid feed?
+
+---
+
+## 6. Open risks
+
+- **Story-fitting.** The central risk: a fluent cause for every move. §1.3 and
+  the placebo exist for this.
+- **News quality.** Product 2 leans on the leg Product 1 trusts least.
+- **Daily granularity.** Same-day causes cannot be separated.
+- **Memorised market history.** Models recall how markets reacted to past
+  events and may fill thin weeks from memory, as Product 1's desks can.
+
+---
+
+## Appendix — the paper portfolio (set aside 2026-11-27)
+
+The earlier design: a paper-trading "shadow book" that formed a thesis against
+what markets had priced, translated it into sector positions through estimated
+macro sensitivities, sized positions by volatility under a risk model, recorded
+P&L after costs, attributed it (market, sector, selection), scored each claim
+with a Brier score, and benchmarked against 60/40 and carry/momentum/value. Its
+own conclusion: at realistic skill it would never be statistically conclusive,
+so the lasting value was the written, scored record. Possible later extension
+on top of the market monitor. Full text: `git show 80f9ceb:docs/product-2-shadow-book.md`.

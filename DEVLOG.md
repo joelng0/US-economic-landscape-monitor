@@ -9238,3 +9238,62 @@ extra request.
   message. The nonce itself is unchanged: it is the security boundary.
 - **Synthesis `plain_summary`** now says "under 60 words in all -- no lists";
   the preview's was 94, its third sentence a list.
+
+## 2026-11-27 — Edition 5 (first with plain summaries; Record v1 -> v2)
+
+`run_20261127T155538Z`, user-approved. Snapshot 0 errors, 67 levels, BigQuery
+0.93% of the free tier (benchmark cache still the 09-26 build).
+- **11/11 reads**, 339,760 tokens (research Haiku 5.5 123k / 13 requests;
+  judgment V4 Pro 217k / 12). 5 article reads, no refusals.
+- **Check A: 0 hard, 14 review.** No fence-nonce citation: `trade_restriction`
+  read a real article (`7.2`) and cited it; its 7 `uncited_number` are figures
+  FROM that article body (Section 301, 14 partners, 20% on China), which
+  `check_numbers` cannot see -- false alarms, one in `plain_summary`. The
+  synthesis `verification_overclaim` fires on "not yet confirmed" (negation).
+- **Synthesis headline 56 words**, three sentences: the limit held.
+- **Synthesis ignored its new brief**: growth and inflation impulses `positive`,
+  citing only `upstream_read`. Check A did not flag it. The page shows it as
+  given ("picking up"), not as "not this desk's question".
+- Record migrated v1 -> v2 on backup (`data/record_2026-11-27T162317Z.db`,
+  pre-migration copy `record_pre_v2.db`); ingested as **edition 5**, 6
+  provisional.
+
+## 2026-12-06 — Edition 6
+
+`run_20261206T193445Z`, user-approved, two days after the Friday slot.
+Snapshot 0 errors, 67 levels, BigQuery 1.29% of the free tier (benchmark cache
+still 09-26). 11/11 reads, 319,463 tokens (research 131k / 14 requests;
+judgment 189k / 11). 6 article reads, 1 refused (`fetch_failed`, Morningstar
+403).
+- **Check A: 1 hard, 10 review.** Hard: `soft_hard_gap` cites
+  `GACDFSA066RSFRBPHI` for the real `GACDFSA066MSFRBPHI` -- a one-letter
+  transcription slip in an 18-character id; its figure (6.30) is correct.
+  Review: `uncited_number` x8, all false-alarm shapes (`4.7` = 7 / 1.5, a
+  ratio Check A does not derive; `96` a rounded percentile), `malformed_ref` x2.
+- **Both 11-27 fixes held a second time.** Quiet trade window: the desk cited
+  no article and no fence nonce. Synthesis headline 56 words; synthesis
+  impulses `cant_tell` this time, as briefed.
+- Importance rose to `high` on inflation (sticky core +0.34pp over 3 months,
+  monthly pace ~0.3%), policy_stance (real 2Y 1.73pp over HLW r*),
+  supply_vs_demand and synthesis. Inflation's growth impulse turned `negative`.
+- Ingested as **edition 6** after backup (`data/record_2026-12-06T200707Z.db`);
+  7 provisional.
+
+## 2026-12-11 — Edition 7
+
+`run_20261211T113051Z`, user-approved, on the Friday slot. Snapshot 0 errors,
+BigQuery 1.60% of the free tier (benchmark cache still 09-26, now 75 days old).
+Stage 1/2 took ~21 min, not ~13: NER 643s over 6,966 items dominated clustering.
+- **11/11 reads**, 394,204 tokens of 480,000, up from 319k at edition 6 (research Haiku
+  5.5 177k / 18 requests; judgment V4 Pro 217k / 12). 13 article reads, 3
+  refused (2 `fetch_failed`, 1 `not_an_article`).
+- **Check A: 0 hard, 5 review.** `verification_overclaim` x2 (inflation,
+  "confirm" on title-only `7.1`), `uncited_number` x2 (policy_stance `120`,
+  financial_conditions `-0.35`), `forecast_language` x1 (expectations, "is
+  expected to"). Not yet triaged.
+- No state changed. Importance fell to `moderate` on inflation and
+  supply_vs_demand and rose to `moderate` on expectations; inflation's growth
+  impulse flipped `negative` -> `positive`, expectations' inflation impulse
+  `positive` -> `negative`.
+- Ingested as **edition 7** after backup (`data/record_2026-12-11T115435Z.db`);
+  6 provisional.
