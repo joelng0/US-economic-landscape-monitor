@@ -98,8 +98,7 @@ _IGNORE_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 100.0}
 _YEAR_RANGE = range(1900, 2200)
 # Three ways a numeral is NOT a quoted quantity, each decided by how it is
 # written rather than by its value -- so the seeded escape rate, which probes
-# bare numbers, cannot move. "Aug 22" and "30Y" stay visible on purpose
-# (TODO item 2).
+# bare numbers, cannot move. "Aug 22" and "30Y" stay visible on purpose.
 _ISO_DATE_RE = re.compile(r"\b(\d{4})-\d{2}(?:-\d{2})?\b")
 _HORIZON_RE = re.compile(
     r"^(?:-|\s)(?:day|week|month|quarter|year)s?\b", re.IGNORECASE)
@@ -1657,7 +1656,7 @@ def _run_selftest() -> bool:
            "if this fails, a unit family or a difference rule was widened")
 
     # (h6b) How a numeral is WRITTEN can say it is not a quantity. Each case is
-    # a false alarm from the 2026-11-17 baseline; the bare invention still fires.
+    # a known false alarm; the bare invention still fires.
     _check(not numbers("Core is 3.5% with a flat 12-month change, near 3.5% "
                        "over 12 months."),
            "a horizon label ('12-month', 'over 12 months') is not a quoted number")

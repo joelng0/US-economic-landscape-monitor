@@ -20,9 +20,8 @@ and measurement produce one structured snapshot; eleven LLM "desk analysts" read
 it and write structured judgments; and a durable append-only register records
 every judgment with its date and evidence. An eval battery checks the judgments
 for honesty and stability, since no absolute answer key exists for "good macro
-judgment" (see §4 and §5). **What is still missing is the part a human reads** —
-the Friday write-up, which is a view over the last two stages rather than a
-stage of its own.
+judgment" (see §4 and §5). A one-page HTML summary, regenerated from the
+judgments and the register, is what a person reads.
 
 ## 2. The core idea (the thing to internalize)
 
@@ -71,11 +70,11 @@ from the pieces it was built out of.
    **✅ built + live-tested** *(eleven themes in three tiers: 8 base → 2 derived
    → 1 synthesis)*
 4. **Record** — a database of every read we've ever made, with its date and its
-   evidence. **✅ built** *(SQLite, append-only, four editions in it)*
+   evidence. **✅ built** *(SQLite, append-only, seven editions in it)*
 
 **The Friday summary is a *view* over Interpret and the Record, not a stage**
-— delete it and it regenerates. **✅ first version built** *(`python -m news.render`
-writes an HTML page beside each run)*
+— delete it and it regenerates. **✅ built** *(`python -m news.render` writes a
+three-layer HTML page beside each run)*
 
 **Why the Record is the interesting one:** everything else in this project can be
 thrown away and rebuilt. Snapshots, caches, the write-up — all regenerable. A
@@ -85,40 +84,20 @@ and get an honest answer; you'd be measuring its memory. So the record is the on
 thing that gets *migrated* when its shape changes, where everything else just
 gets regenerated.
 
-**We are here:** stages 1–2 are done end-to-end, including the levels layer —
-every measure is now placed against an explicit benchmark, or says why it can't
-be. The words describing how much something *moved* are calibrated **per
-measure**, on that measure's own history at the horizon actually shown; the old
-shared scales are gone entirely, so no series can inherit another's yardstick.
-And a change smaller than the statistical agency's own margin of error is
-reported as unsignable rather than as a small move — for payrolls that margin is
-±122k, so most months genuinely cannot be called up or down, and for housing
-starts two thirds of years can't. How every one of those numbers was built is
-written down in `docs/measure-calibration.md`. **Stage 3 is built and has run for real**: LLM "desk analysts" that read a
-snapshot and each write a structured judgment, plus an **eval battery** that
-checks those judgments for honesty (no hallucinated citations, no overclaiming,
-no numbers that came from nowhere) and stability (same answer on repeat), since
-there's no absolute "was this judgment correct" answer key to grade against.
+**Three details worth knowing:**
 
-The judgment form itself was rebuilt on 2026-08-10, before the two products
-diverge. The shape now says what an economist actually reports: **where we are**,
-**which way growth and inflation are being pushed**, **how much it counts** — and,
-first-class rather than as an afterthought, **"I can't tell"**, in three distinct
-flavours (not enough evidence / the evidence disagrees / nothing changed). The
-last of those is the record's to say, not the model's, because it means "same as
-last week" and showing a desk last week's answer would just anchor this week's.
-
-**Stage 4 landed 2026-09-07** and holds four editions, so "has this read
-actually moved, or has it said the same thing for a month?" is now answerable
-from stored data rather than by eye. "Same as last week" is *derived* when the
-record is read, never written down — which means ingesting an old edition after
-a newer one sorts itself out instead of silently recording a wrong answer.
-
-**Then four audit passes** (2026-09-25 to 09-26) over everything above: three
-independent reviews produced 31 findings, and working them through changed four
-decisions that would have been expensive to change later — including what
-"which way is this being pushed" actually means, which had never been pinned
-down and which two desks had been reading differently. §9 has where it stands.
+- **Move words are calibrated per measure**, on its own history. A change smaller
+  than the statistical agency's own margin of error is reported as "not
+  distinguishable from zero", not as a small move: for payrolls that margin is
+  ±122k, so most months cannot be called up or down. How every number was built:
+  `docs/measure-calibration.md`.
+- **A judgment says where we are, which way growth and inflation are being
+  pushed, and how much it counts** — and "I can't tell" is a first-class answer
+  in three flavours: not enough evidence, the evidence disagrees, or nothing
+  changed. The last is the record's to say, not the model's: showing a desk last
+  week's answer would anchor this week's.
+- **"Same as last week" is derived when the record is read**, never written down,
+  so ingesting an old edition after a newer one sorts itself out.
 
 ## 4. How one run works (the pipeline, plainly)
 
@@ -136,11 +115,13 @@ When you run `python -m news.run`, this happens in order:
    volatility, commodities), each with ~2 years of history.
 5. **Fetch central-bank statements** (Fed + ECB RSS) — the primary-source
    policy text itself.
-6. **Join** everything into one **snapshot** — a single structured object where
+6. **Fetch published estimates** — other institutions' model output (Fed
+   nowcasts, r\*, a recession probability), used as-is and credited.
+7. **Join** everything into one **snapshot** — a single structured object where
    each news bucket is cross-linked to the relevant data and prices.
-7. **Score/annotate** the snapshot — compute objective facts (how abnormal each
-   market move was; which stories are most credible) and shortlist the news.
-8. **Save** it to `data/runs/run_<timestamp>.json`.
+8. **Measure and annotate** — place every measure against its benchmark, rank
+   stories by source credibility, and route the evidence to the eleven themes.
+9. **Save** it to `data/runs/run_<timestamp>.json`.
 
 The **snapshot is the product** of the whole retrieval half. Everything
 downstream consumes it.
@@ -160,14 +141,16 @@ are written to a **sibling file**, `run_<timestamp>_interpretations.json`; the
 snapshot itself is never modified. Keeping retrieval (free) and interpretation
 (paid) as separate commands is deliberate.
 
-A full paid run is roughly a quarter of a million tokens and takes ~13 minutes,
+A full paid run uses 320–400k tokens (capped at 480k) and takes ~13 minutes,
 most of it spent waiting on the judgment model to think.
 
-Optionally, after that, `python -m news.interpreters.evaluate_interpret` checks
-the interpretations for trouble: citations that don't trace back to real
-evidence, certainty language ("confirms X") on a thinly-sourced headline, and
-data-staleness rules being ignored. It's free (no LLM call) and can run after
-every real interpretation pass as a sanity check.
+After that, three free steps:
+- `python -m news.interpreters.evaluate_interpret` (Check A) flags citations
+  that don't trace back to real evidence, certainty language on a thinly-sourced
+  headline, and numbers that appear nowhere in the evidence.
+- `python -m news.record backup`, then `python -m news.record ingest <file>`,
+  adds the edition to the permanent register.
+- `python -m news.render` writes the summary page.
 
 ## 5. What each file does
 
@@ -187,6 +170,15 @@ every real interpretation pass as a sanity check.
   "primary source" tier (Fed/ECB/gov), then wire services, then regional press,
   then a "denylist" of junk. Used both to filter and, later, to rank news.
 - **`cbank_sources.yaml`** — the list of central-bank RSS feeds (Fed, ECB).
+- **`benchmarks.yaml`** — each measure's benchmark (target, published estimate,
+  threshold, percentile, or `none` with a reason) and the axis it measures.
+- **`vocabulary.yaml`** — the fixed words for position and movement, with each
+  measure's calibrated change bands.
+- **`themes.yaml`** — the eleven frozen themes: brief, allowed state words, and
+  which buckets and measures feed each.
+- **`derived_measures.yaml`** — measures computed from others (e.g. the real
+  2-year rate, vacancies per unemployed person).
+- **`glossary.yaml`** — plain-language definitions shown on the summary page.
 
 ### Sources (`news/sources/*.py`) — each fetches one kind of thing
 - **`gdelt.py`** — news discovery via a BigQuery query against GDELT's mirror.
@@ -203,6 +195,14 @@ every real interpretation pass as a sanity check.
   the release calendar is cached — most of its requests existed to re-learn
   which release a series belongs to, which never changes.
 - **`cbank_rss.py`** — Fed + ECB primary-source statements via RSS.
+- **`published.py`** — other institutions' published estimates (NY Fed and
+  Cleveland Fed nowcasts, r\*, a recession probability, inflation
+  decompositions, customs duties), from a fixed list of URLs. Numbers only; any
+  prose is discarded.
+- **`bq_ledger.py`** — a local running total of BigQuery usage, since no API
+  reports the monthly free-tier total.
+- **`contact.py`** — the User-Agent header every fetch sends; the contact
+  address is read from `.env`.
 - **`wikipedia.py`** — two jobs: the "Current Events" page (an independent
   significance cross-check, built) and encyclopedia search (background lookups
   for the interpreter agents' `wikipedia_lookup` tool).
@@ -231,14 +231,19 @@ every real interpretation pass as a sanity check.
   news-credibility) and shortlists the news. **It does not decide importance** —
   it computes facts; the judgment is left to the interpreter agents. It emits no
   measure of how much markets moved, on purpose.
+- **`levels.py`** + **`benchmarks.py`** — place each measure against its
+  benchmark and pick its word. Benchmark statistics are computed from deep
+  history once and cached; the history itself is discarded.
+- **`themes.py`** — loads and validates the frozen theme set and assembles each
+  theme's evidence.
 
 ### Interpreters (`news/interpreters/*.py`) — the stage-3 "desk analyst" LLMs
 - **`schema.py`** — the shape of each agent's answer. A shared base every desk
   must fill (cited evidence, whether it can tell at all, which way growth and
   inflation are being pushed, how much it counts, and the read in prose), plus
   one generated subclass per theme adding that theme's own `state` words — the
-  inflation desk picks from `above_goal_narrow`/`at_goal`/…, the labour desk
-  from `tightening`/`balanced`/…
+  inflation desk picks from `above_goal`/`at_goal`/…, the labour desk from
+  `tight`/`balanced`/…
 - **`client.py`** — picks the models: a cheap fast one (Claude Haiku) to do the
   "go fetch what's missing" step, a strong one (DeepSeek) to write the judgment.
 - **`tools.py`** — the small, capped toolbox an agent may reach for
@@ -246,9 +251,9 @@ every real interpretation pass as a sanity check.
   budget. `read_article` takes an article *number* shown in the prompt, never a
   web address — so the agent chooses which of ~24 pre-approved pages to open, and
   can never point it somewhere of its own devising.
-- **`prompt.py`** — turns a bucket's numbers + news into the text the agent reads.
-- **`interpret.py`** — runs one bucket (research pass → judgment pass) and all
-  seven; the seven-way result is the hand-off point for the future editor.
+- **`prompt.py`** — turns a theme's numbers + news into the text the agent reads.
+- **`interpret.py`** — runs one theme (research pass → judgment pass), then all
+  eleven in tier order: base, derived, synthesis.
 - **`run.py`** — the command you run to interpret a saved snapshot. This is the
   step that costs money, so it prints an estimate and asks before starting, and
   afterwards reports what it spent, which articles it fetched or refused, and
@@ -262,6 +267,27 @@ every real interpretation pass as a sanity check.
   models on the same evidence (cost/output side by side), and for checking
   whether one model gives the same answer if you ask it the same question
   more than once.
+- **`config.py`**, **`paths.py`** — config loading and file locations for
+  stage 3, kept separate so the paid process never imports the stage-2 stack.
+
+### Record (`news/record/`) — the permanent register
+- **`store.py`** — the SQLite schema, migrations, and guards that keep it
+  append-only.
+- **`ingest.py`** — turns one interpretations file into rows; ingesting the
+  same run twice does nothing.
+- **`query.py`** — current reads, a theme's history, and "unchanged", derived
+  by comparing each read with the one before.
+- **`__main__.py`** — the `python -m news.record` command (`ingest`, `show`,
+  `history`, `backup`).
+
+### Render (`news/render/`) — the summary page
+- **`summary.py`** — builds the three-layer page from a run's judgments, the
+  Record and Check A, and asserts the page loads nothing remote.
+- **`glossary.py`** — the plain-language definitions shown on the page.
+
+### Shared
+- **`news/redaction.py`** — hides anything that looks like a secret before a
+  string is printed or saved.
 
 ### Test fixtures
 - **`sources/fixtures.py`** and **`processing/fixtures.py`** — hand-built fake
@@ -440,36 +466,24 @@ how many were dropped.
 
 ## 9. Where things stand / what's next
 
-**All four stages are built and have run on real data.** Retrieval and
-measurement produce a snapshot of 66 benchmarked measures; eleven desk agents
-read it and write structured judgments; a durable register holds two real
-editions and derives what changed between them. An **eval battery** sits
-alongside stage 3, since there is no way to machine-check whether a judgment is
-*correct*: it checks honesty (do citations trace to real evidence, does
-confident language match how well-sourced a claim is) and stability (does the
-same input get the same answer twice).
+**All four stages and the summary page are built, and seven weekly editions are
+recorded** (August to December 2026), with all eleven desks producing a read
+each time.
 
-Three things are worth knowing about how well it works, because all three are
-measured rather than assumed:
+Three things are worth knowing about how well it works, all measured rather
+than assumed:
 
-- **The model disagrees with itself about 10% of the time** on identical input,
-  and on two specific fields it disagrees 40% of the time. Those two are
-  excluded from "did this read change", because otherwise half of all weeks
-  would report a change that is just noise.
+- **The judgment model agrees with itself on 92% of categorical fields** given
+  identical input (15 repeats). Direction and importance were identical every
+  time; two fields agreed only 70% of the time, and those are excluded from
+  "did this read change". A week-to-week change smaller than this noise floor
+  is not a finding.
 - **On a deliberately quiet week the desk does not invent a story** — it
-  abstained on direction in all three trials. That was the main worry about
-  handing a memorised-everything model a thin week.
+  abstained on direction in all three trials.
 - **Whether the judgments are actually right is not established**, and may not
-  be establishable on history: the model has memorised pre-2026 macro data, so
-  grading it on an old snapshot measures recall, not judgment.
+  be establishable on history: the model has memorised pre-cutoff macro data,
+  so grading it on an old snapshot measures recall, not judgment.
 
-**What's next, in order.**
-
-1. **Make the summary readable** — a first version exists; it needs plain
-   definitions for every measure, period labels instead of raw dates, and the
-   running total of announced tariffs (now buildable: two editions on the
-   current format exist).
-2. **Security hardening** — three known, narrow gaps (see `TODO.md` focus
-   list); none has a live exploit path today.
-3. **A clean week-on-week run** — edition 5 (Friday 2026-11-27) is the first
-   with a full week of new data. See `TODO.md` for the live task list.
+**What's next:** a figure check on the summary page, a content-security policy
+on the page as a second line of defence, and Check C's necessity half. The live
+list is in `TODO.md`.

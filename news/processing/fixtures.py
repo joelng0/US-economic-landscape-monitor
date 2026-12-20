@@ -274,7 +274,7 @@ JOIN_FAKE_MARKET_SNAPSHOT = [
 ]
 
 
-# --- scoring.py fixtures (news/processing/scoring.py, M3 2026-07-22) ----------
+# --- scoring.py fixtures -------------------------------------------------------
 # A hand-built annotated-snapshot input exercising the window split and the
 # co-occurrence gate:
 #   monetary_policy      -- an in-window FOMC statement + a primary-source cluster.

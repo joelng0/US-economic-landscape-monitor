@@ -27,6 +27,7 @@ at the date given.
 |---|---|---|
 | `sources/gdelt.py` | BigQuery discovery + credible-source filter; **theme codes validated against `^[A-Z0-9_]+$` before the LIKE filter is built (11-17)** | 07-18/21, 11-17 |
 | `sources/wikipedia.py` | `search_encyclopedia` live; current-events discovery built but UNWIRED (item 13) | 07-22, 08-13 |
+| `sources/contact.py` | The one User-Agent header; contact address read from `.env` (`CONTACT_EMAIL`), never from code | 12-20 |
 | `sources/market.py` | 19-instrument snapshot, horizon ladder; `compute_move_zscore` retained but **DORMANT — no production caller** | 07-19/22, 08-18 |
 | `sources/fred.py` | 62 series in 11 groups; 3 transforms incl. `rate_stats`; both legs wall-clock bounded, calendar cached. **Raw `history` on EVERY series (09-07), windowed per `freq` in OBSERVATIONS — 800d daily/weekly, 1460d monthly, 3650d quarterly; declared `freq` checked against observed spacing; `--live` smoke test wired** | 07-19/21, 08-09/10, 09-07 |
 | `sources/cbank_rss.py` | Fed + ECB primary text, always included | 07-22 |
@@ -115,9 +116,9 @@ Every edition renders free with `python -m news.render`. Benchmark cache built
    confirm whether a Q3 HLW r* estimate is out; FRED's UMCSENT lags the
    publisher by a month; benchmark cache is from 09-26 (refresh deliberately).
 7. Check C necessity half (paid) — item 1.
-8. **Edition 7, Fri 12-11** (paid, needs approval). Both 11-27 fixes held on
-   editions 5 and 6; keep watching. New on edition 6: a desk mistyped a
-   long FRED id by one letter (DEVLOG 12-06) -- a pattern if it repeats.
+8. **Edition 8** (paid, needs approval). Edition 7 (12-11) had 0 hard fails,
+   so edition 6's one-letter id slip did not repeat. Its 5 review flags are
+   untriaged. Tokens rose to 394k of 480k; watch the headroom.
 
 1. **Check C's NECESSITY half.** The placebo half is done and run
    (`DEVLOG.md` 09-04): 0/3 manufactured impulses, 1/3 overstated importance,

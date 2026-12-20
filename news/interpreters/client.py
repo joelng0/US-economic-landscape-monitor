@@ -46,9 +46,7 @@ _DOTENV = dotenv_values(ENV_PATH)
 # never written out, never logged.
 KNOWN_SECRET_VALUES: set[str] = set()
 
-# Chosen on the 2026-11-17 sweep (DEVLOG): Haiku 5.5 carried article ids into
-# the digest that Haiku 4.5 dropped, at ~1/10 the price; v4-pro held every
-# material field identical across 15 repeats where Sonnet 5.5 split 6-4.
+# Model choice and the measurements behind it: DEVLOG 2026-11-17.
 RESEARCH_MODEL_NAME = "claude-haiku-5-5"
 # DeepSeek serves FLOATING names only -- there is no dated snapshot to pin, and
 # `deepseek-v4-flash` was silently re-pointed at V4.1. So the model the provider

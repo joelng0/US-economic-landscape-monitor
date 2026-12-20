@@ -9297,3 +9297,18 @@ Stage 1/2 took ~21 min, not ~13: NER 643s over 6,966 items dominated clustering.
   `positive` -> `negative`.
 - Ingested as **edition 7** after backup (`data/record_2026-12-11T115435Z.db`);
   6 provisional.
+
+## 2026-12-20 — Published to GitHub
+
+Repo prepared for a public GitHub release (`joelng0/US-economic-landscape-monitor`).
+- **History scanned for secrets:** none of the four `.env` values, and no
+  key-shaped string, ever appeared in any commit. No key rotation needed.
+- **History rewritten (git-filter-repo) before the first push:** commit
+  identity moved to the GitHub noreply address, and the contact email removed
+  from every past version of the four source files.
+- **User-Agent contact moved to `.env`** (`CONTACT_EMAIL`, read by the new
+  `news/sources/contact.py` via `dotenv_values`, so nothing is exported into
+  `os.environ`); the four duplicated `HEADERS` lines became one import.
+- **README rewritten for outside readers**; OVERVIEW and TODO synced. Example
+  page `examples/summary-2026-12-11.html` added, served by GitHub Pages; scanned
+  first (no local paths, emails, keys, scripts or remote loads).

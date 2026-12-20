@@ -325,7 +325,7 @@ EXPECTED_RELEASE_STATS = {
 }
 
 
-# --- cbank_rss.py fixtures (added M2, 2026-07-22) -----------------------------
+# --- cbank_rss.py fixtures -----------------------------------------------------
 # Hand-built RSS mirroring the real Fed + ECB feeds, with the two documented
 # quirks exercised: the Fed fixture is encoded utf-8-SIG (a real UTF-8 BOM,
 # which sets feedparser bozo=True), and the ECB fixture has one entry with NO

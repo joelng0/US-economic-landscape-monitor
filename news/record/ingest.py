@@ -34,10 +34,9 @@ BASE_OUTPUT_FIELDS = frozenset({
 # WHAT COUNTS AS A CHANGED READ. One constant, one home, so widening it is
 # visibly a decision.
 #
-# `persistence` and `rstar_sensitivity` are excluded on MEASURED grounds: Check B
-# put both at 60% agreement on IDENTICAL input (DEVLOG 2026-08-30). A field that
-# disagrees with itself 40% of the time cannot signal that something changed --
-# including it would make roughly half of all weeks report one.
+# `persistence` and `rstar_sensitivity` are excluded because Check B found them
+# unstable on IDENTICAL input (DEVLOG 2026-08-30, 2026-11-17): a field that
+# disagrees with itself that often cannot signal that something changed.
 #
 # `measure_breadth` is excluded because `mixed` -> `broad` while everything else
 # holds is not a changed read. Prose and evidence are recorded and diffable, but

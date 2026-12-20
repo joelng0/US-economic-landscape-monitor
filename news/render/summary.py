@@ -77,8 +77,8 @@ NOT_ASKED = "not this desk’s question"
 _STATUS_WORDS = {"unchanged": "same call as last edition",
                  "too_thin": "not enough evidence", "conflicting": "evidence conflicts"}
 
-# Fields whose repeat agreement on IDENTICAL input was only ~70% (Check B,
-# DEVLOG 2026-11-17); a change in one of them is weak evidence of anything.
+# Fields Check B found unstable on identical input (DEVLOG 2026-11-17); a change
+# in one of them is weak evidence of anything.
 NOISY_FIELDS = {"persistence", "measure_breadth", "rstar_sensitivity"}
 
 # Check A codes in plain words. The technical message stays one click away.
