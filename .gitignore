@@ -57,3 +57,8 @@ data/nowcast_vintages.jsonl
 # the run artifacts, and back it up (`python -m news.record backup`).
 data/record.db
 data/record_*.db
+
+# Personal working notes: kept locally, not published.
+/TODO.md
+/OVERVIEW.md
+/docs/product-2-shadow-book.md

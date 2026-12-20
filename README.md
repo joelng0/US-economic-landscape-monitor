@@ -65,6 +65,34 @@ flowchart LR
 4. **Record and render.** Judgments go into the permanent record, and the
    summary page is generated from the judgments plus the record.
 
+## Technical highlights
+
+**Agent design**
+- **Two passes per desk.** A cheap model (Claude Haiku) researches with tools;
+  a stronger model (DeepSeek V4 Pro) writes the judgment as structured output
+  and has no tools at all.
+- **Three tiers, run in order.** Eight base desks work independently, so no
+  desk can anchor on another's conclusion. Two desks then read the base desks'
+  conclusions, and a synthesis restates the picture without adding claims.
+- **Typed outputs.** Each desk's answer is validated against a schema generated
+  for its theme (Pydantic AI), so a judgment that skips a required citation is
+  rejected, not trusted.
+- **Spending caps per tier**, enforced on the token counts the providers
+  report, so the synthesis, which runs last, can never be starved by the desks
+  before it.
+
+**News processing**
+- About 150,000 news rows a week from GDELT are cut to around 5% by a list of
+  credible sources.
+- Coverage of the same event is grouped into one story. Headlines are embedded
+  with a sentence-transformer model (`all-MiniLM-L12-v2`), and merges are
+  blocked when the named entities disagree (spaCy's transformer NER), so "Fed
+  raises rates" and "ECB raises rates" stay apart.
+- **The clustering method was chosen on hand-verified labels**: 200 articles
+  checked by hand into 122 stories, confirmed on a second labelled set and
+  scored with the adjusted Rand index. Model weights are pinned so the clusters
+  cannot drift silently.
+
 ## Design decisions
 
 These are the choices that shape the project, with the reasoning for each. The
@@ -109,29 +137,50 @@ honesty and stability instead of accuracy:
 ## Security
 
 The AI desks read text from the open web, which could contain instructions
-aimed at the model (prompt injection). The defences are structural rather than
-promises in a prompt:
+aimed at the model (prompt injection). An injected instruction only does real
+damage if the agent can also reach private data and send data out. Reading web
+text is the job, so the design removes the other two, in code rather than in
+the prompt:
 
-- **The model picks from a fixed list; it never supplies a destination.** It can
-  open article number 7 from a list built before it ran, but cannot name a URL.
-  (One deliberate exception, an encyclopedia search whose query text does leave
-  the process, is documented rather than hidden.)
-- **Suspicious text is flagged, never silently removed**, so a cleaned page can
-  never pass for a genuinely clean one.
-- **The summary page loads nothing from the internet.** A remote image in a
-  report is a classic way for injected content to leak data when a person opens
-  it, so this is enforced by an automated check on every page.
-- **API keys are kept apart.** The paid AI step can read only the two model keys,
-  never the data-source credentials.
+- **Nothing private to steal.** The paid AI step can read only the two model
+  keys, never the data-source credentials, and anything shaped like a secret is
+  scrubbed from logs and saved output.
+- **No way to send data out.** The model chooses an article by its number in a
+  list built before it ran; it never supplies a URL. The one exception, an
+  encyclopedia search whose query text does leave the process, is named and
+  asserted in code rather than hidden. The summary page loads nothing from the
+  internet, checked on every page: a remote image would leak data the moment a
+  person opened the report.
+- **Tools are fixed in code.** Every tool and every parameter is on an
+  allowlist checked at startup, spending caps live in code, and the model that
+  writes the judgment has no tools at all.
+- **Web text is cleaned and fenced before a model sees it.** Hidden characters
+  are stripped before scanning (a zero-width space inside "ignore" defeats a
+  scan that runs first). Two detectors look for instruction-like wording and
+  for hidden-character smuggling. The text is wrapped in a randomly named
+  boundary that marks it as data, including model notes that relay it.
+- **Suspicious text is flagged, never silently removed.** A cleaned page would
+  look identical to a clean one. A flagged tool result marks that week's read as
+  quarantined in the record.
+- **The article fetcher refuses by default:** https only, public addresses only
+  (never the local network), every redirect re-checked against the
+  credible-source list, and size and time caps.
+
+Known gaps are documented rather than hidden. One is DNS rebinding, deferred
+because every redirect is allowlisted. Another is the encyclopedia query above.
+And no injection flag has yet fired on a live run, so those paths are verified
+by tests only.
 
 ## How it was built
 
 I designed this project and directed its implementation using
-[Claude Code](https://claude.com/claude-code). I made the economic and
-architectural decisions (what to measure, against which benchmarks, how
-judgments are constrained and checked), and Claude Code wrote most of the code.
-Every decision and the evidence behind it is recorded in
-[`DEVLOG.md`](DEVLOG.md).
+[Claude Code](https://claude.com/claude-code). I made the decisions in three
+areas: **the economics** (what to measure and against which benchmarks), **the
+agent architecture** (how the AI desks are tiered, what they may do, how
+spending is capped) and **the evaluation** (how judgments are checked, and how
+the news-clustering method was chosen against hand-verified data). Claude Code
+wrote most of the code. Every decision and the evidence behind it is recorded
+in [`DEVLOG.md`](DEVLOG.md).
 
 ## Running it
 
@@ -184,18 +233,11 @@ of the monthly allowance.
 - **Evaluation is limited by the model's memory.** Testing judgment on past
   data mostly measures what the model remembers, so only editions after its
   training cutoff count.
-- **Planned:** a second product built on the same pipeline, a scored prediction
-  journal that measures judgments against what markets had priced (see
-  [`docs/product-2-shadow-book.md`](docs/product-2-shadow-book.md)).
+
 
 ## Documentation
 
 | File | What it is |
 |---|---|
-| [`OVERVIEW.md`](OVERVIEW.md) | Plain-language guide to the whole pipeline. Start here |
-| [`docs/product-1-landscape-monitor.md`](docs/product-1-landscape-monitor.md) | The active product in full: philosophy, themes, data |
-| [`docs/evidence-base.md`](docs/evidence-base.md) | The research behind each design decision, including evidence against it |
-| [`docs/measure-calibration.md`](docs/measure-calibration.md) | How every benchmark and change band was built |
 | [`DEVLOG.md`](DEVLOG.md) | Append-only history of every decision and finding |
 | [`CLAUDE.md`](CLAUDE.md), [`.claude/rules/`](.claude/rules/) | The standing instructions used to direct Claude Code |
-| [`TODO.md`](TODO.md) | Current state and next steps |
