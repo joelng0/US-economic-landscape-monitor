@@ -1,22 +1,11 @@
-"""Connection, schema, migrations and the source guards for the Record.
+"""Connection, schema, migrations and source guards for the Record.
 
-THE RECORD MIGRATES. There is no `SNAPSHOT_VERSION`-style rejection path for an
-older file, because rejecting a record is data loss: a past version is migrated
-forward and the migration is logged; only a FUTURE version is refused, since we
-cannot know what it means.
+Older versions are migrated forward, never rejected; only a future version is
+refused. Rules live in the schema (UNIQUE, CHECK, FOREIGN KEY) so no caller can
+bypass them. Two source checks cover what SQLite cannot:
 
-EVERY GUARD LIVES IN THE SCHEMA, NOT IN THE CLI, so a second caller cannot route
-around it — `UNIQUE(product, source_run)` makes double-ingest impossible rather
-than discouraged, `CHECK(length(trim(reason)) > 0)` makes a reasonless revert a
-database error, and `FOREIGN KEY` stops an evidence row pointing at no event.
-
-Two source-level guards run in `__main__` for the rules SQLite cannot hold:
-
-  * `string_sql_offenders` — no `execute` may take an f-string, `%` format or
-    concatenated SQL. This store ingests model output and refs derived from
-    untrusted article text, which is exactly where a hostile string comes from.
-  * `mutation_offenders` — the package's own SQL contains no UPDATE or DELETE.
-    Append-only is a property of the code, not an intention.
+  * `string_sql_offenders`: no SQL built from runtime values (injection).
+  * `mutation_offenders`: no UPDATE or DELETE; the Record is append-only.
 """
 
 import ast
@@ -28,14 +17,10 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 RECORD_PATH = PROJECT_ROOT / "data" / "record.db"
 PACKAGE_DIR = Path(__file__).resolve().parent
 
-# Window functions (LAG) carry the `unchanged` derivation. 3.25 is where they
-# landed; every supported CPython ships well past it, so this is a clear failure
-# rather than a mystery about a status column that is always the model's.
+# First version with window functions (LAG).
 MIN_SQLITE = (3, 25)
 
-# Applied in order, inside one transaction, gated on `schema_meta.record_version`.
-# NEVER a drop-and-recreate step. A new version APPENDS a tuple; it never edits
-# an existing one, since an existing one has already run somewhere.
+# Append a new version; never edit an existing one (it has already run).
 MIGRATIONS: list[tuple[int, list[str]]] = [
     (1, [
         """
@@ -51,9 +36,7 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             at              TEXT NOT NULL
         )
         """,
-        # One row per interpretations sibling ingested. `sha256` is of the file
-        # bytes, so an edition can be tied back to the exact artifact it came
-        # from even after that disposable file is regenerated away.
+        # One row per ingested file; sha256 ties it to the exact file.
         """
         CREATE TABLE editions (
             edition_id              INTEGER PRIMARY KEY,
@@ -66,14 +49,8 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             UNIQUE (product, source_run)
         )
         """,
-        # One read is one parent row plus a few child rows. Prose is not the
-        # difficulty -- `read` and `importance_rationale` are TEXT and hold any
-        # length. The LISTS are: a read cites eight refs one week and five the
-        # next.
-        #
-        # `material_key` and NOT a `record_status` column: the status is derived
-        # in the query with LAG, so nothing stored is ever mutated and ingesting
-        # an old edition after a newer one is automatically correct.
+        # One row per read. No status column: `unchanged` is derived at query
+        # time from material_key.
         """
         CREATE TABLE read_events (
             event_id             INTEGER PRIMARY KEY,
@@ -96,9 +73,7 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             UNIQUE (edition_id, theme)
         )
         """,
-        # A table rather than columns because `extra_states` is per-theme
-        # (`policy_stance.rstar_sensitivity`, `trade_restriction.announced_policy`)
-        # -- a column per theme would make every new theme a migration.
+        # A table, since some themes carry a second state.
         """
         CREATE TABLE read_states (
             event_id INTEGER NOT NULL REFERENCES read_events(event_id),
@@ -107,10 +82,7 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             PRIMARY KEY (event_id, name)
         )
         """,
-        # `url`/`title` are populated from `computed.cited_articles` for article
-        # handles only. A bare `3.2` points at a different story next week, so
-        # the resolution is what makes the citation durable. Bodies stay in the
-        # article cache.
+        # url/title resolve article ids like `3.2`, which mean nothing next week.
         """
         CREATE TABLE read_evidence (
             event_id INTEGER NOT NULL REFERENCES read_events(event_id),
@@ -129,10 +101,7 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
             PRIMARY KEY (event_id, kind, flag)
         )
         """,
-        # A revert NEVER edits or hides the original -- it is a new row here, and
-        # the read keeps its text, evidence and date permanently. `reason` is
-        # NOT NULL and CHECKed non-empty in the SCHEMA so the constraint holds
-        # for every caller, not just the CLI.
+        # A revert is a new row; the original read is never changed.
         """
         CREATE TABLE dispositions (
             disposition_id INTEGER PRIMARY KEY,
@@ -148,8 +117,7 @@ MIGRATIONS: list[tuple[int, list[str]]] = [
         "CREATE INDEX idx_evidence_ref ON read_evidence (ref)",
         "CREATE INDEX idx_dispositions_event ON dispositions (event_id)",
     ]),
-    # The reader-facing restatement each desk writes last. Kept so the Record
-    # holds what the human was TOLD, beside what the desk judged.
+    # v2: the plain-language summary shown to the reader.
     (2, [
         "ALTER TABLE read_events ADD COLUMN plain_summary TEXT",
     ]),
@@ -163,12 +131,7 @@ def utc_now() -> str:
 
 
 def connect(path: Path | str = RECORD_PATH) -> sqlite3.Connection:
-    """A connection with foreign keys ON and rows addressable by name.
-
-    `PRAGMA foreign_keys` is per-connection and OFF by default, so a schema-level
-    FOREIGN KEY is inert without it -- the guard would exist in the DDL and not
-    in the database.
-    """
+    """A connection with foreign keys on (SQLite's default is off) and named rows."""
     if sqlite3.sqlite_version_info < MIN_SQLITE:
         raise RuntimeError(
             f"sqlite3 {sqlite3.sqlite_version} is too old for the Record; "
@@ -183,8 +146,7 @@ def connect(path: Path | str = RECORD_PATH) -> sqlite3.Connection:
 
 
 def current_version(conn: sqlite3.Connection) -> int:
-    """0 for a database with no schema at all -- the fresh-file case, which is
-    migration 1's starting point rather than an error."""
+    """The schema version; 0 for a new file."""
     try:
         row = conn.execute(
             "SELECT value FROM schema_meta WHERE key = ?", ("record_version",)
@@ -195,11 +157,8 @@ def current_version(conn: sqlite3.Connection) -> int:
 
 
 def migrate(conn: sqlite3.Connection) -> int:
-    """Bring the record forward to `RECORD_VERSION`, returning the version it
-    started at. Idempotent; the whole run is one transaction, so a killed
-    migration leaves the version it started at rather than half a schema."""
-    # Read off MIGRATIONS rather than the constant so the list is the single
-    # source of truth -- and so the self-test can exercise a real forward step.
+    """Migrate to the latest version in one transaction; returns the starting
+    version."""
     target = MIGRATIONS[-1][0]
     started = current_version(conn)
     if started > target:
@@ -210,14 +169,8 @@ def migrate(conn: sqlite3.Connection) -> int:
     if started == target:
         return started
 
-    # AN EXPLICIT BEGIN, NOT `with conn:`. Python's sqlite3 opens an implicit
-    # transaction only before DML, so a migration made of DDL runs in AUTOCOMMIT
-    # and `with conn:` wraps nothing. A migration that died halfway then left
-    # tables created, `record_version` unwritten, and every retry failing on
-    # `table ... already exists` -- and since every entry point comes through
-    # `open_record`, `backup` included, the record was unreachable through its
-    # own CLI. SQLite is fully transactional for DDL; it was Python that was not
-    # starting the transaction.
+    # Explicit BEGIN: Python's sqlite3 runs DDL in autocommit, so `with conn:`
+    # would not make the migration atomic.
     if conn.in_transaction:
         conn.commit()
     conn.execute("BEGIN IMMEDIATE")
@@ -226,9 +179,7 @@ def migrate(conn: sqlite3.Connection) -> int:
             if version <= started:
                 continue
             for statement in statements:
-                # sql-guard: static -- DDL from the MIGRATIONS constant above,
-                # the one place SQL is not written at its call site. No runtime
-                # value reaches it; it carries no parameters by construction.
+                # sql-guard: static -- DDL from MIGRATIONS; no runtime values.
                 conn.execute(statement)
             conn.execute(
                 "INSERT INTO migrations (applied_version, from_version, at) "
@@ -239,29 +190,24 @@ def migrate(conn: sqlite3.Connection) -> int:
                 ("record_version", str(version)))
         conn.execute("COMMIT")
     except BaseException:
-        # BaseException, not Exception: a KeyboardInterrupt mid-migration is
-        # exactly the case this exists for.
+        # BaseException, so Ctrl+C also rolls back.
         conn.execute("ROLLBACK")
         raise
     return started
 
 
 def open_record(path: Path | str = RECORD_PATH) -> sqlite3.Connection:
-    """The sanctioned entry point: connect and migrate in one step, so no caller
-    can operate on an unmigrated record."""
+    """Connect and migrate. The only way callers should open the Record."""
     conn = connect(path)
     migrate(conn)
     return conn
 
 
 def backup(conn: sqlite3.Connection, dest: Path) -> Path:
-    """A consistent copy via `sqlite3.Connection.backup` -- safe against a
-    concurrent writer, unlike copying the file. The record is gitignored (a
-    binary blob git cannot merge), so this is the only thing protecting it."""
+    """A consistent copy (safe during writes, unlike copying the file). The
+    Record is not in git, so this is its only backup."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    # try/finally, not `with connect(...)`: a connection used as a context
-    # manager commits on exit but does NOT close, which leaks the handle -- and
-    # on Windows a held handle keeps the backup file locked.
+    # `with` does not close a connection; on Windows that locks the file.
     out = sqlite3.connect(str(dest))
     try:
         conn.backup(out)
@@ -270,21 +216,16 @@ def backup(conn: sqlite3.Connection, dest: Path) -> Path:
     return dest
 
 
-# --- source guards ---------------------------------------------------------
-# Checked, not merely intended -- the same species as `prompt.py`'s render
-# assertions and `interpreters/run.py`'s import-surface guard.
+# --- Source guards
 
 _EXECUTORS = {"execute", "executemany", "executescript"}
 
-# The one sanctioned way past the scan, written at the call site so the exemption
-# is a visible decision rather than a hole. `__main__` asserts the FULL list of
-# exempt sites, so a second one cannot appear quietly.
+# Exempts one execute call; `__main__` asserts the full list of exemptions.
 SQL_GUARD_PRAGMA = "sql-guard: static"
 
 
 def _module_string_constants(tree: ast.Module) -> set[str]:
-    """Module-level `NAME = "..."` bindings. A shared CTE assigned once at module
-    scope is still statically determined text; a function parameter is not."""
+    """Names bound to string literals at module level (still static SQL)."""
     names = set()
     for node in tree.body:
         if isinstance(node, ast.Assign) and isinstance(node.value, ast.Constant) \
@@ -296,14 +237,8 @@ def _module_string_constants(tree: ast.Module) -> set[str]:
 
 
 def _is_static_sql(node: ast.AST, constants: set[str]) -> bool:
-    """THE RULE IS THAT NO RUNTIME VALUE MAY REACH A SQL STRING, not that the
-    string is one token. Literals and `+` over literals are statically
-    determined; an f-string, a `%` format, `.format()`, a call or any other name
-    is not, and every one of those is a way a hostile ref could arrive.
-
-    Composing a query from a shared literal prefix stays allowed, so the guard
-    does not push the codebase into duplicating a CTE three times to satisfy it —
-    which is how a check ends up being loosened later.
+    """True if no runtime value can reach the SQL: literals, module string
+    constants and `+` over them only. f-strings, `%`, `.format()` and calls fail.
     """
     if isinstance(node, ast.Constant):
         return isinstance(node.value, str)
@@ -336,8 +271,7 @@ def _scan_executes(package_dir: Path) -> tuple[list[str], list[str]]:
             if _is_static_sql(node.args[0], constants):
                 continue
             site = f"{source.name}:{node.lineno}"
-            # The call's own lines, plus the comment block directly above it --
-            # the exemption must be readable beside the reason for it.
+            # The call's lines plus the comment block above it.
             span = lines[node.lineno - 1:(node.end_lineno or node.lineno)]
             above = node.lineno - 2
             while above >= 0 and lines[above].strip().startswith("#"):
@@ -351,34 +285,24 @@ def _scan_executes(package_dir: Path) -> tuple[list[str], list[str]]:
 
 
 def string_sql_offenders(package_dir: Path = PACKAGE_DIR) -> list[str]:
-    """`file:line` for every `execute*` call whose SQL is not statically
-    determined. Parameterised queries only, and this is what makes it hold."""
+    """`file:line` for every execute call whose SQL is not static."""
     return _scan_executes(package_dir)[0]
 
 
 def pragma_exemptions(package_dir: Path = PACKAGE_DIR) -> list[str]:
-    """`file:line` for every call carrying `SQL_GUARD_PRAGMA`. Asserted as an
-    exact list in `__main__`, so an exemption is a change someone has to make
-    deliberately and defend."""
+    """`file:line` for every call carrying `SQL_GUARD_PRAGMA`."""
     return _scan_executes(package_dir)[1]
 
 
-# A string literal is treated as SQL only if it OPENS with one of these, so
-# prose about the rule is not mistaken for a breach of it.
+# A string counts as SQL only if it starts with one of these.
 _SQL_OPENERS = {"SELECT", "INSERT", "UPDATE", "DELETE", "CREATE", "DROP",
                 "ALTER", "WITH", "PRAGMA", "REPLACE"}
 _DESTRUCTIVE = {"UPDATE", "DELETE", "DROP", "ALTER"}
 
 
 def mutation_offenders(package_dir: Path = PACKAGE_DIR) -> list[str]:
-    """`file:line` for any SQL literal in the package that MUTATES. The record is
-    append-only: a correction is a new row pointing at the old one, never an
-    edit, and a migration never drops and recreates.
-
-    `schema_meta`'s version upsert is the one sanctioned exception -- it holds a
-    scalar, not a judgment -- and is allowed by its `ON CONFLICT ... DO UPDATE`
-    spelling rather than by weakening the check.
-    """
+    """`file:line` for any SQL literal that modifies or deletes rows. The one
+    exception is the schema version upsert (`ON CONFLICT ... DO UPDATE`)."""
     allowed = "ON CONFLICT(KEY) DO UPDATE SET VALUE = EXCLUDED.VALUE"
     offenders = []
     for source in _package_sources(package_dir):
@@ -388,15 +312,11 @@ def mutation_offenders(package_dir: Path = PACKAGE_DIR) -> list[str]:
                 continue
             text = " ".join(node.value.upper().split())
             words = text.replace("(", " ( ").split()
-            # Three words minimum: a bare verb is this module's own vocabulary
-            # set, not a statement.
             if len(words) < 3 or words[0] not in _SQL_OPENERS:
                 continue
             if allowed in text:
                 continue
-            # `ALTER TABLE ... ADD COLUMN` is the canonical ADDITIVE migration
-            # and is the one ALTER that is not a mutation. Every other spelling
-            # (DROP COLUMN, RENAME) discards or orphans a stored judgment.
+            # ADD COLUMN is additive; any other ALTER is a mutation.
             if words[0] == "ALTER" and "ADD COLUMN" in text:
                 continue
             if words[0] in _DESTRUCTIVE or "DELETE FROM" in text:

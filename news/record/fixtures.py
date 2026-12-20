@@ -1,15 +1,5 @@
-"""Hand-built interpretation siblings with KNOWN material diffs.
-
-Following `processing/fixtures.py`: build against small fixtures with known
-ground truth first, then validate against real saved runs. These exist so the
-`unchanged` derivation can be tested on differences chosen deliberately —
-`measure_breadth` and `persistence` moving while the read holds, versus a state
-actually changing — which no real pair of runs would hand us on demand.
-
-Every theme, tier and slot here is real (`themes.yaml` v3), so ingesting a
-fixture exercises the slot validation rather than routing around it. The
-documents carry the current version and product stamps so they pass
-`load_interpretations`, which is the door ingest must come through.
+"""Hand-built interpretations with known differences, for testing how the
+Record derives `unchanged`. Every theme and slot is real (themes.yaml v3).
 """
 
 import json
@@ -92,15 +82,12 @@ def edition_one() -> dict:
 
 
 def edition_two() -> dict:
-    """Week two, built to separate material from immaterial movement:
+    """Week two:
 
-    * `growth` — `measure_breadth`, `persistence` and the plain wording move,
-      nothing else.
-      MUST derive `unchanged`; these are the two fields excluded on measured
-      grounds, and including either would report a change most weeks.
-    * `policy_stance` — `rstar_sensitivity` flips and nothing else. Also
-      `unchanged`: 60% self-agreement on identical input (DEVLOG 08-30).
-    * `trade_restriction` — the primary `state` moves. A real change.
+    * `growth`: only breadth, persistence and wording move -> `unchanged`.
+    * `policy_stance`: only `rstar_sensitivity` flips -> `unchanged`
+      (DEVLOG 2026-08-30).
+    * `trade_restriction`: the main `state` moves -> a real change.
     """
     return document("run_20260108T000000Z.json", "2026-01-08T00:00:00Z", {
         "growth": read_unit("growth", "around_trend", growth_impulse="negative",
@@ -143,9 +130,7 @@ def edition_flagged() -> dict:
 
 
 def write(doc: dict, directory: Path) -> Path:
-    """Write a fixture where `ingest_file` can open it. The name matches the
-    sibling convention, since ingest resolves nothing from it but a human
-    reading a failure will."""
+    """Write a fixture where `ingest_file` can open it."""
     directory = Path(directory)
     directory.mkdir(parents=True, exist_ok=True)
     stem = Path(doc["source_run"]).stem

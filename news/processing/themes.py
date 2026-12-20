@@ -1,17 +1,9 @@
-"""news/processing/themes.py — load and VALIDATE the frozen theme set.
+"""Loads and validates the frozen theme set (themes.yaml), and assembles each
+theme's evidence from the snapshot.
 
-The theme ids are a one-way door and the Record keys its history on them, so the
-config is validated rather than trusted: every measure id must resolve, every
-bucket id must exist, every `reads` edge must name a base theme, and the tier
-structure must match the design. Without that a typo sits unnoticed until a theme
-silently runs on nine measures instead of ten.
-
-IT LIVES IN `processing/`, NOT `interpreters/`, because stage 3 must stay
-independently importable and routing resolves against `benchmarks.yaml` and
-`taxonomy.yaml` -- stage-2 concerns. Stage 3 consumes the RESULT of routing.
-
-Pure: yaml only, no network, no pandas. `PUBLISHED_SOURCES` is imported lazily
-inside the validator alone, so the module stays importable without `requests`.
+The Record keys its history on theme ids and state slots, so the config is
+checked: every measure and bucket id resolves, tiers match the design, and
+briefs carry no market-participant framing.
 """
 
 import re
@@ -25,17 +17,8 @@ THEMES_PATH = CONFIG_DIR / "themes.yaml"
 
 TIERS = ("base", "derived", "synthesis")
 
-# MARKET-PARTICIPANT FRAMING, SCANNED OVER THE BRIEFS -- text WE authored and
-# ship every run. The opposite end of the pipe from evaluate_interpret's
-# FORECAST_PATTERNS, and the end that matters more: a bad brief corrupts every
-# output rather than one, and prose in YAML has no other test.
-#
-# IT CANNOT TELL USE FROM MENTION: a brief FORBIDDING "priced in" fails like one
-# requiring it, since either way the vocabulary reaches the model's context.
-# Rewrite the brief, never soften the scan.
-#
-# Not imported from evaluate_interpret -- processing/ importing interpreters/
-# would invert stage 3's independent-importability rule.
+# Market-participant phrases that must not appear in any brief. Even a brief
+# that forbids a phrase fails, since the phrase still reaches the model.
 MARKET_PARTICIPANT_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in (
@@ -53,16 +36,11 @@ MARKET_PARTICIPANT_PATTERNS = [
     )
 ]
 
-# A state enum with two live slots does not discriminate; one with fifteen makes
-# no two weeks comparable, which defeats the Record. The floor is asserted; the
-# ceiling is a judgement left to review.
 MIN_STATE_SLOTS = 3
 ABSTENTION_SLOT = "cant_tell"
 _SLOT_RE = re.compile(r"^[a-z][a-z0-9_]*$")
 
-# Names an `extra_states` entry may not take -- they would shadow a base schema
-# field rather than add a state. Mirrors `schema.build_theme_schema`'s guard, so
-# config fails at edit time rather than mid-run.
+# Names an `extra_states` entry may not take (they would shadow schema fields).
 RESERVED_STATE_NAMES = frozenset({
     "state", "theme", "evidence", "status", "persistence", "measure_breadth",
     "growth_impulse", "inflation_impulse", "importance", "importance_rationale",
@@ -91,9 +69,7 @@ def _slot_problems(slots, where: str, label: str) -> list[str]:
     return problems
 
 
-# The design's shape, asserted rather than assumed: a tier that quietly grew a
-# member changes what the synthesiser reads and what the record stores. See
-# docs/product-1-landscape-monitor.md §3.
+# The designed tier sizes.
 EXPECTED_TIER_SIZES = {"base": 8, "derived": 2, "synthesis": 1}
 
 
@@ -103,16 +79,14 @@ def load_themes(path: Path = THEMES_PATH) -> dict:
 
 
 def theme_ids(config: dict | None = None, tier: str | None = None) -> list[str]:
-    """Theme ids, optionally for one tier. Order is the config's own -- base
-    themes run in it, and the record reads it back."""
+    """Theme ids in config order, optionally for one tier."""
     config = config if config is not None else load_themes()
     tiers = [tier] if tier else list(TIERS)
     return [tid for t in tiers for tid in (config.get(t) or {})]
 
 
 def themes_for_bucket(bucket: str, config: dict | None = None) -> list[str]:
-    """Which base themes draw news from `bucket`. The many-to-many join read in
-    the direction retrieval cares about."""
+    """Base themes that draw news from `bucket`."""
     config = config if config is not None else load_themes()
     return [tid for tid, spec in (config.get("base") or {}).items()
             if bucket in (spec.get("buckets") or [])]
@@ -127,8 +101,7 @@ def _first_pattern_match(text: str, patterns) -> str | None:
 
 
 def check_briefs(config: dict | None = None) -> list[str]:
-    """Market-participant framing found in any brief, as messages; empty means
-    clean. Separate from `validate` so it can run alone after a brief edit."""
+    """Market-participant framing found in briefs; empty means clean."""
     config = config if config is not None else load_themes()
     out = []
     for tier in TIERS:
@@ -143,10 +116,8 @@ def check_briefs(config: dict | None = None) -> list[str]:
 
 
 def shared_measures(config: dict | None = None) -> dict[str, list[str]]:
-    """`{measure_id: [theme, ...]}` for measures reaching more than one theme.
-    Not a problem -- routing is deliberately generous -- but the SYNTHESIS must
-    know: two reads citing one instrument and agreeing are ONE piece of evidence.
-    Reported, never failed."""
+    """Measures reaching more than one theme, so the synthesis knows two agreeing
+    reads may rest on one source."""
     config = config if config is not None else load_themes()
     seen: dict[str, list[str]] = {}
     for tier in TIERS:
@@ -168,21 +139,10 @@ def theme_spec(theme_id: str, config: dict | None = None) -> dict | None:
 
 def assemble_theme_evidence(snapshot: dict, theme_id: str,
                             config: dict | None = None) -> dict:
-    """Snapshot + theme id -> a unit dict shaped EXACTLY like a bucket's, so
-    `prompt.py` builds a theme prompt with no change at all.
+    """One theme's evidence, shaped like a bucket's for prompt.py.
 
-    MEASURES AND NEWS ARE ROUTED BY DIFFERENT THINGS, and conflating them is the
-    collapse this design exists to prevent:
-
-      * LEVELS and PUBLISHED come from the theme's own `measures`/`published`
-        lists, scanned across EVERY bucket. Which bucket a measure was filed
-        under is a retrieval artifact, so restricting the scan to the theme's
-        buckets would silently drop measures the theme asked for.
-      * CLUSTERS come from the theme's `buckets` only -- news IS routed by
-        bucket, which is what buckets are for.
-
-    Fresh prints and co-occurring events are per-bucket and DEDUPED over the
-    union -- a measure routed to two of a theme's buckets is one print, not two.
+    Measures come from the theme's own list, wherever they were filed; news
+    comes only from the theme's buckets. Prints and events are deduplicated.
     """
     spec = theme_spec(theme_id, config)
     if spec is None:
@@ -199,9 +159,7 @@ def assemble_theme_evidence(snapshot: dict, theme_id: str,
     events: dict[tuple, dict] = {}
     clusters: list = []
 
-    # The snapshot-wide levels layer FIRST: authoritative, and the only place an
-    # untagged universal gauge appears at all. The per-bucket scan below is the
-    # fallback for a snapshot predating it.
+    # Snapshot-wide levels first (the only place untagged gauges appear).
     for lv in snapshot.get("levels") or []:
         mid = lv.get("measure")
         if mid in want_measures and mid not in levels:
@@ -225,8 +183,7 @@ def assemble_theme_evidence(snapshot: dict, theme_id: str,
         for e in ev.get("co_occurring_events") or []:
             events.setdefault((e.get("kind"), e.get("name"), e.get("date")), e)
 
-    # Theme order, not snapshot order: the config lists measures in the order the
-    # brief walks them, and the prompt is a thought process.
+    # In the theme's own order, which the brief follows.
     ordered_levels = [levels[m] for m in want_measures if m in levels]
 
     return {
@@ -245,9 +202,7 @@ def assemble_theme_evidence(snapshot: dict, theme_id: str,
 
 
 def _known_measure_ids() -> set[str]:
-    """Every id a theme's `measures` list may name: the benchmarked measures plus
-    the derived ones. Read from config rather than from a cache, so validation
-    works before any cache is built."""
+    """Benchmarked and derived measure ids, read from config."""
     ids = set()
     for name in ("benchmarks.yaml", "derived_measures.yaml"):
         with open(CONFIG_DIR / name, "r", encoding="utf-8") as f:
@@ -256,9 +211,7 @@ def _known_measure_ids() -> set[str]:
 
 
 def validate(config: dict | None = None) -> list[str]:
-    """Every structural problem with the theme set, as messages; empty means
-    valid. Returns rather than raises so a caller reports all of them at once --
-    one dangling id per run is a slow way to fix five."""
+    """Every problem with the theme set; empty means valid."""
     config = config if config is not None else load_themes()
     problems: list[str] = []
 
@@ -290,8 +243,6 @@ def validate(config: dict | None = None) -> list[str]:
             seen.add(tid)
             if not spec.get("question"):
                 problems.append(f"{where}: no `question` -- a theme IS its question")
-            # The render reads this to say "not this desk's question" instead of
-            # "can't tell"; the brief must say the same thing in words.
             if "impulses" in spec and spec["impulses"] != "not_asked":
                 problems.append(f"{where}: `impulses` may only be 'not_asked', "
                                 f"got {spec['impulses']!r}")
@@ -299,18 +250,14 @@ def validate(config: dict | None = None) -> list[str]:
                 problems.append(f"{where}: no `brief` -- a desk with no brief runs "
                                 f"on the placeholder and its speciality is lost")
 
-            # `state_slots` are the second one-way door: the record stores the
-            # slot, so a renamed one orphans that theme's state history.
+            # Renaming a slot would orphan its history in the Record.
             problems += _slot_problems(spec.get("state_slots"), where, "state_slots")
-            # This becomes the state field's Field(description=...), which is the
-            # only text about the slots the model ever sees -- a `#` comment here
-            # would reach nobody.
+            # Becomes the state field's description, which the model sees.
             if not (spec.get("state_description") or "").strip():
                 problems.append(f"{where}: no `state_description` -- the slots would "
                                 f"reach the model as bare words with no meanings")
 
-            # A SECOND frozen enum, for a state that is only meaningful beside the
-            # first (schema.build_theme_schema). Same one-way door, same checks.
+            # A second frozen state; same checks.
             for name, extra in (spec.get("extra_states") or {}).items():
                 at = f"extra_states.{name}"
                 if not (isinstance(name, str) and _SLOT_RE.match(name)):
@@ -335,8 +282,7 @@ def validate(config: dict | None = None) -> list[str]:
                 if b not in known_buckets:
                     problems.append(f"{where}: bucket {b!r} is not in taxonomy.yaml")
 
-            # A derived theme reads BASE reads; the synthesiser reads everything
-            # below it. Neither may read itself, and nothing may read forward.
+            # Reads may only point to a lower tier.
             for r in spec.get("reads") or []:
                 if r not in all_ids:
                     problems.append(f"{where}: reads {r!r}, which is not a theme")
@@ -346,9 +292,7 @@ def validate(config: dict | None = None) -> list[str]:
                     problems.append(f"{where}: derived themes read BASE reads only, "
                                     f"but reads {r!r}")
 
-            # Tier-shape rules: base themes run on evidence and must not read
-            # another theme's read -- that is the information cascade the
-            # independent base tier exists to prevent.
+            # Base themes must not read other themes.
             if tier == "base" and spec.get("reads"):
                 problems.append(f"{where}: a base theme must not `reads` another theme "
                                 f"-- base themes run independently on evidence")
@@ -366,7 +310,7 @@ def validate(config: dict | None = None) -> list[str]:
 
 
 def _run_selftest() -> bool:
-    """Offline self-test (python -m news.processing.themes)."""
+    """Offline checks of the real config and of the validator."""
     passed = True
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
@@ -410,25 +354,18 @@ def _run_selftest() -> bool:
                "bucket is news we pay to retrieve and never read",
                f"unrouted: {set(yaml.safe_load(open(CONFIG_DIR / 'taxonomy.yaml', encoding='utf-8'))) - routed}")
 
-    # --- a theme with a DEFERRED anchor still exists and still runs ---
-    # fiscal_stance holds the PURCHASES leg only. The routing test that matters is
-    # the DELIBERATE EXCLUSION: customs duties are one revenue line against a
-    # multi-trillion budget, so generous routing still does not reach them, and
-    # the theme abstains on the total impulse rather than assembling one.
+    # --- fiscal_stance has only the purchases leg, and customs duties are
+    # deliberately not routed to it.
     _check("treasury_customs_duties"
            not in (cfg["base"]["fiscal_stance"].get("published") or []),
            "customs duties stay OUT of fiscal_stance -- generous routing means "
            "'does it ANSWER the question', not 'is it fiscal'")
 
-    # CAPPED AT TWO, the `APPROVED_TOOL_NAMES` posture: admission needs a
-    # specific factual question with an anchor, and the tier runs on a reserved
-    # share of the budget, so it starves as it grows.
+    # At most two derived themes.
     _check(len(cfg.get("derived") or {}) == 2,
            "the derived tier holds exactly TWO themes",
            f"got {sorted(cfg.get('derived') or {})}")
-    # A parent must be a REAL theme in a LOWER tier: otherwise a reads-tier desk
-    # cites a namespace member that never produced a read, and `synthesis`
-    # reading itself would hang the loop.
+    # A parent must be a real theme in a lower tier.
     _lower = {"derived": {"base"}, "synthesis": {"base", "derived"}}
     for _tier, _allowed in _lower.items():
         _ok = {tid for t in _allowed for tid in (cfg.get(t) or {})}
@@ -449,9 +386,7 @@ def _run_selftest() -> bool:
            f"every state_slots list ends in {ABSTENTION_SLOT!r}")
     slot_names = [s for t in TIERS for spec in (cfg.get(t) or {}).values()
                   for s in spec["state_slots"] if s != ABSTENTION_SLOT]
-    # A state says WHERE, not HOW IT MOVED -- the schema's impulse pair carries
-    # direction, and a slot encoding it too could contradict the impulse with
-    # nothing able to notice. Same rule levels.py enforces on word tables.
+    # A state says where, not how it moved (the impulse fields carry direction).
     change_words = ("rising", "falling", "easing", "tightening", "loosening",
                     "accelerating", "slowing", "improving", "worsening",
                     "increasing", "decreasing", "rebounding", "cooling")
@@ -478,8 +413,7 @@ def _run_selftest() -> bool:
            "the supply/demand decomposition reaches both the inflation desk and "
            "the derived theme, rather than being owned by one")
 
-    # Every published source must reach some theme -- one reaching none is
-    # invisible except as a benchmark_source, which is not evidence a desk sees.
+    # Every published source reaches some theme.
     try:
         from news.sources.published import PUBLISHED_SOURCES
         routed_pub = {p for t in TIERS for s in (cfg.get(t) or {}).values()
@@ -490,9 +424,7 @@ def _run_selftest() -> bool:
     except Exception as exc:  # noqa: BLE001 - offline is fine, say so
         print(f"[SKIP] published routing check ({type(exc).__name__})")
 
-    # --- evidence assembly: measures scan EVERYWHERE, news only the buckets ---
-    # A measure filed under a bucket the theme does not draw news from must still
-    # reach it -- that is the whole point of routing measures by theme.
+    # --- Evidence assembly: measures from anywhere, news only from the buckets.
     snap = {"buckets": {
         "growth_and_labor": {
             "clusters": [{"size": 1, "articles": [{"title": "jobs"}]}],
@@ -506,9 +438,7 @@ def _run_selftest() -> bool:
                          "fresh_prints": [{"ref": "DFF", "fresh": True}]},
         },
     }}
-    # The snapshot-wide layer is authoritative and is the ONLY place an untagged
-    # universal gauge appears -- so a theme must reach it there or lose the
-    # measure entirely, which is what happened to financial_conditions' NFCI.
+    # Untagged gauges (e.g. NFCI) are reached through the snapshot-wide layer.
     snap_with_global = {**snap, "levels": [{"measure": "NFCI", "level": -0.4}]}
     fc = assemble_theme_evidence(snap_with_global, "financial_conditions", cfg)
     _check("NFCI" in [lv["measure"] for lv in fc["evidence"]["levels"]],
@@ -532,8 +462,7 @@ def _run_selftest() -> bool:
     _check({fp["ref"] for fp in unit["evidence"]["fresh_prints"]} == {"CFNAI"},
            "bucket-scoped signals follow the news buckets too -- DFF's print is "
            "monetary_policy's", f"got {unit['evidence']['fresh_prints']}")
-    # Assembly must not resurrect a reaction magnitude that stage 2 no longer
-    # emits, nor recompute one of its own from a stale snapshot.
+    # No market-reaction magnitude.
     _check(not ({"per_ref_z", "max_abs_z", "reaction_breadth", "n_scored_refs"}
                 & set(unit["evidence"])),
            "assembled evidence carries no reaction-magnitude field",
@@ -543,9 +472,7 @@ def _run_selftest() -> bool:
            "silently absent", f"got {unit['missing_measures']}")
     _check(unit["tier"] == "base" and bool(unit["question"]),
            "the unit carries its tier and question")
-    # An EMPTY snapshot must still assemble -- and every routed measure must come
-    # back as MISSING rather than silently vanishing, which is the whole point of
-    # `missing_measures`.
+    # An empty snapshot assembles, with every measure listed as missing.
     empty = assemble_theme_evidence({"buckets": {}}, "fiscal_stance", cfg)
     _check(empty["evidence"]["levels"] == []
            and set(empty["missing_measures"]) == set(

@@ -1,5 +1,2 @@
-"""Stage-3 interpreter sub-agents (news.interpreters).
-
-Per-bucket specialist agents that turn a snapshot bucket's evidence + triaged
-clusters into a structured judgment. See interpret.py for the entry points.
-"""
+"""Interpret (stage 3): the theme agents that turn evidence into structured
+judgments. Entry points are in interpret.py."""

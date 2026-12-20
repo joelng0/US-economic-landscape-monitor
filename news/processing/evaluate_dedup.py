@@ -1,10 +1,6 @@
-"""Scores dedup.py's two clustering implementations against labeled,
-human-verified ground truth.
-
-Two ground-truth sets of real articles carrying a human-reviewed
-`true_cluster_id`. Metrics from sklearn: adjusted_rand_score (chance-corrected
-pairwise agreement), homogeneity (low = false merges), completeness (low = false
-splits), v_measure (their harmonic mean). Results: DEVLOG 2026-07-17/18.
+"""Scores dedup.py's two clustering methods against two human-verified
+ground-truth sets, using adjusted Rand index, homogeneity, completeness and
+V-measure. Results: DEVLOG 2026-07-17/18.
 """
 
 import json
@@ -30,9 +26,7 @@ def load_ground_truth(path: Path) -> tuple[list[dict], list[str]]:
 
 
 def clusters_to_labels(articles: list[dict], clusters: list[list[dict]]) -> list[int]:
-    """Convert list[list[dict]] clusters to one integer label per article,
-    matched by object identity (both clusterers preserve the original dicts).
-    """
+    """One integer label per article, matched by object identity."""
     id_to_label = {}
     for label, cluster in enumerate(clusters):
         for a in cluster:

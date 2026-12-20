@@ -1,22 +1,11 @@
-"""Bounded tool registry for the stage-3 interpreter agents.
+"""The research pass's tools. The tool docstrings below are sent to the model.
 
-A desk works off its pre-fetched evidence; these tools SUPPLEMENT it when that
-evidence is genuinely ambiguous. Only the RESEARCH pass gets them.
+  * extended_history  local slice of the snapshot's history; no network.
+  * wikipedia_lookup  background search.
+  * read_article      one shortlisted article, by ID, never by URL.
 
-  * extended_history  LOCAL. Slices the snapshot's own `history`. Never fetches.
-  * wikipedia_lookup  cheap background. Networked, point-in-time safe.
-  * read_article      one shortlisted article by ID -- network + ~1500 tokens.
-
-TWO KINDS OF LIMIT, not interchangeable. `TOOL_BUDGETS` here REFUSE, so the
-model gets `budget_exhausted` and carries on; `interpret.py`'s global cap RAISES
-and kills the unit, a runaway backstop only. Both in code, never in the prompt.
-
-`read_article` TAKES AN ID, NEVER A URL. `prompt.build_article_index` fixes the
-reachable set before the model runs, from data the model did not produce, so it
-chooses WHICH pre-authorised page to open and never WHAT the destination is.
-
-UNTRUSTED TEXT: bodies are sanitized upstream in `article.py` and fenced here;
-wikipedia snippets are sanitized here, since nothing else touches them.
+Per-tool budgets REFUSE (the model is told `budget_exhausted`); interpret.py's
+global cap RAISES as a backstop.
 """
 
 from dataclasses import dataclass
@@ -32,21 +21,11 @@ from news.sources.wikipedia import search_encyclopedia
 
 @dataclass
 class InterpreterDeps:
-    """Per-BUCKET context handed to the tools.
+    """Context handed to the tools.
 
-    price_by_ticker: ticker -> the market entry (with its `history`).
-    data: FRED snapshot section (group -> list of series entries with `history`).
-    article_index: article id -> url, THIS bucket's allowlist (prompt.py's
-        build_article_index). The security boundary for read_article: the model
-        chooses WHICH of <=24 pre-authorised destinations, never WHAT the
-        destination is.
-    tool_calls: per-tool call counter, for the soft budgets below.
-
-    The asymmetry is deliberate: `article_index` is bucket-scoped because it is a
-    security boundary, while `price_by_ticker`/`data` stay snapshot-wide.
-    `extended_history` is local and reads data the snapshot already sends to the
-    provider, so narrowing it would be an analytical choice dressed as a security
-    one. See DEVLOG 2026-07-30.
+    article_index: article id -> url for this desk only; the security boundary
+        for read_article. Price and FRED data are snapshot-wide (DEVLOG 2026-07-30).
+    tool_calls: per-tool call counter.
     """
 
     price_by_ticker: dict
@@ -55,16 +34,14 @@ class InterpreterDeps:
     tool_calls: dict = dc_field(default_factory=dict)
 
 
-# The WORKING budget: interpret.DEFAULT_TOOL_CALLS_LIMIT is derived from this
-# sum, so raising one here also raises the global backstop.
+# interpret.DEFAULT_TOOL_CALLS_LIMIT is derived from this sum.
 TOOL_BUDGETS = {
-    "extended_history": 3,   # local, no network, effectively free
+    "extended_history": 3,
     "wikipedia_lookup": 2,
-    "read_article": 2,       # the expensive one: network + ~1500 tokens each
+    "read_article": 2,
 }
 
-# Truncation belongs HERE, not in article.py: the cache keeps the FULL body for a
-# later grounding check while the model gets a bounded slice.
+# The cache keeps the full body; the model gets this much.
 MAX_ARTICLE_CHARS = 6000
 
 ERROR_BUDGET = "budget_exhausted"
@@ -78,17 +55,11 @@ def _budget_ok(deps: InterpreterDeps, tool: str) -> bool:
     return True
 
 
-# --- Local, pandas-free history math -------------------------------------------
-# DO NOT consolidate these into market.py, despite the "shared price math lives in
-# market.py" convention. market.py imports pandas + yfinance, so importing it here
-# puts the whole stage-2 stack back into the PAID process and trips run.py
-# --self-test's import guard. Nor are they duplicates: market.py operates on a
-# pd.Series, these on the snapshot's JSON-native [['YYYY-MM-DD', value], ...].
+# --- History math, kept out of market.py so this process never imports pandas.
 
 
 def _slice_history(history: list, lookback_days: int, as_of: date | None) -> list:
-    """Return the [date_str, value] rows within `lookback_days` of the latest
-    (or `as_of`, if given) date. History rows are ['YYYY-MM-DD', value]."""
+    """Rows within `lookback_days` of the latest date (or `as_of`)."""
     if not history:
         return []
     anchor = as_of
@@ -110,8 +81,7 @@ def _slice_history(history: list, lookback_days: int, as_of: date | None) -> lis
 
 
 def _available_days(history: list) -> int | None:
-    """Span in days between the first and last parseable date, or None if fewer
-    than two rows carry one. Lets extended_history say it gave less than asked."""
+    """Days between the first and last dated rows, or None."""
     dates = []
     for row in history:
         try:
@@ -124,8 +94,7 @@ def _available_days(history: list) -> int | None:
 
 
 def _summarize(rows: list) -> dict:
-    """Compress a slice to bounded stats -- never dump the raw array into the
-    model context. Values may be None on missing days."""
+    """Summary stats for a slice, never the raw rows."""
     vals = [(d, v) for d, v in rows if v is not None]
     if not vals:
         return {"n": 0}
@@ -172,15 +141,9 @@ def extended_history(ctx: RunContext[InterpreterDeps], ref: str, lookback_days: 
     rows = _slice_history(history, lookback_days, as_of=None)
     out = {"ref": ref, "lookback_days": lookback_days, **_summarize(rows)}
 
-    # A model cannot tell "flat for a decade" from "we only kept two years", so
-    # the shortfall is stated -- the same discipline as read_article's truncation.
-    #
-    # Prefer the window retrieval ACTUALLY REQUESTED over the span between the
-    # first and last observations. They differ by up to one observation interval,
-    # which is nothing on a daily series and a full month on a monthly one -- so
-    # the span-based test called a monthly series truncated at exactly the window
-    # we retain, and a hedge that fires every time stops carrying information.
-    # Price entries have no stamp, so the span remains the fallback.
+    # Say when less history exists than was asked for. Use the window retrieval
+    # requested, not the span of observations (a monthly series' span falls
+    # short of its window); prices have no stamp, so fall back to the span.
     window = entry.get("history_window_days")
     available = window if isinstance(window, int) else _available_days(history)
     if available is not None and available < lookback_days:
@@ -203,9 +166,7 @@ def wikipedia_lookup(ctx: RunContext[InterpreterDeps], query: str, limit: int = 
     if not _budget_ok(ctx.deps, "wikipedia_lookup"):
         return [{"error": ERROR_BUDGET}]
 
-    # These never pass through trafilatura, so sanitize's carrier check is the
-    # PRIMARY control here rather than a backstop. Labelled by field rather than
-    # fenced -- on snippets this short the fence would exceed the content.
+    # Sanitized here (nothing upstream touches snippets); labelled, not fenced.
     hits = []
     for hit in search_encyclopedia(query, limit=limit):
         snippet, flags = sanitize(hit.get("snippet") or "",
@@ -235,9 +196,7 @@ def read_article(ctx: RunContext[InterpreterDeps], article_id: str) -> dict:
     deps = ctx.deps
     aid = (article_id or "").strip().strip("[]")
 
-    # Resolve against THIS bucket's allowlist. The model never supplies a url, so
-    # there is no arbitrary destination to validate: the reachable set was fixed
-    # before the model ran, from data the model did not produce.
+    # The model supplies an id; the url comes from an allowlist fixed beforehand.
     url = deps.article_index.get(aid)
     if url is None:
         return {"id": aid, "ok": False, "reason": "blocked_by_policy",
@@ -248,22 +207,18 @@ def read_article(ctx: RunContext[InterpreterDeps], article_id: str) -> dict:
 
     res = fetch_article(url)
     if not res.ok:
-        # res.error is already a coarse taxonomy code; res.detail is local-only
-        # and deliberately NOT returned (blind SSRF reads response differentials).
+        # Coarse code only: res.detail could leak response differences (SSRF).
         return {"id": aid, "ok": False, "reason": res.error}
 
     text = res.text or ""
     truncated = len(text) > MAX_ARTICLE_CHARS
     if truncated:
-        # A silently cut article reads as complete, and the model will then
-        # characterise a story whose second half it never saw.
+        # Mark truncation so the model knows it did not see the whole article.
         text = (text[:MAX_ARTICLE_CHARS]
                 + f"\n\n[TRUNCATED after {MAX_ARTICLE_CHARS} characters of "
                   f"{len(res.text or '')} total -- you have NOT seen the full article]")
 
-    # FENCE LAST. Truncating a fenced body severs the closing marker -- the
-    # failure the nonce exists to prevent, self-inflicted. The body is already
-    # sanitized by article.py; this only labels it.
+    # Fence after truncating, or the closing marker would be cut off.
     return {"id": aid, "ok": True, "source": _domain_of(url),
             "chars": res.chars, "truncated": truncated,
             "injection_flags": res.injection_flags,
@@ -276,9 +231,7 @@ def _domain_of(url: str) -> str:
 
 
 def _run_selftest() -> bool:
-    """Offline self-test for the local history math. No network, no model, no
-    RunContext -- extended_history reads only `ctx.deps`, so a stand-in with that
-    one attribute is enough."""
+    """Offline tests of the history math and budgets."""
     from types import SimpleNamespace
 
     passed = True
@@ -288,7 +241,6 @@ def _run_selftest() -> bool:
         passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
-    # ~2 years retained, which is what retrieval actually keeps.
     start = date(2024, 8, 1)
     hist = [[(start + timedelta(days=i)).isoformat(), 100.0 + i * 0.01] for i in range(0, 730, 7)]
 
@@ -306,8 +258,7 @@ def _run_selftest() -> bool:
            "a window INSIDE the retained history is not flagged truncated", f"got {within}")
     _check(within.get("n", 0) > 0, "...and returns real stats", f"got {within}")
 
-    # THE BUG THIS GUARDS: a request beyond the retained window used to be
-    # answered silently from whatever was kept.
+    # A request beyond the kept window must say so.
     beyond = extended_history(SimpleNamespace(deps=_deps()), "XX=F", lookback_days=3650)
     _check(beyond.get("truncated") is True,
            "a window BEYOND the retained history is flagged truncated", f"got {beyond}")
@@ -318,11 +269,7 @@ def _run_selftest() -> bool:
            "...with a note naming BOTH counts, not just a boolean the model may ignore",
            f"got {note!r}")
 
-    # --- the RETAINED WINDOW is stated by retrieval, not inferred from the rows.
-    # A monthly series' first print lands up to a month inside its own window, so
-    # the span between observations understates what was fetched -- which called
-    # PAYEMS truncated at exactly the 1460 days we keep for it. A hedge that
-    # fires on every call stops carrying information, so this is not cosmetic.
+    # A monthly series at exactly its kept window is not truncated.
     m_start = date(2022, 9, 1)
     monthly = [[(m_start + timedelta(days=30 * i)).isoformat(), 150000.0 + i * 100]
                for i in range(48)]
@@ -348,7 +295,7 @@ def _run_selftest() -> bool:
            "...while a genuine overreach reports the WINDOW RETRIEVAL ASKED FOR, "
            "not the narrower span between prints", f"got {over}")
 
-    # The budget still REFUSES rather than raising, unchanged by the above.
+    # The budget refuses rather than raising.
     deps = _deps()
     ctx = SimpleNamespace(deps=deps)
     for _ in range(TOOL_BUDGETS["extended_history"]):

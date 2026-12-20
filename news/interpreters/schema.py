@@ -1,27 +1,14 @@
-"""Interpreter output schemas (stage 3) — the contract BOTH products inherit.
+"""The structured output each theme agent must return.
 
-`InterpreterOutput` is the shared base; `build_theme_schema` generates one
-subclass per theme, differing only in its frozen state enums -- one `state`, plus
-any `extra_states` the theme declares. Both products fork at the judgment pass,
-so every field must be product-neutral: a read of supplied evidence, never a
-forecast and never a claim about what is priced.
+`InterpreterOutput` is the shared base; `build_theme_schema` adds each theme's
+frozen state enum(s). Every field is a read of the evidence, never a forecast.
 
-A read answers three separate questions, deliberately not collapsed:
-
-  * `status`, and each field's abstention member — CAN I tell?
-  * `growth_impulse` / `inflation_impulse` — which WAY?
-  * `persistence` / `measure_breadth` / `importance` — how much does it COUNT?
-
-Four things here are easy to break by accident:
-
-  * FIELD ORDER IS GENERATION ORDER — the model conditions on what it already
-    emitted, so `evidence` first and `state` last are load-bearing.
-  * `ABSTAINABLE` must stay a `ClassVar`, or pydantic makes it a field.
-  * `unchanged` is absent from `ModelStatus` on purpose; only the Record sets it.
-  * Field text must live in `Field(description=...)` — a `#` comment reaches no
-    model.
-
-Why each field exists, and what was rejected: `.claude/rules/interpreters.md`.
+Easy to break by accident:
+  * Field order is generation order: `evidence` first, states last.
+  * Class docstrings and `Field(description=...)` are sent to the model;
+    `#` comments are not.
+  * `ABSTAINABLE` must stay a ClassVar, or pydantic makes it a field.
+  * `unchanged` is not in ModelStatus; only the Record sets it.
 """
 
 from enum import Enum
@@ -42,9 +29,7 @@ class EvidenceRole(str, Enum):
     UPSTREAM_READ = "upstream_read"            # another desk's conclusion
 
 
-# The roles that count as reading a NUMBER. A judgment field may not stand on
-# text alone. `UPSTREAM_READ` is deliberately absent: adding it would let
-# "growth said so" ground a direction.
+# Roles that cite a number. Not UPSTREAM_READ: another desk's view is not data.
 NUMERIC_ROLES = frozenset({
     EvidenceRole.LEVEL, EvidenceRole.CHANGE, EvidenceRole.PUBLISHED_ESTIMATE,
 })
@@ -122,18 +107,12 @@ class PipelineFlag(str, Enum):
     STALE_PRINT = "stale_print"
     BENCHMARK_ABSENT = "benchmark_absent"
     INJECTION_FLAGGED = "injection_flagged"
-    # A sanitizer flag raised while BUILDING the prompt (a headline, a
-    # central-bank title, the research digest, an upstream read). Surfaced, never
-    # quarantined: the desk may never have cited the flagged item.
+    # Raised while building the prompt; surfaced, not quarantined.
     PROMPT_FLAGGED = "prompt_flagged"
     REVISION_SENSITIVE = "revision_sensitive"
 
 
-# Each judgment field and the value that means "I could not tell". Drives both
-# validators below, so the rules cannot drift from the enums.
-#
-# A DICT, NOT A NAMING CONVENTION: `persistence` abstains with `too_early`, so
-# the member cannot be inferred from the field name.
+# Each judgment field and its "could not tell" value.
 ABSTENTION_MEMBERS = {
     "persistence": Persistence.TOO_EARLY,
     "measure_breadth": MeasureBreadth.CANT_TELL,
@@ -142,8 +121,7 @@ ABSTENTION_MEMBERS = {
     "importance": Importance.CANT_TELL,
 }
 
-# Per-theme `state` slots. Frozen in `themes.yaml`, not here -- the Record stores
-# the slot, so it is a one-way door and belongs beside the theme id it keys on.
+# Per-theme state slots live in themes.yaml.
 STATE_ABSTENTION_SLOT = "cant_tell"
 
 
@@ -164,17 +142,10 @@ class InterpreterOutput(BaseModel):
     """The shared base. Every field is a READ of supplied evidence; none is a
     forecast. Field order is generation order (see the module docstring)."""
 
-    # Every field whose abstention the validator checks. A CLASS attribute, not
-    # the module global: a per-theme subclass adds `state` to its own map, and
-    # mutating the global would leak one theme's state into every other theme's
-    # validation. ClassVar is load-bearing twice -- without it pydantic makes
-    # this a FIELD, refusing the subclass override and serialising the map into
-    # the JSON schema sent to the model.
+    # Per class, so a theme's own states do not leak into other themes.
     ABSTAINABLE: ClassVar[dict] = ABSTENTION_MEMBERS
 
-    # Set authoritatively by interpret.py -- never trusted from the model. Named
-    # `theme`, not `bucket`: `inflation` is both a bucket id and a theme id, so
-    # `bucket` cannot be read back unambiguously, and the Record keys on theme.
+    # Overwritten by interpret.py; never trusted from the model.
     theme: str
 
     evidence: list[Evidence] = Field(
@@ -239,12 +210,8 @@ class InterpreterOutput(BaseModel):
 
     @model_validator(mode="after")
     def _abstention_is_coherent(self):
-        """Abstention is all-or-nothing at the unit level, and a substantive read
-        must rest on something.
-
-        The third rule closes the loophole: without it a desk can set `status:
-        read`, cite something irrelevant and abstain on every judgment field --
-        an abstention wearing a read's label."""
+        """Abstention is all-or-nothing; a `read` must cite evidence and judge at
+        least one field."""
         abstaining = {f: getattr(self, f) == v for f, v in self.ABSTAINABLE.items()}
         if self.status == ModelStatus.READ:
             if not self.evidence:
@@ -266,11 +233,8 @@ class InterpreterOutput(BaseModel):
 
     @model_validator(mode="after")
     def _impulses_rest_on_a_number(self):
-        """A non-abstaining impulse needs a NUMERIC citation -- the memorisation
-        control. Deliberately not per-axis: evidence is a flat list, so which
-        citation grounds which impulse is not expressible here. Whether the
-        number is on the RIGHT axis needs `benchmarks.yaml`'s axis tag and is
-        `evaluate_interpret.py`'s `off_axis_impulse`."""
+        """An impulse needs a numeric citation (the guard against answering from
+        memory). The axis check is in evaluate_interpret.py."""
         stated = [f for f in ("growth_impulse", "inflation_impulse")
                   if getattr(self, f) != Impulse.CANT_TELL]
         if stated and not any(e.role in NUMERIC_ROLES for e in self.evidence):
@@ -286,8 +250,7 @@ def _camel(s: str) -> str:
     return "".join(p.title() for p in s.split("_"))
 
 
-# The reader-facing restatement. Appended AFTER the states, so the desk
-# simplifies a judgment it has already made rather than steering one.
+# Written last, so it restates the judgment rather than steering it.
 PLAIN_SUMMARY_DESCRIPTION = (
     "Written last, for a reader with no economics training: ONE short sentence, "
     "under 30 words, saying what you found. Include the figure that matters "
@@ -308,22 +271,10 @@ def build_theme_schema(theme_id: str, state_slots: list[str],
                        extra_states: dict | None = None,
                        tier: str = "base",
                        ) -> type[InterpreterOutput]:
-    """The shared base plus the theme's frozen state enum(s). Pure: takes the
-    slots as arguments and reads no config, so it stays testable without
-    `themes.yaml` and `schema.py` keeps performing no routing.
-
-    States are appended, so they generate AFTER the judgment fields and the
-    prose. A regime emitted first would make everything after it a justification.
-
-    `extra_states` ({name: {slots, description}}) gives a theme a SECOND frozen
-    enum, for states only meaningful as a PAIR. Splitting a pair across two base
-    themes would put it in two desks that cannot see each other, so nobody could
-    state the gap -- the only reason to carry both.
-
-    Every enum's `cant_tell` is registered in the subclass's own ABSTAINABLE map,
-    or the base validator cannot see the field and `status: too_thin` beside a
-    confident regime call validates cleanly.
-    """
+    """The base schema plus the theme's state enum(s), appended last so the
+    model judges before naming a regime. `extra_states` adds a second state for
+    themes whose states only make sense as a pair. Each state's `cant_tell` is
+    registered for the abstention check."""
     specs = {"state": (state_slots, state_description)}
     for name, spec in (extra_states or {}).items():
         if (name in specs or name in InterpreterOutput.model_fields
@@ -373,17 +324,8 @@ _THEME_SCHEMAS: dict[str, type[InterpreterOutput]] = {}
 
 
 def schema_for(unit_name: str, *, kind: str = "theme") -> type[InterpreterOutput]:
-    """The output schema for one unit of judgment.
-
-    `kind` IS REQUIRED INFORMATION, NOT CEREMONY: `inflation` is both a bucket id
-    and a theme id, so a bare name does not identify a namespace. Surviving
-    bucket callers pass `kind="bucket"` and get the shared base; defaulting to
-    `theme` puts the burden on the leg being retired.
-
-    `themes.yaml` is read LAZILY and cached, deferred rather than imported at
-    module scope so `news.interpreters` stays importable without the stage-2
-    package.
-    """
+    """The output schema for a theme (or the base, with `kind="bucket"`).
+    themes.yaml is read lazily and cached."""
     if kind != "theme":
         return InterpreterOutput
     if not _THEME_SCHEMAS:
@@ -451,7 +393,7 @@ if __name__ == "__main__":
               "importance": "high"},
              "status 'read' with no evidence is rejected")
 
-    # (e) status 'read' that abstains on everything -- the loophole.
+    # (e) status 'read' that abstains on everything.
     _rejects({**_base, "evidence": _num, "status": "read", **_abstained},
              "status 'read' abstaining on every judgment field is rejected")
 
@@ -460,14 +402,12 @@ if __name__ == "__main__":
               **{**_abstained, "inflation_impulse": "positive"}},
              "status 'too_thin' with a substantive impulse is rejected")
 
-    # (g) THE MEMORISATION CONTROL: an impulse standing on news text alone.
+    # (g) An impulse resting on news text alone.
     _rejects({**_base, "evidence": _txt, "status": "read",
               **{**_abstained, "inflation_impulse": "positive"}},
              "an impulse citing only text (no number) is rejected")
 
-    # (g2) THE TIER BOUNDARY, same control one tier out: a derived desk leaning
-    # on a parent's conclusion has cited TEXT, not a number. `upstream_read` must
-    # stay out of NUMERIC_ROLES or "growth said so" becomes a direction.
+    # (g2) An impulse resting on another desk's read alone.
     _check(EvidenceRole.UPSTREAM_READ not in NUMERIC_ROLES,
            "`upstream_read` is NOT numeric -- a parent's judgment is not a measure")
     _rejects({**_base, "evidence": [{"ref": "growth", "role": "upstream_read"}],
@@ -476,8 +416,7 @@ if __name__ == "__main__":
              "an impulse standing only on an upstream read is rejected -- the "
              "derived desk must cite the measure it inherited")
 
-    # ...but the same read abstaining on both impulses is fine on text alone,
-    # which is what keeps a news-led theme able to say anything at all.
+    # ...but text alone is fine when both impulses abstain.
     text_only = InterpreterOutput(**_base, evidence=_txt, status="read",
                                   **{**_abstained, "importance": "low"})
     _check(text_only.importance is Importance.LOW,
@@ -496,8 +435,7 @@ if __name__ == "__main__":
               "status": "read", **_abstained, "importance": "moderate"},
              "an unlisted evidence role is rejected")
 
-    # (j) no participant vocabulary survives anywhere in the schema the model
-    #     is sent -- a tripwire on the philosophy, not a behaviour test.
+    # (j) No market-participant vocabulary in the schema sent to the model.
     _schema = repr(InterpreterOutput.model_json_schema()).lower()
     _banned = [w for w in ("risk_posture", "priced_in", "priced in", "positioning",
                            "risk-on", "safe_haven", "consensus", "hawkish")
@@ -529,7 +467,7 @@ if __name__ == "__main__":
            "the state description reaches the model (Field(description=...), "
            "which a `#` comment would not)")
 
-    # The reason `cant_tell` is mandatory in every slot list.
+    # Why every slot list needs `cant_tell`.
     _check(Infl.ABSTAINABLE.get("state") is not None
            and set(ABSTENTION_MEMBERS) < set(Infl.ABSTAINABLE),
            "the subclass registers `state` in its OWN abstention map")

@@ -1,18 +1,8 @@
-"""
-news/sources/fixtures.py — hand-built fake Wikipedia Current Events Portal
-HTML with known ground truth, used to validate parse_current_events() in
-wikipedia.py without depending on live network access. Same convention as
-news/processing/fixtures.py: test against small hand-built data with a
-known right answer first, per CLAUDE.md's process convention.
+"""Hand-built inputs with known answers for the offline tests of the source
+modules (Wikipedia, GDELT, market, FRED, central-bank RSS).
 
-Deliberately reproduces the real structural quirks documented in
-wikipedia.py's parse_current_events() docstring:
-  - div.current-events-sidebar content that must never leak into results.
-  - An unclosed <table> inside a day container (the real per-day template
-    quirk) that can cause lxml's error-recovery to merge trailing content
-    into the wrong place -- this fixture exercises exactly that case.
-  - Multiple div.current-events-main day containers, each with its own
-    category/date scope, to prove state doesn't leak across day boundaries.
+The Wikipedia HTML reproduces the real page's quirks: a sidebar, an unclosed
+table, and several day containers.
 """
 
 FAKE_CURRENT_EVENTS_HTML = """
@@ -44,9 +34,7 @@ FAKE_CURRENT_EVENTS_HTML = """
 </div>
 """
 
-# Ground truth: exact (date, category, text, links) tuples expected from
-# parse_current_events(FAKE_CURRENT_EVENTS_HTML), in order. Verified against
-# actual parser output before being locked in here -- not asserted blind.
+# Expected parse_current_events output, in order.
 EXPECTED_EVENTS = [
     {
         "date": "2026-07-09",
@@ -74,12 +62,7 @@ EXPECTED_EVENTS = [
     },
 ]
 
-# --- GDELT BigQuery module fixtures (news/sources/gdelt.py) ---
-# Ground truth verified against actual function output before being locked
-# in here -- not asserted blind, same convention as the Wikipedia fixtures
-# above. Only covers the pure, network-independent parsing/query-building
-# functions -- the real BigQuery round-trip has no offline equivalent and
-# stays a manual live smoke test (see gdelt.py's __main__).
+# --- gdelt.py fixtures (parsing and query building; no BigQuery)
 
 # (input V2Themes string, expected parsed theme set)
 PARSE_THEMES_CASES = [
@@ -96,11 +79,7 @@ PARSE_TONE_CASES = [
     ("abc,1,2", None),
 ]
 
-# (input Extras string, expected parsed title or None). See gdelt.py's
-# _parse_page_title docstring for the field's guarantees; PAGE_TITLE
-# coverage on real rows: DEVLOG.md 2026-07-16. Includes an HTML-entity case
-# (real rows carry unescaped entities like &#x2013;) and a no-tag case
-# (field coverage isn't guaranteed universal).
+# (input Extras string, expected title or None), incl. HTML entities and no tag.
 PARSE_PAGE_TITLE_CASES = [
     ("<PAGE_TITLE>Fed Raises Rates by 25bps</PAGE_TITLE>", "Fed Raises Rates by 25bps"),
     ("<PAGE_TITLE>Downstream Risks &#x2013; Example</PAGE_TITLE>", "Downstream Risks – Example"),
@@ -108,9 +87,7 @@ PARSE_PAGE_TITLE_CASES = [
     ("", None),
 ]
 
-# Small fake taxonomy exercising theme overlap across buckets (THEME_TWO is
-# shared by both), used to validate _build_theme_filter()'s dedup + bucket
-# attribution map.
+# Two buckets sharing THEME_TWO.
 FAKE_THEME_TAXONOMY = {
     "bucket_a": {"gkg_themes": ["THEME_ONE", "THEME_TWO"]},
     "bucket_b": {"gkg_themes": ["THEME_TWO", "THEME_THREE"]},
@@ -126,29 +103,15 @@ EXPECTED_BUCKET_THEMES = {
     "bucket_b": {"THEME_TWO", "THEME_THREE"},
 }
 
-# --- fetch_gdelt_articles() integration fixtures (news/sources/gdelt.py) ---
-# The pure parse/query-build helpers above are unit-tested individually; these
-# exercise the assembly logic *around* them -- the per-row attribution loop
-# that unit tests never touch, because it only runs after a live BigQuery
-# round-trip. gdelt.py's __main__ stubs _run_query (so no query fires) and
-# feeds these fake rows through the real fetch_gdelt_articles() with
-# FAKE_THEME_TAXONOMY above (bucket_a={THEME_ONE,THEME_TWO},
-# bucket_b={THEME_TWO,THEME_THREE}).
-#
-# Fake rows are plain attribute bags matching the columns fetch reads off a
-# BigQuery Row: DocumentIdentifier, V2Themes, V2Tone, DATE, SourceCommonName,
-# Extras. Each row targets one behavior of the attribution loop:
+# --- fetch_gdelt_articles fixtures: fake BigQuery rows run through the real
+# function with _run_query stubbed. Each row tests one case:
 #   r1  single-bucket match (THEME_ONE -> bucket_a only)
 #   r2  shared-theme match (THEME_TWO -> BOTH buckets, same URL duplicated)
 #   r3  single-bucket match (THEME_THREE -> bucket_b only)
 #   r4  themes present but matching no bucket -> dropped everywhere
 #   r5  no themes at all -> dropped by the `if not row_themes` guard
-#   r6  substring-collision (THEME_ONE_EXTENDED): the SQL LIKE '%THEME_ONE%'
-#       *would* return this row, but exact set-intersection drops it -- this
-#       is the untested safety net that keeps the over-broad SQL correct
-#   r7  multi-theme, multi-bucket, and NO PAGE_TITLE -> title None must
-#       survive, and per-bucket matched_themes must differ (bucket_a sees
-#       only THEME_TWO; bucket_b sees THEME_THREE+THEME_TWO)
+#   r6  THEME_ONE_EXTENDED: matched by the SQL LIKE, dropped by exact matching
+#   r7  several themes and buckets, no title; matched_themes differ per bucket
 from types import SimpleNamespace as _Row
 
 FETCH_FAKE_ROWS = [
@@ -175,9 +138,7 @@ FETCH_FAKE_ROWS = [
          Extras="<PAGE_LINKS>no-title-here</PAGE_LINKS>"),
 ]
 
-# Expected per-bucket attribution as (url, title, matched_themes) tuples in
-# the order fetch appends them (row order). matched_themes is the sorted list
-# fetch stores. Dropped rows (r4/r5/r6) appear in neither bucket.
+# Expected (url, title, matched_themes) per bucket, in row order.
 EXPECTED_FETCH_ATTRIBUTION = {
     "bucket_a": [
         ("https://ex.com/r1", "Row One", ["THEME_ONE"]),
@@ -196,14 +157,9 @@ EXPECTED_FETCH_DROPPED_URLS = {
     "https://ex.com/r4", "https://ex.com/r5", "https://ex.com/r6",
 }
 
-# --- source-filter fixtures (news/sources/gdelt.py) ---
-# For _normalize_domain + filter_by_credible_sources. Ground truth verified
-# against actual output before locking in, same convention as above.
+# --- Source-filter fixtures
 
-# (input SourceCommonName, expected normalized domain). The 'wallstreet.com'
-# and 'wwwtest.com' cases are the point: they prove _normalize_domain strips a
-# literal 'www.' PREFIX, not the characters {w,.} -- str.lstrip('www.') would
-# wrongly turn 'wallstreet.com' into 'allstreet.com' (leading 'w' stripped).
+# (input, expected domain). 'wallstreet.com' catches the str.lstrip('www.') bug.
 NORMALIZE_DOMAIN_CASES = [
     ("Reuters.com", "reuters.com"),
     ("www.cnbc.com", "cnbc.com"),
@@ -214,9 +170,7 @@ NORMALIZE_DOMAIN_CASES = [
     ("", ""),
 ]
 
-# Small allowlist + per-bucket articles for filter_by_credible_sources. Covers:
-# tier keep, www./uppercase normalization keep, content-farm drop, unlisted
-# (lstrip-trap) drop, None-source drop, and empty-bucket survival.
+# Keeps listed sources (any case, with www.), drops unlisted and None sources.
 FILTER_FAKE_ALLOWLIST = {"reuters.com", "cnbc.com", "livemint.com"}
 
 FILTER_FAKE_ARTICLES_BY_BUCKET = {
@@ -241,10 +195,7 @@ EXPECTED_FILTER_KEPT = {
 }
 
 
-# --- market.py horizon-ladder fixtures (news/sources/market.py) ---
-# Hand-built close series with deliberately sparse, dated points so each
-# horizon's as-of base is unambiguous (the last point at/before the target
-# date). Latest = 2025-07-04 @ 125.0. Ground truth computed by hand:
+# --- market.py horizon fixtures. Latest = 2025-07-04 @ 125.0. Expected:
 #   1d  base 2025-07-03 (124)  -> +1  / +0.8065%
 #   1w  base 2025-06-27 (122)  -> +3  / +2.4590%   (07-04 minus 7d = 06-27)
 #   1m  base 2025-06-01 (110)  -> +15 / +13.6364%  (07-04 minus 30d = 06-04,
@@ -274,8 +225,7 @@ EXPECTED_HORIZON_LADDER = {
     },
 }
 
-# (target date, expected [as_of_date_or_None, value_or_None]) against the
-# series above -- exercises exact hit, gap fallback, before-start, after-end.
+# (target date, expected [as_of date, value]) against the series above.
 AS_OF_CASES = [
     ("2025-07-04", ["2025-07-04", 125.0]),   # exact latest
     ("2025-07-01", ["2025-06-27", 122.0]),   # gap -> falls back to prior point
@@ -284,10 +234,7 @@ AS_OF_CASES = [
     ("2030-01-01", ["2025-07-04", 125.0]),   # after the series ends -> latest
 ]
 
-# --- compute_move_zscore fixtures (news/sources/market.py) ---
-# kind="diff": daily diffs are [+1,+1,+1,+1,+1,+2]. The prior 5 moves are all
-# 1.0 -> EWMA vol = 1.0 (every squared move is 1); today's move = 2.0 -> z=2.0.
-# (6 moves means len(prior)=5 == MIN_MOVES_FOR_EWMA, so the EWMA path is used.)
+# --- compute_move_zscore fixtures. Diffs [1,1,1,1,1,2]: vol 1.0, so z = 2.0.
 MOVE_ZSCORE_DIFF_SERIES = [
     ["2026-07-01", 10.0], ["2026-07-02", 11.0], ["2026-07-03", 12.0],
     ["2026-07-04", 13.0], ["2026-07-05", 14.0], ["2026-07-06", 15.0],
@@ -295,17 +242,15 @@ MOVE_ZSCORE_DIFF_SERIES = [
 ]
 EXPECTED_MOVE_ZSCORE_DIFF = {"move": 2.0, "sigma": 1.0, "z": 2.0, "n": 5}
 
-# A flat series -> no movement, no abnormality: sigma=0, today=0 -> z=0.0.
+# Flat series -> z = 0.0.
 MOVE_ZSCORE_FLAT_SERIES = [["2026-07-01", 5.0], ["2026-07-02", 5.0],
                           ["2026-07-03", 5.0], ["2026-07-04", 5.0]]
 
-# Too short to estimate vol (one move, no prior) -> z=None.
+# Too short -> z = None.
 MOVE_ZSCORE_SHORT_SERIES = [["2026-07-01", 100.0], ["2026-07-02", 110.0]]
 
 
-# --- fred.py release-stats fixtures (news/sources/fred.py) ---
-# Hand-built monthly release series (first-of-month observations). Latest =
-# 2025-06-01 @ 318.0. Ground truth:
+# --- fred.py release-stats fixtures. Latest = 2025-06-01 @ 318.0. Expected:
 #   prior  = 2025-05-01 (315)  -> MoM +3 / +0.9524%
 #   yoy    = 2024-06-01 (309)  -> +9  / +2.9126%  (2025-06-01 minus 365d lands
 #                                                  on 2024-06-02, as-of -> 06-01)
@@ -325,12 +270,8 @@ EXPECTED_RELEASE_STATS = {
 }
 
 
-# --- cbank_rss.py fixtures -----------------------------------------------------
-# Hand-built RSS mirroring the real Fed + ECB feeds, with the two documented
-# quirks exercised: the Fed fixture is encoded utf-8-SIG (a real UTF-8 BOM,
-# which sets feedparser bozo=True), and the ECB fixture has one entry with NO
-# <description> (summary -> None) plus a +0200 offset that must convert to UTC.
-# HTML entities (&#39;) are included so entity-decoding is covered too.
+# --- cbank_rss.py fixtures: a Fed feed with a BOM; an ECB feed with a missing
+# description and a +0200 offset.
 
 _CBANK_FED_XML = """<?xml version="1.0" encoding="utf-8"?>
 <rss version="2.0"><channel>
@@ -354,7 +295,7 @@ _CBANK_FED_XML = """<?xml version="1.0" encoding="utf-8"?>
 </channel></rss>
 """
 
-# utf-8-sig prepends the real BOM -> mirrors the live Fed feed (bozo=True).
+# utf-8-sig adds the BOM the live Fed feed has.
 CBANK_FED_RSS = _CBANK_FED_XML.encode("utf-8-sig")
 
 CBANK_EXPECTED_FED = [

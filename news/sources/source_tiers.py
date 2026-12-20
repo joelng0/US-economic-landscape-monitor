@@ -1,16 +1,7 @@
-"""Source-credibility config: domain normalization + `source_tiers.yaml` loaders.
+"""Domain normalisation and loaders for source_tiers.yaml.
 
-A leaf, so consumers read the credibility config WITHOUT importing the BigQuery
-stack. A SECURITY constraint, not tidiness: importing `gdelt.py` pulls in
-google-cloud-bigquery and pandas and runs `load_dotenv` at module scope,
-re-exporting every secret into os.environ. `article.py` reaches the PAID stage-3
-process, so taking these helpers from `gdelt.py` would break both the
-import-surface guard and `client.py`'s credential separation in one line.
-
-STDLIB + yaml only. Keep it that way.
-
-`gdelt.py` and `processing/scoring.py` both import from here, so there is one
-definition of each helper and one notion of what a "domain" is.
+Stdlib + yaml only, for security: `article.py` runs in the paid process, and
+getting these from `gdelt.py` would load every secret into it.
 """
 
 from pathlib import Path
@@ -22,12 +13,8 @@ SOURCE_TIERS_PATH = PROJECT_ROOT / "news" / "config" / "source_tiers.yaml"
 
 
 def _normalize_domain(source: str | None) -> str:
-    """Lowercase a domain/SourceCommonName and strip a leading 'www.' prefix.
-
-    A literal-prefix strip, NOT `str.lstrip("www.")` -- lstrip removes any
-    leading run of the CHARACTERS {'w', '.'}, turning 'wallstreet.com' into
-    'allstreet.com'. Every consumer must reuse this so domain forms agree.
-    """
+    """Lowercase and strip a leading 'www.'. Not `str.lstrip("www.")`, which
+    strips characters: 'wallstreet.com' -> 'allstreet.com'."""
     if not source:
         return ""
     s = source.lower().strip()
@@ -37,16 +24,8 @@ def _normalize_domain(source: str | None) -> str:
 
 
 def domain_allowed(host: str | None, allowlist: set[str]) -> bool:
-    """True if `host` is an allowlisted domain OR a subdomain of one.
-
-    Exact membership is not enough: GDELT reports a SourceCommonName of
-    `cnn.com` while the url is `edition.cnn.com`, so an exact check refuses
-    articles that already passed the stage-2 credibility gate.
-
-    The LEADING DOT is what makes the suffix match safe -- `cnn.com.evil.com`
-    ends with `.evil.com`, not `.cnn.com`, and `evil-cnn.com` has no dot before
-    `cnn`. A bare `endswith(d)` would admit both.
-    """
+    """True if `host` is an allowlisted domain or a subdomain of one. Matching
+    on '.' + domain keeps out 'cnn.com.evil.com' and 'evil-cnn.com'."""
     h = _normalize_domain(host)
     if not h:
         return False
@@ -59,9 +38,7 @@ def _load_cfg(path: Path) -> dict:
 
 
 def load_source_allowlist(path: Path = SOURCE_TIERS_PATH) -> set[str]:
-    """Allowlist = union of domains across the tiers named in `allowlist_tiers`
-    (tier_low excluded), normalized via _normalize_domain.
-    """
+    """Domains in the tiers listed under `allowlist_tiers`."""
     cfg = _load_cfg(path)
     tiers = cfg.get("tiers", {})
     allowlist: set[str] = set()
@@ -72,9 +49,7 @@ def load_source_allowlist(path: Path = SOURCE_TIERS_PATH) -> set[str]:
 
 
 def load_source_weights(path: Path = SOURCE_TIERS_PATH) -> tuple[dict[str, float], float]:
-    """Domain -> tier credibility weight, for scoring.py's cluster triage.
-    Returns (weights, default_weight): every domain across ALL tiers mapped to
-    its tier's `weight`, plus the config's fallback for anything unlisted."""
+    """(domain -> credibility weight, default weight for unlisted domains)."""
     cfg = _load_cfg(path)
     weights: dict[str, float] = {}
     for tier in cfg.get("tiers", {}).values():
@@ -85,18 +60,15 @@ def load_source_weights(path: Path = SOURCE_TIERS_PATH) -> tuple[dict[str, float
 
 
 def load_primary_domains(path: Path = SOURCE_TIERS_PATH) -> set[str]:
-    """Normalized domains in `tier_primary` (central-bank/gov). scoring.py's
-    has_primary check needs the tier IDENTITY, which the numeric weight cannot
-    give -- tier_primary and tier_1 share a weight. Empty set if absent."""
+    """Domains in tier_primary. Needed separately because tier_primary and
+    tier_1 share a weight."""
     cfg = _load_cfg(path)
     primary = cfg.get("tiers", {}).get("tier_primary", {}).get("domains", [])
     return {_normalize_domain(d) for d in primary}
 
 
 def _run_selftest() -> bool:
-    """Offline. The two invariants here are both ones a plausible-looking wrong
-    answer would hide: a domain form that silently disagrees with every other
-    consumer's, and a suffix match that admits an attacker-controlled host."""
+    """Offline checks of domain normalisation and suffix matching."""
     passed = True
 
     def _check(ok: bool, label: str, detail: str = "") -> None:
@@ -104,8 +76,6 @@ def _run_selftest() -> bool:
         passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
-    # `str.lstrip("www.")` strips CHARACTERS, not the prefix. The classic case
-    # is the one that looks like it works everywhere else.
     for raw, want in (("www.cnn.com", "cnn.com"),
                       ("WWW.CNN.COM", "cnn.com"),
                       ("  Reuters.com ", "reuters.com"),
@@ -144,8 +114,6 @@ def _run_selftest() -> bool:
     _check(all(d == _normalize_domain(d) for d in weights),
            "every weighted domain is already in normalized form")
     _check(0.0 < default <= 1.0, f"default weight is a sane fraction", f"got {default}")
-    # tier_primary and tier_1 share a weight, which is exactly why scoring.py
-    # needs the tier IDENTITY rather than the number.
     _check(primary <= set(weights),
            "every primary domain also carries a weight")
 

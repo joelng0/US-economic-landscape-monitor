@@ -1,40 +1,19 @@
 """Build the weekly summary page from one interpretations file, its snapshot,
 the Record and Check A.
 
-THE PAGE LOADS NOTHING REMOTE (CLAUDE.md non-negotiable). Model text, article
-titles and urls all reach this page, and a remote image or link in it would
-fire when the HUMAN opens it -- the standard way injected content leaves an
-agent pipeline. So every stored string is escaped, cited urls are shown as
-text and never as links, and `assert_no_remote` runs over the finished page
-before it is written. It is an assertion, not a convention.
-
-FLAG, NEVER DROP. Quarantined reads, prompt flags and Check A findings are all
-shown beside the desk they belong to; the page never hides a read.
-
-EVERY PLAIN SENTENCE IS A DESK'S OWN. The page writes no claim of its own: the
-readable text is each desk's recorded `plain_summary`, and the page adds only
-fixed labels around it.
+The page loads nothing remote: a remote image or link carrying injected
+content would fire when a person opens it. Every string is escaped, urls are
+shown as text, and `assert_no_remote` checks the finished page. Flagged reads
+are shown, never hidden, and every plain sentence is a desk's own.
 
 HOW A PAGE IS BUILT (`build_page`)
-  1. Lookups from the snapshot: each measure's level, benchmark and change,
-     each published estimate, gauge and benchmark ref, keyed by the ref a
-     desk cites, plus each series' frequency and next release. A ref found
-     nowhere is shown as such, never dropped.
-  2. The Record (read-only): this edition's derived status per desk, the
-     previous read of each theme, and how long each call has held. A file not
-     yet ingested renders without them, and says so.
-  3. Three layers, each usable alone:
-       THIS WEEK  -- the synthesis desk's three-sentence summary, then one
-                     bullet per base desk: topic, state, and the desk's own
-                     one-line `plain_summary`.
-       WHY        -- what changed (split by the measured noise floor), how
-                     the pieces fit (derived desks + the full synthesis read),
-                     how long each call has held, desk detail collapsed.
-       CHECK THIS -- Check A in plain words, data freshness (period covered,
-                     published, next release), provenance.
-     Terms carry a hover definition (the `title` attribute, so nothing is
-     fetched) and link to a glossary at the foot, both read from
-     `news/config/glossary.yaml`.
+  1. Lookups from the snapshot for every ref a desk cites.
+  2. The Record (read-only): each desk's status, previous read and streak.
+  3. Three layers:
+       THIS WEEK   the synthesis summary, then one line per base desk.
+       WHY         what changed, how the pieces fit, desk detail.
+       CHECK THIS  Check A, data freshness, provenance.
+     Terms get hover definitions from news/config/glossary.yaml.
   4. `assert_no_remote` over the whole page.
 """
 
@@ -102,9 +81,8 @@ _CHECK_WORDS = {
 _MONTHS = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct",
            "Nov", "Dec")
 
-# An ALLOWLIST of tags and attributes, checked on the parsed page. A denylist
-# of fetching tags misses the next one; a regex over raw text also fires on
-# model text that was correctly escaped.
+# An allowlist (a denylist would miss the next fetching tag), checked on the
+# parsed page.
 _ALLOWED_TAGS = {"html", "head", "meta", "title", "style", "body", "main", "h1",
                  "h2", "h3", "div", "p", "span", "b", "a", "table", "tr", "th",
                  "td", "ul", "li", "code", "details", "summary", "br",
@@ -187,8 +165,7 @@ def _states(output: dict) -> dict:
 
 
 def period_label(date: str | None, freq: str | None) -> str:
-    """The PERIOD a dated observation covers. FRED dates a period by its first
-    day, so '2026-07-01' on a quarterly series is Q3 -- which a raw date hides."""
+    """The period an observation covers ('2026-07-01' quarterly -> Q3)."""
     try:
         y, m, d = int(date[:4]), int(date[5:7]), int(date[8:10])
     except (TypeError, ValueError):
@@ -213,9 +190,7 @@ def _days_between(a: str, b: str) -> float | None:
 # --- snapshot lookups -----------------------------------------------------------
 
 def _lookups(snapshot: dict) -> dict:
-    """Every ref a desk could have seen, by kind. Gauges are keyed by ticker
-    and by the de-careted form desks write (`^VIX` -> `VIX`); a benchmark is
-    keyed by its `benchmark_ref` and points at the level it benchmarks."""
+    """Every ref a desk could have cited, by kind (`^VIX` also as `VIX`)."""
     levels = {lv.get("measure"): lv for lv in snapshot.get("levels") or []
               if isinstance(lv, dict)}
     published = {p.get("id"): p for p in snapshot.get("published") or []
@@ -338,9 +313,8 @@ def _freshness_rows(units: dict, lk: dict) -> list[tuple]:
 # --- the Record ----------------------------------------------------------------
 
 def _record_view(conn, source_run: str) -> dict | None:
-    """This edition's reads (audit view, so quarantined reads are present and
-    marked) and each theme's previous read. None when the file is not
-    ingested."""
+    """This edition's reads (quarantined included) and each theme's previous
+    read; None if not ingested."""
     if conn is None:
         return None
     eds = query.editions(conn)
@@ -697,8 +671,7 @@ def build_page(interp: dict, snapshot: dict, conn: sqlite3.Connection | None,
                    f"{concept('Persistence', 'persistence')}: "
                    f"{e(words(o.get('persistence')))} · "
                    f"Status: {e(words(status_of(t)))}</p>")
-        # Pipeline flags fire on most desks every week, so they are counted in
-        # the footer; flags on the PROMPT discriminate, so they stay here.
+        # Pipeline flags are counted in the footer; prompt flags are shown here.
         flags = list(unit.get("prompt_flags") or [])
         flags += [f for f in computed.get("pipeline_flags") or [] if "flag" in str(f)]
         model_flags = list(o.get("flags") or [])

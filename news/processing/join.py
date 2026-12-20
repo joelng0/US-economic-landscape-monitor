@@ -1,13 +1,7 @@
-"""Combines the five retrieval legs into one point-in-time snapshot.
+"""Combines the five retrieval legs into one snapshot. No network calls.
 
-FRED data, market prices, GDELT news clustered per bucket, central-bank RSS and
-published third-party estimates. A pure combination layer — no network calls of
-its own, and the place `SNAPSHOT_VERSION` is stamped.
-
-FRED, market and published data stay in global sections; each bucket carries
-lightweight `data_refs`/`price_refs`/`published_refs` CROSS-REFERENCES into
-them, built from the `bucket`/`buckets` fields in config — never copies of the
-entries, so one measure has one home and one value.
+Data, price and published estimates stay in global sections; buckets hold
+references to them, never copies.
 """
 
 from datetime import datetime, timezone
@@ -17,10 +11,7 @@ from news.processing.dedup import EMBEDDING_MODEL_REVISION, leader_cluster_artic
 
 
 def _fred_data_refs(fred_snapshot: dict) -> dict[str, list[dict]]:
-    """bucket_name -> [{"group", "id"}] for FRED entries, from each entry's
-    optional `buckets` list (a series may inform several buckets -- parity with
-    market's `buckets`). Non-list top-level keys are skipped.
-    """
+    """bucket -> [{"group", "id"}] from each FRED entry's `buckets` list."""
     refs: dict[str, list[dict]] = {}
     for group, entries in fred_snapshot.items():
         if not isinstance(entries, list):
@@ -41,10 +32,7 @@ def _market_price_refs(market_snapshot: list[dict]) -> dict[str, list[str]]:
 
 
 def _published_refs(published: list[dict]) -> dict[str, list[str]]:
-    """bucket_name -> [source_id] for published estimates, from each source's
-    `buckets` list. The third routing function of this shape, deliberately not
-    generalised: the three legs key on different fields, so collapsing them
-    would need a parameterised accessor to save four lines."""
+    """bucket -> [source_id] from each published source's `buckets` list."""
     refs: dict[str, list[str]] = {}
     for entry in published:
         for bucket in entry.get("buckets", []):
@@ -53,10 +41,8 @@ def _published_refs(published: list[dict]) -> dict[str, list[str]]:
 
 
 def _cluster_bucket_articles(bucket_name: str, articles: list[dict]) -> list[dict]:
-    """Clusters one bucket's articles, wrapping each as {"size", "articles"}.
-    On clustering failure, falls back to one singleton per article rather than
-    dropping the bucket's news.
-    """
+    """One bucket's articles as [{"size", "articles"}]; on failure, one
+    cluster per article."""
     try:
         clusters = leader_cluster_articles(articles)
     except Exception as exc:  # noqa: BLE001 - one bucket's clustering must not sink the run
@@ -78,27 +64,13 @@ def build_snapshot(
     freshness_window_days: int | None = None,
     event_window_days: int | None = None,
 ) -> dict:
-    """Combines the already-fetched legs into one point-in-time snapshot.
-    Pure function -- all fetching happens in the caller (run_full_snapshot).
+    """Combine the already-fetched legs into one snapshot. A failed leg (None)
+    is treated as empty and noted in `errors`.
 
-    bucket_results: run_all_buckets() output {bucket: {..., articles}}.
-    fred_snapshot / market_snapshot: fetch_*_snapshot() output, or None if
-        that leg failed (recorded in `errors`) -- treated as empty, not fatal.
-    central_bank: fetch_cbank_updates() output -- tier-1 primary-source RSS
-        (Fed/ECB), ALWAYS included and exempt from bucket clustering/ranking.
-    errors: {"fred", "market", "gdelt", "central_bank"} -> message|None.
-
-    THREE WINDOWS, all recorded, all distinct. The single `days_back` they
-    replace answered all three at once, which is why a Tuesday print once read
-    stale on a Friday run (DEVLOG 2026-08-07):
-      news_window_days: how far back GDELT crawled. Governed by BigQuery cost.
-      freshness_window_days: is a print new since the last run. The run interval.
-      event_window_days: did this event happen near the move. Market mechanics.
-    Nothing derives one from another, and `days_back` is gone, not aliased.
-
-    Returns {snapshot_version, as_of, news_window_days, freshness_window_days,
-    event_window_days, data, price, buckets: {name: {..., clusters, data_refs,
-    price_refs}}, release_calendar, central_bank, errors}.
+    Three independent windows (DEVLOG 2026-08-07):
+      news_window_days: how far back GDELT crawled (BigQuery cost).
+      freshness_window_days: is a print new since the last run.
+      event_window_days: did an event happen near a price move.
     """
     fred_snapshot = fred_snapshot or {}
     market_snapshot = market_snapshot or []
@@ -123,8 +95,7 @@ def build_snapshot(
         }
 
     return {
-        # The contract stamp consumers check before reading anything else. Bump
-        # it in paths.py when this dict's shape changes.
+        # Bump in paths.py when this dict's shape changes.
         "snapshot_version": SNAPSHOT_VERSION,
         "as_of": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "news_window_days": news_window_days,
@@ -132,10 +103,6 @@ def build_snapshot(
         "event_window_days": event_window_days,
         "data": fred_snapshot,
         "price": market_snapshot,
-        # The fourth measured leg: somebody else's published estimate, consumed
-        # and attributed rather than re-fitted. A flat list mirroring `price`,
-        # each entry carrying its own `id`, so compute_derived can address it as
-        # just another group.
         "published": published,
         "buckets": buckets,
         "release_calendar": release_calendar or [],
@@ -145,9 +112,8 @@ def build_snapshot(
     }
 
 
-# The libraries whose behaviour shapes the EVIDENCE (clustering, NER, extraction,
-# the three data legs). Requirements pin them; the stamp records what actually
-# RAN, so a drifted environment is visible in the snapshot rather than inferred.
+# Packages that shape the evidence; their installed versions are stamped on
+# every snapshot.
 STACK_PACKAGES = (
     "sentence-transformers", "torch", "spacy", "en_core_web_trf", "trafilatura",
     "fredapi", "yfinance", "google-cloud-bigquery", "feedparser",
@@ -155,8 +121,7 @@ STACK_PACKAGES = (
 
 
 def _resolved_stack() -> dict:
-    """Installed versions plus the pinned embedding weights. A missing package
-    is recorded as None, never omitted -- an absent key reads as "not checked"."""
+    """Installed versions (None if missing) plus the pinned embedding weights."""
     import platform
     from importlib.metadata import PackageNotFoundError, version
 
@@ -171,10 +136,7 @@ def _resolved_stack() -> dict:
 
 
 def _run_selftest() -> bool:
-    """Offline self-test (python -m news.processing.join): builds a snapshot
-    from fixtures and checks cross-refs, cluster wrapping, error pass-through,
-    and as_of. Runs leader_cluster_articles() for real; no network.
-    """
+    """Offline: builds a snapshot from fixtures (real clustering, no network)."""
     from news.processing.fixtures import (
         JOIN_FAKE_BUCKET_RESULTS, JOIN_FAKE_FRED_SNAPSHOT, JOIN_FAKE_MARKET_SNAPSHOT,
     )
@@ -215,8 +177,7 @@ def _run_selftest() -> bool:
     _check(snapshot["buckets"]["inflation"]["data_refs"] == [{"group": "releases", "id": "CPIAUCSL"}],
            "inflation bucket's data_refs point at the bucket-tagged FRED entry",
            f"got {snapshot['buckets']['inflation']['data_refs']}")
-    # CPIAUCSL is tagged [inflation, monetary_policy] and DGS2 [monetary_policy]:
-    # the multi-bucket entry appears under BOTH its buckets (list-`buckets` parity).
+    # CPIAUCSL is in two buckets and must appear under both.
     _check(snapshot["buckets"]["monetary_policy"]["data_refs"]
            == [{"group": "releases", "id": "CPIAUCSL"}, {"group": "rates", "id": "DGS2"}],
            "monetary_policy bucket collects the multi-tagged CPI entry and the rates entry",
@@ -259,15 +220,10 @@ def _run_selftest() -> bool:
         as_of_ok = False
     _check(as_of_ok, "as_of is present and ISO-parseable", f"got {snapshot.get('as_of')!r}")
 
-    # A snapshot written without the stamp is unreadable downstream, so this is
-    # the cheapest place to catch its loss.
     _check(snapshot.get("snapshot_version") == SNAPSHOT_VERSION,
            "snapshot carries the current snapshot_version stamp",
            f"got {snapshot.get('snapshot_version')!r}, expected {SNAPSHOT_VERSION}")
 
-    # The resolved stack rides every snapshot: every evidence-shaping package is
-    # a key (None when absent, never dropped), and the embedding weights are the
-    # pinned revision rather than whatever the Hub resolves today.
     _stack = snapshot.get("stack") or {}
     _check(set((_stack.get("packages") or {})) == set(STACK_PACKAGES)
            and _stack.get("embedding_model_revision") == EMBEDDING_MODEL_REVISION
@@ -275,8 +231,7 @@ def _run_selftest() -> bool:
            "snapshot records the resolved stack: every evidence-shaping package "
            "and the pinned embedding revision", f"got {_stack!r}")
 
-    # All three windows recorded separately, and the collapsed key GONE. Keeping
-    # `days_back` around as an alias is how the coupling would quietly return.
+    # Three windows, and no `days_back` alias.
     _check(all(k in snapshot for k in
                ("news_window_days", "freshness_window_days", "event_window_days")),
            "snapshot records all THREE windows separately",

@@ -1,8 +1,6 @@
-"""The User-Agent header every outbound fetch sends.
-
-The contact address is personal, so it lives in `.env` as CONTACT_EMAIL, not in
-the code. `dotenv_values` reads the file WITHOUT exporting anything into
-os.environ, so no other secret in `.env` enters the process.
+"""The User-Agent header every outbound fetch sends. The contact address comes
+from .env (CONTACT_EMAIL); `dotenv_values` reads it without exporting any other
+secret into os.environ.
 """
 
 from pathlib import Path

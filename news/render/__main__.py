@@ -1,10 +1,7 @@
 """`python -m news.render [<run_*_interpretations.json>] [--out PATH] [--self-test]`
 
 Writes `run_<stamp>_summary.html` beside the interpretations file (newest by
-default) and prints its path. Free: reads files and the Record, calls no model.
-
-The Record is opened READ-ONLY. A view that could write would be one more
-caller to audit against the append-only rules, and `open_record` migrates.
+default). Free: calls no model. Opens the Record read-only.
 """
 
 import argparse
@@ -59,9 +56,8 @@ def render_file(interp_path: Path, out: Path | None = None,
 
 
 def _run_selftest() -> bool:
-    """Offline. Both halves of the safety rule are rejection paths, so each is
-    seen to reject: hostile model text must come out escaped, and a page that
-    does carry a fetching tag must be refused."""
+    """Offline: hostile text is escaped, and a page that would fetch anything is
+    refused."""
     from news.record import fixtures, store
     from news.record.ingest import ingest_file
 

@@ -1,14 +1,6 @@
-# PINNED EXACTLY, ON PURPOSE. This project's whole claim is that this week's
-# reading is comparable with last week's -- four version stamps, frozen theme
-# ids, benchmarks refreshed off-cadence so a benchmark cannot drift underneath a
-# level. All of that guards file SHAPES. Nothing guarded the code producing the
-# VALUES: a `pip install -U` moves the embeddings, hence the clustering, hence
-# which headlines reach which desk, hence the read -- with every version stamp
-# still reading "current". Pinning does not change behaviour, it FREEZES it.
-#
-# Versions are the ones the 2026-09-07 verified runs were produced with. To move
-# one, move it deliberately and re-measure; see DEVLOG 2026-09-24.
-# Not yet done (tier D): recording the resolved stack into the snapshot itself.
+# Pinned exactly: an upgrade can change the embeddings, and so the clustering
+# and the weekly read, without any error. Move a pin deliberately and re-measure
+# (DEVLOG 2026-09-24).
 
 # Core data stack
 pandas==3.0.3
@@ -27,72 +19,38 @@ python-dotenv==1.2.2
 pydantic==2.13.4
 PyYAML==6.0.3
 
-# Macro / market data sources
+# Macro / market data
 fredapi==0.5.2
 yfinance==1.4.1
 
-# The Record uses STDLIB sqlite3 -- `sqlite-utils` is superseded and
-# deliberately NOT installed. A durable store anything may read must not
-# convert a stdlib leaf into a dependency. See news/record/__init__.py.
-# sqlite-utils
-
-# Dashboard (optional but useful early)
+# Dashboard
 streamlit==1.58.0
 
-# LLM layer / agent framework (news/interpreters/, stage 3) --
-# model-agnostic; providers pulled in as extras. Anthropic = research/loop tier
-# (Claude Haiku), openai extra drives DeepSeek's OpenAI-compatible endpoint =
-# judgment tier. Install: pip install "pydantic-ai-slim[anthropic,openai]"
+# LLM agents: Claude (research) and DeepSeek via its OpenAI-compatible API (judgment)
 pydantic-ai-slim[anthropic,openai]==2.15.0
 
-# Superseded for stage 3 (see DEVLOG 2026-07-22): google-adk was the original
-# orchestration pick but Pydantic AI carries the interpret stage with less lock-in; the
-# custom credibility/date-bounded web tool (increment #2) also rules out
-# google-genai's black-box native grounding. Kept commented, not a dependency.
-# google-genai
-# google-adk
-
-# Optional: better web/news ingestion for agent tools
+# Web and feed parsing
 beautifulsoup4==4.15.0
 lxml==6.1.1
 feedparser==6.0.12
 
-# Full-text article extraction (news/sources/article.py, phase 2a). Heuristic
-# extractors beat neural ones on this task (Bevendorff et al., SIGIR 2023), and a
-# measurement over 105 real snapshot urls put trafilatura alone at 76.2% -- above
-# the threshold for adding a fallback, so newspaper4k/readability are NOT
-# dependencies. See DEVLOG 2026-07-31.
+# Article text extraction
 trafilatura==2.1.0
 
-# NLP / text similarity (news/processing/dedup.py — near-duplicate article
-# clustering via sentence embeddings; scikit-learn above provides DBSCAN).
-# The library pin is only half the story: the WEIGHTS resolve by name from the
-# Hub and are versioned there, so `dedup.EMBEDDING_MODEL_REVISION` pins the
-# commit. DEFAULT_EPS and the threshold sweep are calibrated against exactly
-# those weights.
+# Story clustering. The model weights are pinned separately, in
+# dedup.EMBEDDING_MODEL_REVISION.
 sentence-transformers==5.6.0
 torch==2.12.1
 transformers==4.49.0
 huggingface-hub==0.36.2
 
-# NLP / named entity recognition (news/processing/dedup.py — generalizes
-# the entity-mismatch gate beyond a hand-maintained institution list to
-# companies/countries/people).
-#
-# THE MODEL IS A DEPENDENCY, NOT A SETUP STEP. It used to be a prose instruction
-# to run `python -m spacy download en_core_web_trf`, which resolves to whatever
-# is current -- so the NER stage was unpinned even while spacy itself was not.
-# spaCy models are not plain PyPI packages, so the pin is the release wheel URL
-# with its own sha256. ~478MB.
+# Named entity recognition. The model is pinned by wheel URL and hash (~478 MB).
 spacy[transformers]==3.8.14
 en_core_web_trf @ https://github.com/explosion/spacy-models/releases/download/en_core_web_trf-3.8.0/en_core_web_trf-3.8.0-py3-none-any.whl#sha256=272a31e9d8530d1e075351d30a462d7e80e31da23574f1b274e200f3fff35bf5
 
-# Optional async tooling (only if needed later)
+# Async HTTP
 httpx==0.28.1
 aiohttp==3.14.1
 
-# GDELT retrieval via BigQuery (2026-07-13 pivot, see CLAUDE.md) --
-# requires separate one-time setup: gcloud CLI installed, then
-# `gcloud auth application-default login` for Application Default
-# Credentials. No API key/service-account file needed for local use.
+# GDELT via BigQuery; authenticate once with `gcloud auth application-default login`
 google-cloud-bigquery==3.42.2

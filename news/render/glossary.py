@@ -1,18 +1,8 @@
-"""The reader's glossary: what each measure is, what it is compared with, how to
-read it, and what each desk's answer words mean.
+"""The reader's glossary (news/config/glossary.yaml).
 
-THREE SOURCES, each owning one field, so a re-fetch never touches reviewed text:
-  * `what`          -- the first sentences of FRED's own series notes, fetched
-                       with `--fetch` and cleaned (codes, formulas, urls cut).
-                       Official text; we do not write it.
-  * `compared_with` -- generated from `benchmarks.yaml` / `derived_measures.yaml`,
-                       so the glossary can never disagree with the benchmark the
-                       desk was actually shown.
-  * `how_to_read`, `states`, `concepts` -- hand-written plain language, reviewed
-                       by a person. `--fetch` fills only missing machine fields.
-
-The page reads `news/config/glossary.yaml` and never fetches; a missing file
-renders with no definitions rather than failing.
+  * `what`: from FRED's series notes, via `--fetch`.
+  * `compared_with`: generated from the benchmark configs.
+  * `how_to_read`, `states`, `concepts`: hand-written; `--fetch` never touches them.
 
 CLI: python -m news.render.glossary [--fetch] [--self-test]
 """
@@ -44,9 +34,8 @@ def load_glossary(path: Path = GLOSSARY_PATH) -> dict:
 
 
 def clean_fred_note(text: str | None) -> str:
-    """The first one or two plain sentences of a FRED note. Sentences carrying
-    a url, an account or source code, a formula or a copyright line are cut;
-    what survives is capped, at a sentence boundary where possible."""
+    """The first one or two plain sentences of a FRED note, without urls, codes,
+    formulas or copyright lines."""
     text = re.sub(r"\s+", " ", text or "").strip()
     text = re.sub(r"^BEA Account Code:\s*\S+\s*", "", text, flags=re.I)
     sentences = re.split(r"(?<=[.!?])\s+(?=[A-Z(])", text)
@@ -117,13 +106,12 @@ def _measure_index() -> dict:
 
 
 def build(fetch: bool = False, path: Path = GLOSSARY_PATH) -> dict:
-    """Fill MACHINE fields (`label`, `what`, `compared_with`) for every measure,
-    keeping every hand-written field untouched."""
+    """Fill the machine fields for every measure; hand-written fields are kept."""
     glossary = load_glossary(path)
     measures = glossary.setdefault("measures", {})
     client = None
     if fetch:
-        # Imported here: only the fetch path needs a FRED key; the page never does.
+        # Only --fetch needs the FRED key.
         from news.sources.fred import _get_client
         client = _get_client()
     for mid, info in _measure_index().items():

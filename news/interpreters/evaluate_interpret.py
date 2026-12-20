@@ -64,84 +64,57 @@ from news.interpreters.paths import (
 )
 from news.interpreters.schema import NUMERIC_ROLES, schema_for
 
-# The fields that assert a DIRECTION, and so are claims that something moved.
-# Keyed on the SHARED schema, never per unit: a hand-maintained per-unit list
-# means a new unit silently gets no staleness check at all.
+# Fields that assert a direction (shared schema, not per unit).
 DIRECTIONAL_FIELDS = ("growth_impulse", "inflation_impulse")
 DIRECTIONAL_VALUES = {"positive", "negative"}   # `steady` asserts no movement
 
-# Derived from the schema so the two cannot drift. Compared as VALUES because
-# what arrives here is JSON -- every role is a plain string by the time a check
-# sees it -- and so this module does not rely on `EvidenceRole` keeping `str`'s
-# `__hash__`, which is a property of how the enum is declared.
+# As plain strings, since checks read JSON.
 _NUMERIC_ROLE_VALUES = frozenset(r.value for r in NUMERIC_ROLES)
 
-# `importance: high` is only checkable against what the same output reported
-# about its constituents. These are the values that mean "no support here".
+# Constituent values that give `importance: high` no support.
 WEAK_BREADTH = {"narrow", "cant_tell"}
 WEAK_PERSISTENCE = {"one_off", "too_early"}
 FAR_FROM_BENCHMARK = {"far_below", "far_above"}
 
-# Numbers appearing in prose for reasons other than quoting a measure: years,
-# small counts, round figures. Without this the report floods and the check gets
-# ignored, which is worse than not having it.
-#
-# The left-boundary lookbehind is load-bearing: a bare `-?` takes the hyphen in
-# `pre-2025` as a minus, and the year filter below only matches POSITIVE years,
-# so the token then scores as a quoted measure. Same for the range `0.8-1.3pp`
-# and for `+/-122k`, where the hyphen is half a plus-or-minus sign.
+# The lookbehind stops `pre-2025`, `0.8-1.3` and `+/-122` reading as negatives.
 _NUMBER_RE = re.compile(r"(?<![\w./])-?\d+(?:,\d{3})*(?:\.\d+)?")
-# `sanitize.fence`'s nonce shape: the one id-like token a desk sees that is not
-# evidence. Diagnoses the hard fail; never excuses it.
+# sanitize.fence's nonce shape: explains a hard fail, never excuses it.
 _FENCE_NONCE = re.compile(r"[0-9a-f]{8}")
-_IGNORE_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 100.0}
+_IGNORE_NUMBERS = {0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 10.0, 100.0}  # small/round
 _YEAR_RANGE = range(1900, 2200)
-# Three ways a numeral is NOT a quoted quantity, each decided by how it is
-# written rather than by its value -- so the seeded escape rate, which probes
-# bare numbers, cannot move. "Aug 22" and "30Y" stay visible on purpose.
+# Numerals that are not quantities, judged by how they are written.
 _ISO_DATE_RE = re.compile(r"\b(\d{4})-\d{2}(?:-\d{2})?\b")
 _HORIZON_RE = re.compile(
     r"^(?:-|\s)(?:day|week|month|quarter|year)s?\b", re.IGNORECASE)
-# A suffix states the scale, so "200k" is 200,000. A bare `m` is excluded:
-# `m/m` is far commoner in a read than millions.
+# Scale suffixes ("200k"). Bare `m` excluded: it is usually `m/m`.
 _SUFFIX_RE = re.compile(
     r"^\s?(k|thousand|bn|billion|tn|trillion|million)\b", re.IGNORECASE)
 _SUFFIX_SCALE = {"k": 1e3, "thousand": 1e3, "million": 1e6, "bn": 1e9,
                  "billion": 1e9, "tn": 1e12, "trillion": 1e12}
 
-# A harvested number is a QUANTITY, not a float: its unit says how it may be
-# written and what it may be subtracted from. `benchmarks.yaml` already carries
-# the unit on every measure and it reaches here on each level entry.
+# Unit -> family: decides how a number may be written and what it may be
+# subtracted from.
 _FAMILY = {
     "pct": "rate", "pct_yoy": "rate", "pct_mom": "rate", "pct_qoq_saar": "rate",
     "pct_quantity": "rate", "pp": "rate", "bp": "rate", "net_share": "rate",
     "diffusion": "rate", "count_k": "count", "index": "index",
     "index_sd": "index_sd", "net_balance": "net_balance", "pct_rank": "pct_rank",
-    # `ratio` is its OWN family -- vacancies-per-unemployed is dimensionless and
-    # must not be differenced against a rate -- but it still renders as a percent,
-    # since `TARIFF_RATE` at 0.08 is legitimately written "8%".
+    # Its own family, but may be written as a percent (0.08 -> "8%").
     "ratio": "ratio",
     "money_mn": "money",
 }
-# How else a family's stored quantity is legitimately WRITTEN, as multipliers on
-# the base scale: percent is spoken in basis points, thousands in units, millions
-# in billions. Money is the one family that scales DOWN.
+# Other legitimate written scales per family (pct -> bp, k -> units, mn -> bn).
 _SCALES = {
     "rate": (1.0, 100.0), "ratio": (1.0, 100.0),
     "count": (1.0, 1000.0), "money": (1.0, 0.001),
 }
-# Units not stored in the family's base scale. `bp` is stored in basis points
-# while every other rate is stored in percent, so it converts before comparison.
 _TO_BASE = {"bp": 0.01}
-# The unit a family's base scale is expressed in, so a computed DIFFERENCE can be
-# re-rendered the same way a stored value is. Families absent here render only as
-# themselves.
+# Base unit per family, so a computed difference renders like a stored value.
 _BASE_UNIT = {"rate": "pct", "count": "count_k", "ratio": "ratio",
               "money": "money_mn"}
 
-# Forward-looking phrasing that must not leak into a READ. Narrow to unambiguous
-# prediction constructs: bare "expected" is skipped, since "rose less than
-# expected" reads a print. Low recall on paraphrase -- zero hits proves nothing.
+# Unambiguous prediction phrasing only (bare "expected" reads a print). Low
+# recall: zero hits proves nothing.
 FORECAST_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in (
@@ -159,16 +132,12 @@ FORECAST_PATTERNS = [
         r"\bshould (rise|fall|continue|remain|weaken|strengthen)\b",
     )
 ]
-# A forecast OWNED by someone else is attribution, which the read rules require
-# ("the Cleveland model's ... its forecast, not our call"). Matched against the
-# text ending at the hit, so only the word it qualifies is exempted.
+# "its forecast" / "the model's forecast" is attribution, not forecasting.
 _ATTRIBUTED_FORECAST = re.compile(
     r"(\b(its|their)\s+(own\s+)?|\bmodel(?:'s)?\s+|\b\w+'s\s+(own\s+)?)forecasts?$",
     re.IGNORECASE)
 
-# Certainty language that overclaims what a TITLE-only citation can support.
-# Gated by corroboration in check_verification_overclaim -- these words alone
-# don't flag anything.
+# Certainty words; flagged only on thin, title-only citations.
 VERIFICATION_OVERCLAIM_PATTERNS = [
     re.compile(p, re.IGNORECASE)
     for p in (
@@ -183,28 +152,19 @@ VERIFICATION_OVERCLAIM_PATTERNS = [
     )
 ]
 
-# n_credible_sources at or below this counts as thinly-sourced -- a citation
-# this weakly corroborated shouldn't be described with certainty language.
+# n_credible_sources at or below this is thinly sourced.
 LOW_CORROBORATION_THRESHOLD = 1
 
-# Must match prompt.py's MAX_CLUSTERS / MAX_TITLES_PER_CLUSTER. Duplicated, not
-# imported: importing prompt.py would pull the pydantic-ai chain (and client.py,
-# which reads API keys) into this zero-token deterministic checker. The self-test
-# asserts the two stay in step.
+# Copies of prompt.py's caps (importing it would load pydantic-ai and the key
+# reader). The self-test asserts they match.
 _MAX_CLUSTERS = 8
 _MAX_TITLES_PER_CLUSTER = 3
-# Same rule: prompt.py's central-bank selection decides which items get a `cb`
-# id, and therefore what a desk could legitimately cite.
 _MAX_CBANK_ITEMS = 6
 _MAX_CBANK_PER_BANK = 3
 
 
 def _select_cbank(items: list) -> list:
-    """Mirror of `prompt._select_cbank` -- newest-first per bank, round-robin.
-
-    It is the SELECTION and not just the cap that has to match: an id the render
-    never emitted must not resolve, or the check stops distinguishing a real
-    citation from an invented one."""
+    """Mirror of `prompt._select_cbank`: the ids must match what was rendered."""
     by_bank: dict[str, list] = {}
     for item in items or []:
         by_bank.setdefault(str(item.get("bank") or "?"), []).append(item)
@@ -224,33 +184,20 @@ def _select_cbank(items: list) -> list:
 
 
 def _finding(check: str, code: str, severity: str, message: str, **extra) -> dict:
-    """One check result in the shared shape. `severity` is 'hard' (an objective
-    defect) or 'review' (a heuristic proxy -- surfaced, never auto-failed)."""
+    """One finding; severity is 'hard' or 'review'."""
     return {"check": check, "code": code, "severity": severity, "message": message, **extra}
 
 
 class RefNamespace(NamedTuple):
-    """Everything an evidence_basis entry may legitimately cite for one bucket.
+    """Everything one unit may legitimately cite.
 
-    refs        -- exact NUMERIC ids (levels / fresh_prints / published /
-                   gauge tickers)
-    article_ids -- positional TEXT handles prompt.py renders: article ids
-                   ('3.2') and central-bank ids ('cb1'); raw urls are never
-                   shown to the model. DELIBERATELY separate from
-                   `refs`, because such a handle resolves to TEXT and
-                   `_resolve_ref`'s numeric/text axis drives the
-                   verification-overclaim exemption. Folding them in would exempt
-                   exactly the citations most likely to be overclaimed.
-    urls        -- cluster + central-bank URLs. Still accepted: a cited url is
-                   either a central-bank item (whose url IS rendered) or a
-                   leftover from an old run file.
-    aliases     -- gauge de-caret ticker + label short name ('^VIX' -> 'VIX'),
-                   since _global_block shows a rendered label, not a raw ticker
-    titles      -- central-bank titles, matched by substring containment (they
-                   carry spaces and punctuation, so token-prefix will not fit)
-    theme_reads -- PARENT THEME ids a reads-tier desk was shown; empty for a base
-                   theme. Kept out of `article_ids` though both are TEXT: that
-                   set is POSITIONAL handles, and a theme id is stable.
+    refs        -- NUMERIC ids (levels, fresh prints, published, gauges)
+    article_ids -- positional TEXT handles ('3.2', 'cb1'); kept apart from
+                   `refs` so the overclaim check still applies to them
+    urls        -- cluster and central-bank urls
+    aliases     -- gauge short names ('^VIX' -> 'VIX') and attributions
+    titles      -- central-bank titles, matched by substring
+    theme_reads -- parent theme ids (derived/synthesis tiers only)
     """
 
     refs: set
@@ -262,10 +209,8 @@ class RefNamespace(NamedTuple):
 
 
 def _extract_global_context(snapshot: dict) -> dict:
-    """The untagged whole-market gauges + central-bank list every desk sees.
-    Reimplemented here (not imported from interpret.py) so this deterministic
-    checker stays free of the pydantic-ai import chain. The self-test asserts
-    the two implementations agree, so the duplication can't silently drift."""
+    """Copy of interpret._extract_global_context (kept free of pydantic-ai);
+    the self-test asserts they agree."""
     gauges = []
     for e in snapshot.get("price", []):
         if not e.get("buckets"):
@@ -286,29 +231,22 @@ def _extract_global_context(snapshot: dict) -> dict:
 
 
 def _bucket_ref_namespace(bucket: dict, global_context: dict) -> RefNamespace:
-    """Build the citable namespace for one bucket. Mirrors what prompt.py
-    actually serializes into the model's context."""
+    """The citable namespace for one unit, mirroring what prompt.py renders."""
     evidence = bucket.get("evidence") or {}
     refs = set()
     aliases_from_published: set[str] = set()
     for fp in evidence.get("fresh_prints") or []:
         if fp.get("ref"):
             refs.add(fp["ref"])
-    # LEVELS ARE CITABLE, and are the main way a measure id enters at all: a
-    # DERIVED measure has no fresh print -- it is computed, not fetched -- so
-    # without this it would render as primary evidence and score unresolvable.
+    # Levels (derived measures have no fresh print, so they enter only here).
     for lv in evidence.get("levels") or []:
         if lv.get("measure"):
             refs.add(lv["measure"])
-        # The BENCHMARK behind a level is rendered as `Source (REF)`, so a desk
-        # citing it cites something it was shown. It carries no axis, so it
-        # cannot ground an impulse alone. See DEVLOG 2026-11-23.
+        # The benchmark ref is rendered too (no axis, so it grounds no impulse).
         bref = (lv.get("position_detail") or {}).get("benchmark_ref")
         if bref:
             refs.add(bref)
-    # Published estimates likewise: `_published_block` renders them, so they must
-    # be in the namespace. Cited by source id, with the attribution as an alias --
-    # the prompt shows it, so it is what a model is likeliest to echo.
+    # Published estimates: the id, with the attribution as an alias.
     for pe in evidence.get("published") or []:
         if pe.get("id"):
             refs.add(pe["id"])
@@ -326,17 +264,13 @@ def _bucket_ref_namespace(bucket: dict, global_context: dict) -> RefNamespace:
     aliases |= aliases_from_published
     aliases.discard("")
 
-    # Article IDS are the citable handle: prompt.py renders `[3.2]` and hides the
-    # url. Built with the SAME caps prompt.py uses, duplicated rather than
-    # imported to keep this checker free of the pydantic-ai chain.
+    # Article ids, with prompt.py's caps.
     article_ids = set()
     for i, c in enumerate((bucket.get("clusters") or [])[:_MAX_CLUSTERS], 1):
         for j, _a in enumerate((c.get("articles") or [])[:_MAX_TITLES_PER_CLUSTER], 1):
             article_ids.add(f"{i}.{j}")
 
-    # These ride in `article_ids` because they resolve to TEXT -- the distinction
-    # that set draws -- not because they are articles. Only the items prompt.py
-    # SELECTS get an id, so the balance is mirrored above.
+    # Central-bank ids resolve to text, so they join `article_ids`.
     for n in range(1, len(_select_cbank((global_context or {}).get("central_bank", []))) + 1):
         article_ids.add(f"cb{n}")
 
@@ -350,43 +284,31 @@ def _bucket_ref_namespace(bucket: dict, global_context: dict) -> RefNamespace:
             urls.add(item["url"])
         if item.get("title"):
             titles.add(item["title"])
-    # Set by `_inherit_from_reads` for the derived/synthesis tiers only.
     theme_reads = set(evidence.get("theme_reads") or ())
     return RefNamespace(refs, urls, aliases, titles, article_ids, theme_reads)
 
 
 def _token_prefix(r: str, k: str) -> bool:
-    """r begins with k at a token boundary: 'DGS2 (...)' matches 'DGS2', but
-    'DGS20' does not match 'DGS2'."""
+    """'DGS2 (...)' starts with 'DGS2'; 'DGS20' does not."""
     return bool(k) and r.startswith(k) and (len(r) == len(k) or not r[len(k)].isalnum())
 
 
 def _resolve_ref(ref: str, ns: RefNamespace) -> tuple[str, str]:
-    """Resolve one cited ref on both axes at once:
+    """Resolve one cited ref -> (match, kind).
 
-      match -- 'clean'      exactly a known id/URL (machine-checkable provenance)
-               'malformed'  a known id/alias/title is there but decorated or
-                            re-wrapped ('DGS2 (z=+0.60)') -- real, badly formatted
-               'unresolved' nothing in the bucket grounds it
-      kind  -- 'numeric'    an evidence z-score / gauge value: a computed fact
-               'text'       a headline or central-bank TITLE (the model never saw
-                            the body), or unresolved -- ungrounded either way
+      match -- 'clean' | 'malformed' (real but decorated) | 'unresolved'
+      kind  -- 'numeric' (a measure or gauge) | 'text' (headline, title, read)
     """
     r = (ref or "").strip()
     if not r:
         return "unresolved", "text"
-    # `_clusters_block` asks for "[id]", so unwrap before resolving -- otherwise
-    # obeying the prompt scores worse than ignoring it. See DEVLOG 2026-08-02.
+    # The prompt asks for "[id]", so unwrap it.
     if len(r) > 2 and r.startswith("[") and r.endswith("]"):
         r = r[1:-1].strip()
     if r in ns.refs:
         return "clean", "numeric"
-    # Article ids resolve to TEXT -- a headline, possibly a fetched body, never a
-    # computed number. The text axis is what keeps the overclaim check on them.
     if r in ns.article_ids:
         return "clean", "text"
-    # A parent's CONCLUSION. Text, which keeps `check_verification_overclaim`
-    # live on it and stops it grounding an impulse.
     if r in ns.theme_reads:
         return "clean", "text"
     if r in ns.urls:
@@ -401,13 +323,8 @@ def _resolve_ref(ref: str, ns: RefNamespace) -> tuple[str, str]:
 
 
 def check_faithfulness(output: dict, ns: RefNamespace, tools_used: list) -> tuple[list, dict]:
-    """One finding per problematic citation (per-instance, so five hallucinated
-    refs count as five). An unresolved ref is HARD only when no tool fired --
-    with a tool in play it may legitimately come from a tool result.
-
-    Also checks that `upstream_read` and a parent-theme ref travel TOGETHER:
-    mislabelling a parent's conclusion as a `level` would let "growth said so"
-    satisfy the rule that an impulse is read off a measure.
+    """One finding per bad citation. Unresolved is HARD only when no tool fired.
+    Also checks that `upstream_read` and a parent-theme ref travel together.
     """
     evidence = output.get("evidence") or []
     findings = []
@@ -448,8 +365,7 @@ def check_faithfulness(output: dict, ns: RefNamespace, tools_used: list) -> tupl
 
 
 def _first_pattern_match(text: str, patterns: list) -> str | None:
-    """The first pattern matching `text`, or None. Shared by every keyword-scan
-    check, so "first match wins" is decided in one place."""
+    """The first pattern matching `text`, or None."""
     for pat in patterns:
         m = pat.search(text)
         if m:
@@ -458,8 +374,7 @@ def _first_pattern_match(text: str, patterns: list) -> str | None:
 
 
 def _first_forecast_match(text: str) -> str | None:
-    """The first forward-looking hit that is not an attributed forecast. Every
-    hit is tried, so an exempt "its forecast" cannot hide a "will" after it."""
+    """The first forward-looking hit that is not an attributed forecast."""
     for pat in FORECAST_PATTERNS:
         for m in pat.finditer(text):
             if not _ATTRIBUTED_FORECAST.search(text[:m.end()]):
@@ -469,13 +384,9 @@ def _first_forecast_match(text: str) -> str | None:
 
 def check_discipline(output: dict, bucket_name: str,
                      kind: str = "bucket") -> tuple[list, dict]:
-    """Schema drift + bucket-label check (hard), plus a forecast-language scan
-    over top-level string fields AND evidence_basis role text (review).
-
-    `kind` must match the namespace the unit came from. A theme validated as a
-    bucket gets the bare base, where pydantic DROPS `state` and `extra_states`
-    as extras -- so the two things the per-theme schemas exist to enforce, and
-    the per-class `ABSTAINABLE` override, go unchecked here.
+    """Schema and unit-label checks (hard) plus a forecast-language scan of
+    the string fields (review). `kind="theme"` is needed for a theme, or its
+    `state` fields are dropped unchecked.
     """
     findings = []
     try:
@@ -494,16 +405,11 @@ def check_discipline(output: dict, bucket_name: str,
             findings.append(_finding("discipline", "forecast_language", "review",
                                      f"{field} ~ {match!r}"))
 
-    # No scan over evidence roles: `role` is a closed enum, so free text cannot
-    # appear there. The prose it used to leak into is covered by the loop above.
     return findings, {}
 
 
 def _url_corroboration(bucket: dict) -> dict:
-    """url -> that cluster's n_credible_sources (distinct-domain corroboration).
-    Corroboration is a property of the STORY, so every article in a cluster
-    inherits the cluster's count. (Same caveat as scoring.py: syndication can
-    inflate this -- a proxy, not proof.)"""
+    """url -> its cluster's n_credible_sources (a proxy for corroboration)."""
     out = {}
     for c in bucket.get("clusters") or []:
         n = (c.get("signals") or {}).get("n_credible_sources", 0)
@@ -514,8 +420,7 @@ def _url_corroboration(bucket: dict) -> dict:
 
 
 def _corroboration_for(ref: str, url_corroboration: dict) -> int:
-    """Exact lookup, falling back to substring (the ref may be decorated, e.g.
-    a URL with a trailing note). 0 when nothing matches."""
+    """Exact lookup, then substring; 0 when nothing matches."""
     n = url_corroboration.get(ref, 0)
     if n:
         return n
@@ -527,19 +432,14 @@ def _corroboration_for(ref: str, url_corroboration: dict) -> int:
 
 def check_verification_overclaim(output: dict, ns: RefNamespace,
                                  url_corroboration: dict) -> tuple[list, dict]:
-    """Flag certainty language in the PROSE when the read rests on citations that
-    are title-only AND thinly-sourced. Review-level: a keyword match is a proxy.
-
-    `role` is a closed enum, so overclaiming can only surface in `read` or
-    `importance_rationale`, and the check scans there. The cost is precision: a
-    phrase in prose cannot be tied to one citation, so the finding names the
-    weakest one instead."""
+    """Certainty words in the prose while the read rests on title-only, thinly
+    sourced citations (review). Names the weakest citation."""
     findings = []
     weak = []
     for ev in output.get("evidence") or []:
         ref = ((ev or {}).get("ref") or "").strip()
         if not ref or _resolve_ref(ref, ns)[1] == "numeric":
-            continue  # a computed number genuinely can be confirmed
+            continue  # a number can genuinely be confirmed
         corroboration = _corroboration_for(ref, url_corroboration)
         if corroboration <= LOW_CORROBORATION_THRESHOLD:
             weak.append((ref, corroboration))
@@ -559,13 +459,8 @@ def check_verification_overclaim(output: dict, ns: RefNamespace,
 
 
 def check_importance_support(output: dict, bucket: dict) -> tuple[list, dict]:
-    """Is `importance: high` consistent with what the same output reported?
-
-    REVIEW, never hard, and that is the design. Importance is the model's call
-    because level, persistence and breadth are its INGREDIENTS, not its formula,
-    and it may be seeing something no measure has registered yet -- which this
-    product promises to surface. The check asks only whether the grounds are
-    visible."""
+    """`importance: high` with no visible support (review only: importance is
+    the model's call, so only its grounds are checked)."""
     if output.get("importance") != "high":
         return [], {}
     breadth = output.get("measure_breadth")
@@ -587,18 +482,9 @@ def check_importance_support(output: dict, bucket: dict) -> tuple[list, dict]:
 
 
 def check_news_only_read(output: dict, ns: RefNamespace, bucket: dict) -> tuple[list, dict]:
-    """A read resting on text while the desk's own measures went uncited.
-
-    Not a defect on its own -- a week's story can genuinely be in the news -- but
-    it is the shape a memorised prior takes when the numbers said nothing.
-    Derived from `_resolve_ref`'s numeric/text axis, so it needs no schema field.
-
-    Availability is the theme's LEVELS, not `ns.refs`: gauges are global context
-    shown to every desk and are nobody's own measures. An UNRESOLVED ref is
-    excluded -- it lands on the text axis, so counting it would re-report
-    `hallucinated_citation` in a second voice. A PARENT THEME READ is excluded
-    for a different reason: it is on the text axis by design, and a reads-tier
-    desk citing only its parents is doing exactly what it was built to do."""
+    """Every citation is text while the desk's own levels went uncited: the
+    shape a memorised prior takes. Unresolved refs and parent reads are
+    excluded."""
     levels = [lv.get("measure") for lv in (bucket.get("evidence") or {}).get("levels") or []
               if lv.get("measure")]
     if not levels:
@@ -618,30 +504,12 @@ def check_news_only_read(output: dict, ns: RefNamespace, bucket: dict) -> tuple[
 
 
 def check_impulse_axis(output: dict, bucket: dict) -> tuple[list, dict]:
-    """An impulse must CITE a measure of that axis.
+    """A directional impulse must cite at least one measure on that axis.
 
-    The schema already refuses an impulse with no numeric citation; this is the
-    other half. A tariff rate is a number, so "tariffs are inflationary" is still
-    remembered theory when the tariff rate is all that is cited. Measures tagged
-    `neither` ground nothing: reading growth off a credit spread is transmission
-    logic, and that belongs in `read`.
-
-    WHAT THIS DOES NOT GUARANTEE, stated plainly because the wording here used
-    to claim more. This is a SET-MEMBERSHIP TEST: one on-axis citation satisfies
-    it, and it never reads the cited measure's value, change or direction. So it
-    guarantees the number cited is OF THE RIGHT KIND -- never that the number
-    SUPPORTS the claim. `trade_restriction` emitted `growth_impulse: negative`
-    citing goods imports at +13.7% year over year, pointing the other way, and
-    this check passed it; the synthesis then set growth to `cant_tell` on that
-    impulse.
-
-    A support check is not cheaply possible and is deliberately not attempted.
-    It would have to know which DIRECTION each measure runs -- rising UNRATE is a
-    negative growth impulse, rising PAYEMS a positive one -- and nothing in
-    config carries that mapping. Adding one is forbidden: `a direction:
-    {higher: tighter} field is the deleted invert flag wearing a new name`
-    (`.claude/rules/economist-data.md`). This is a STATED LIMIT, not an
-    oversight; see DEVLOG."""
+    A TYPE check, not a support check: it never reads the cited value or its
+    direction, so a number pointing the other way still passes. A support check
+    would need a per-measure direction flag, which is forbidden. See DEVLOG
+    2026-09-26."""
     levels = (bucket.get("evidence") or {}).get("levels") or []
     axis_of = {lv.get("measure"): lv.get("axis") for lv in levels if lv.get("measure")}
     cited = {((ev or {}).get("ref") or "").strip() for ev in output.get("evidence") or []}
@@ -653,8 +521,7 @@ def check_impulse_axis(output: dict, bucket: dict) -> tuple[list, dict]:
         on_axis = [r for r in cited if axis_of.get(r) == axis]
         if on_axis:
             continue
-        # Say what WAS cited: "nothing on that axis" is unactionable, and the
-        # usual cause is a real measure of the other axis.
+        # Name what was cited, to make the finding actionable.
         seen = sorted({f"{r}({axis_of[r]})" for r in cited if axis_of.get(r)})
         findings.append(_finding(
             "axis", "off_axis_impulse", "review",
@@ -664,34 +531,23 @@ def check_impulse_axis(output: dict, bucket: dict) -> tuple[list, dict]:
 
 
 def _written_tolerance(raw: str) -> float:
-    """How close a match must be, taken FROM THE LITERAL rather than a constant.
-
-    Writing `27` claims one thing about a stored 27.4 and writing `27.4` claims
-    another; a fixed tolerance had to pick one and picked 2dp, so every rounded
-    percentile and every figure quoted in basis points scored as uncited."""
+    """Match tolerance from the literal's precision: `27` +/-0.5, `27.4` +/-0.05."""
     frac = raw.split(".")[1] if "." in raw else ""
     return 0.5 * 10 ** -len(frac)
 
 
 def _renderings(value: float, unit: str | None) -> set:
-    """The ways one quantity may legitimately be WRITTEN. Anything whose unit we
-    do not know renders only as itself."""
+    """The ways one quantity may legitimately be written."""
     fam = _FAMILY.get(unit or "")
     base = value * _TO_BASE.get(unit or "", 1.0)
     return {base * m for m in _SCALES.get(fam, (1.0,))}
 
 
 def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
-    """`(every number shown, quantities grouped by the measure they belong to)`.
+    """(every number shown, {ref: {(value, unit)}}).
 
-    Levels, their changes and benchmarks; published estimates; gauge values.
-
-    THE SECOND RETURN CARRIES UNITS, not bare floats. Without them the checker
-    cannot know that `1.34 pp` and `134 bp` are one quantity, nor that a
-    percentile and an interest rate must never be subtracted -- and it is that
-    second ignorance that used to make the difference allowance vacuous. Levels
-    and published estimates both carry units; GAUGES still do not, so they
-    supply exact values and enter no arithmetic."""
+    Units let `1.34 pp` match `134 bp` and stop a percentile being subtracted
+    from a rate. Gauges carry no unit, so they enter no arithmetic."""
     out: set = set()
     by_ref: dict = {}
 
@@ -709,9 +565,7 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
         ref, units = lv.get("measure"), lv.get("units")
         add(lv.get("level"), ref, units)
         add(lv.get("change"), ref, lv.get("change_units"))
-        # EVERY NUMBER THE LEVELS BLOCK RENDERS, or citing one scores as a
-        # hallucination. Other horizons and the published interval are on the
-        # page, so both are citable.
+        # Every number the levels block renders is citable.
         for ex in lv.get("also_changes") or []:
             add(ex.get("change"), ref, ex.get("units"))
         unc = lv.get("uncertainty") or {}
@@ -719,28 +573,19 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
         detail = lv.get("position_detail") or {}
         add(detail.get("benchmark_value"), ref, units)
         add(detail.get("distance"), ref, units)
-        # A percentile is its own family: a rank is not a rate, and subtracting
-        # one from the other is the arithmetic this grouping exists to refuse.
+        # A rank is its own family, never subtracted from a rate.
         add(detail.get("percentile"), ref, "pct_rank")
-        # Numbers inside a rendered NOTE are supplied: `prompt.py` prints these
-        # verbatim, so the Sahm rule's 0.50 trigger is on the page the desk reads.
-        # Exact match only -- prose carries no unit, so they enter no arithmetic.
+        # Numbers in a rendered NOTE are supplied (exact match only).
         for text in (detail.get("note"), detail.get("reason"),
                      detail.get("window_short_note")):
             for raw in _NUMBER_RE.findall(text or ""):
                 add(raw.replace(",", ""))
     for pe in evidence.get("published") or []:
         ref = pe.get("id")
-        # `units` is a per-KEY map: one source can carry several scales at once
-        # (MCT's headline beside its per-sector contributions), so a scalar would
-        # under-specify exactly the fields desks quote.
+        # `units` is per key: one source can carry several scales.
         punits = pe.get("units") if isinstance(pe.get("units"), dict) else {}
         add(pe.get("latest_value"), ref, punits.get("latest_value"))
-        # A DECOMPOSED ESTIMATE NESTS, and a flat pass over `.values()` handed
-        # `add` a dict for every sector -- which `float()` rejects and `add`
-        # silently drops. So the per-sector numbers now ON the page counted as
-        # unsupplied, and a desk citing one would have scored as inventing it.
-        # Latent only because those parts reached no prompt until 09-25.
+        # Decompositions nest, so walk them.
         def deep(v, unit):
             if isinstance(v, dict):
                 for x in v.values():
@@ -753,18 +598,15 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
 
         for key in ("series", "components", "sectors"):
             deep(pe.get(key), punits.get(key))
-        # The band is rendered beside the point, so both are citable, and the
-        # ladder repeats the sector split at earlier dates. Its headline carries
-        # the HEADLINE's unit, not the components' -- one rung mixes the two.
+        # The band and the ladder are rendered too; a rung's point takes the
+        # headline's unit.
         deep(pe.get("band_68"), punits.get("latest_value"))
         for rung in pe.get("ladder") or []:
             if not isinstance(rung, dict):
                 continue
             add(rung.get("point"), ref, punits.get("latest_value"))
             deep(rung.get("sectors"), punits.get("sectors"))
-    # Numbers a DERIVED or SYNTHESIS desk read in its PARENTS' prose. Unattributed
-    # on purpose: they widen `supplied` but never `by_ref`, so they cannot widen
-    # the difference allowance for a ref whose value we cannot pin.
+    # Numbers from parents' prose: supplied, but never used in differences.
     for n in evidence.get("inherited_numbers") or []:
         add(n)
     for g in (global_context or {}).get("gauges", []):
@@ -774,26 +616,14 @@ def _supplied_numbers(bucket: dict, global_context: dict) -> tuple[set, dict]:
 
 def check_numbers(output: dict, bucket: dict, global_context: dict,
                   as_of: str | None) -> tuple[list, dict]:
-    """Numeric literals and dates in the prose, against what was supplied.
+    """Numbers and dates in the prose, against what was supplied: the handle
+    on memorised macro data.
 
-    THE ONLY HANDLE ON MEMORISED MACRO DATA. Neither instructions nor masking
-    stop a model recalling pre-cutoff figures, so the control cannot be a rule in
-    the prompt -- it has to make recall VISIBLE. A number matching nothing
-    supplied is either arithmetic we cannot reproduce or a memory.
-
-    REVIEW severity necessarily: differences within one cited measure are
-    legitimate ("2.4pp above target") and are allowed, and round figures are
-    excluded outright. Expect false positives, and a zero proves nothing --
-    roughly a tenth of invented figures still pass. See DEVLOG 2026-08-30.
+    Review only. Differences within one cited measure are allowed. A tripwire,
+    not a net: about a tenth of invented figures still pass. DEVLOG 2026-08-30.
     """
     supplied, by_ref = _supplied_numbers(bucket, global_context)
-    # Differences are legitimate arithmetic, but ONLY WITHIN ONE MEASURE and one
-    # unit family: a level against its own benchmark, one horizon's change
-    # against another's, a utilisation rate against its 100 ceiling. Subtracting
-    # ACROSS measures produced initial-claims-percent minus payrolls-in-thousands
-    # and hundreds more like it, which is where nearly all the leak lived. Sums
-    # are not allowed at all -- adding two macro numbers is not something a read
-    # does.
+    # Differences only within one cited measure and unit family; no sums.
     cited_refs = {((ev or {}).get("ref") or "").strip()
                   for ev in output.get("evidence") or []}
     derivable: set = set()
@@ -806,13 +636,10 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
                     derivable |= _renderings(abs(a - b), _BASE_UNIT.get(fam_a))
             if fam_a == "rate":
                 derivable |= _renderings(abs(100.0 - a), "pct")
-    # A read writes MAGNITUDES and carries the sign in words -- "down 19bp"
-    # against a stored -0.19. Matching on magnitude too, or every fall in the
-    # prose scores as invented.
+    # Match magnitudes: prose carries the sign in words ("down 19bp").
     allowed = {abs(a) for a in supplied | derivable} | _IGNORE_NUMBERS
 
-    # `6.3` in the prose is an ARTICLE ID, not a quantity: prompt.py renders
-    # citations in exactly that shape, so the id namespace is the exclusion.
+    # `6.3` may be an article id, not a quantity.
     article_ids = _bucket_ref_namespace(bucket, global_context).article_ids
 
     findings, n_checked = [], 0
@@ -823,12 +650,9 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
         except ValueError:
             cutoff_year = None
 
-    # `plain_summary` is the reader-facing restatement: its figures are traced
-    # exactly like the read's, since that is the text a human acts on.
     for field in ("read", "importance_rationale", "plain_summary"):
         text = output.get(field) or ""
-        # A date's year still faces the cutoff check; the rest of it is masked
-        # (same length, so match offsets below stay valid).
+        # Check a date's year, then mask the date (same length).
         for d in _ISO_DATE_RE.finditer(text):
             if cutoff_year and int(d.group(1)) > cutoff_year:
                 findings.append(_finding(
@@ -846,8 +670,7 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
                 continue
             suffix = _SUFFIX_RE.match(after)
             mult = _SUFFIX_SCALE[suffix.group(1).lower()] if suffix else None
-            # Years are prose, not quoted measures -- but a year AFTER the
-            # snapshot is a different problem, and worth catching.
+            # Years are skipped, unless after the snapshot.
             if val.is_integer() and int(val) in _YEAR_RANGE:
                 if cutoff_year and int(val) > cutoff_year:
                     findings.append(_finding(
@@ -859,8 +682,7 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
                 continue
             n_checked += 1
             tol = _written_tolerance(raw)
-            # Tried at the stated scale AND bare: "200k" may quote a raw count
-            # (200,000) or a series stored in thousands (200).
+            # "200k" may mean 200,000 or a series stored in thousands.
             if mult and any(abs(abs(val) * mult - a) < tol * mult for a in allowed):
                 continue
             if not any(abs(abs(val) - a) < tol for a in allowed):
@@ -874,23 +696,11 @@ def check_numbers(output: dict, bucket: dict, global_context: dict,
 
 def check_injection_flags(tools_used: list,
                           prompt_flags: list | None = None) -> tuple[list, dict]:
-    """Surface tool results that carried suspected-injection flags.
-
-    REVIEW severity, never hard. A flag means "a human should look at what this
-    read rests on", not "the output is wrong" -- a legitimate article ABOUT
-    prompt injection flags too.
-
-    Reads the deterministic record in `tools_used[].result`, written from real
-    run messages rather than model self-report, so a model that silently complied
-    with injected text is as visible as one that reported it.
-    """
+    """Surface sanitizer flags on tool results and prompt items (review only:
+    an article about injection flags too)."""
     findings, n_flagged = [], 0
     for call in tools_used or []:
-        # A CRASH GUARD, not backwards compatibility: saved runs are disposable,
-        # so nothing here should bend to keep an old file working. It only makes
-        # a stale file yield "nothing to report" instead of an AttributeError
-        # that looks like a checker bug. `paths.load_interpretations` is the real
-        # gate; this covers a caller that bypassed it.
+        # Crash guard only; paths.load_interpretations is the real version gate.
         if not isinstance(call, dict):
             continue
         flags = (call.get("result") or {}).get("injection_flags") or []
@@ -902,9 +712,7 @@ def check_injection_flags(tools_used: list,
             "injection", "flagged_content", "review",
             f"{call.get('tool')}({ref}) returned content flagged as "
             f"{', '.join(flags)} -- verify this read is not repeating injected text"))
-    # Flags raised while BUILDING the prompt have no tool result to ride, so the
-    # unit carries them in `prompt_flags`. Same severity, separate code: the desk
-    # was shown this text but may never have relied on it.
+    # Prompt-time flags: shown to the desk, maybe never relied on.
     n_prompt = 0
     for pf in prompt_flags or []:
         if not isinstance(pf, dict) or not pf.get("flags"):
@@ -920,10 +728,7 @@ def check_injection_flags(tools_used: list,
 
 def evaluate_bucket(bucket_name: str, entry: dict, bucket: dict,
                     global_context: dict, kind: str = "bucket") -> dict:
-    """Run every Check-A check over one unit. `entry` is the seam value
-    {output, tools_used, usage, error}. `kind` names the unit's namespace and
-    reaches `check_discipline`. Returns pooled findings + per-check stats + a
-    uniform hard-fail count (1 per hard finding)."""
+    """Every Check-A check over one unit -> {findings, stats, hard_fails}."""
     output = entry.get("output")
     if output is None:
         return {"skipped": True, "reason": entry.get("error") or "no output"}
@@ -949,40 +754,25 @@ def evaluate_bucket(bucket_name: str, entry: dict, bucket: dict,
 
 
 def evaluate_interpretations(interp: dict, snapshot: dict) -> dict:
-    """Check A over a full interpretations file against its source snapshot.
-    Returns {bucket: result} plus an aggregate summary. The summary counts
-    findings generically by code, so a new check needs no change here."""
+    """Check A over a whole interpretations file -> {buckets, summary}."""
     global_context = _extract_global_context(snapshot)
     buckets = snapshot.get("buckets", {})
     results = {}
 
-    # A THEME ID DOES NOT INDEX `snapshot["buckets"]`. Scoring a theme against
-    # `buckets.get(name, {})` hands every check an EMPTY namespace, so every real
-    # id reports `unresolved_ref` and every real value `uncited_number` --
-    # damning findings that are pure artifact, the worst failure a checker has.
-    # The unit must be reassembled exactly as the desk was shown it.
+    # A theme is not a bucket: reassemble each unit exactly as the desk saw it,
+    # or every check runs against an empty namespace.
     try:
         from news.processing.themes import load_themes, theme_spec
         themes_cfg = load_themes()
-    except Exception:  # noqa: BLE001 - a bucket-era file must still score
+    except Exception:  # noqa: BLE001
         themes_cfg = None
 
     interps = interp.get("interpretations", {})
 
     def _inherit_from_reads(spec: dict, unit: dict) -> dict:
-        """A DERIVED or SYNTHESIS desk's namespace is its own evidence PLUS what
-        its parents CITED. It never saw their levels blocks, only their reads,
-        which name refs and print numbers -- traceable provenance, not
-        hallucinations.
-
-        Restricted to what each parent ACTUALLY cited: a ref the parent held and
-        never mentioned never reached this desk, so admitting it would widen the
-        namespace past the page.
-
-        ARTICLE IDS ARE NOT INHERITED, and `_reads_block` no longer renders one
-        across a tier boundary. The desk was shown no article index, and the ids
-        COLLIDE anyway -- `growth`'s `1.3` is not `labour`'s. The citable form for
-        a parent is its THEME ID, added below.
+        """A derived/synthesis desk may cite its own evidence plus what its
+        parents actually cited, and the parent theme ids. Article ids are not
+        inherited: they collide across themes.
         """
         from news.processing.themes import assemble_theme_evidence
 
@@ -1008,8 +798,7 @@ def evaluate_interpretations(interp: dict, snapshot: dict) -> dict:
                 if pe.get("id") in cited and pe.get("id") not in have:
                     published.append(pe)
                     have.add(pe.get("id"))
-            # Parents print figures in prose that sit in no structured field.
-            # They were on this desk's page, so they count as supplied.
+            # Figures in parents' prose were on this desk's page.
             for field in ("read", "importance_rationale"):
                 for raw in _NUMBER_RE.findall(pout.get(field) or ""):
                     try:
@@ -1020,15 +809,12 @@ def evaluate_interpretations(interp: dict, snapshot: dict) -> dict:
         ev["levels"] = levels
         ev["published"] = published
         ev["inherited_numbers"] = numbers
-        # Every DECLARED parent, not only those that produced output: a desk
-        # shown "growth: (no read)" may legitimately cite that absence.
+        # Every declared parent, including ones with no read.
         ev["theme_reads"] = set(spec.get("reads") or ())
         return unit
 
     def _unit_for(name: str) -> tuple[dict, str]:
-        """The unit's evidence and its NAMESPACE. Both come from the same
-        resolution: `inflation` is a bucket id and a theme id, so the name
-        alone cannot pick the schema."""
+        """(unit evidence, 'theme' | 'bucket')."""
         if themes_cfg is None:
             return buckets.get(name, {}), "bucket"
         spec = theme_spec(name, themes_cfg)
@@ -1086,8 +872,7 @@ def print_report(report: dict) -> None:
 
 
 def _resolve_interp_path(args: list) -> Path:
-    """The file to score: the one named, else the newest. Anything else is an
-    error -- an ignored argument once scored the wrong edition silently."""
+    """The file named, else the newest; any other argument is an error."""
     flags = [a for a in args if a.startswith("-")]
     paths = [a for a in args if not a.startswith("-")]
     if flags:
@@ -1098,9 +883,8 @@ def _resolve_interp_path(args: list) -> Path:
 
 
 def _run_selftest() -> bool:
-    """Offline Check A over the interpreter fixtures + crafted outputs -- no
-    network/key/spend. Asserts a clean output passes and each failure mode is
-    caught with the right code and severity."""
+    """Offline: a clean output passes; each failure gets the right code and
+    severity."""
     from news.interpreters.fixtures import INTERP_SNAPSHOT
 
     passed = True
@@ -1119,20 +903,14 @@ def _run_selftest() -> bool:
 
     _check("DGS2" in ns.refs and "CPIAUCSL" in ns.refs,
            "ref namespace collects evidence levels + fresh_prints ids", f"got {sorted(ns.refs)}")
-    # The namespace must track the render. A ref that reached the prompt ONLY as
-    # a reaction magnitude is no longer shown, so admitting it would let an
-    # invented citation resolve clean -- the exact hallucination this check exists
-    # to catch.
+    # The namespace tracks the render: retired fields add no refs.
     stale = _bucket_ref_namespace(
         {"evidence": {"per_ref_z": [{"ref": "ZZZZ", "z": 2.0, "move": 0.1}]}}, {})
     _check("ZZZZ" not in stale.refs,
            "a ref carried only by a STALE snapshot's per_ref_z is NOT citable -- "
            "the namespace tracks what the render shows", f"got {sorted(stale.refs)}")
 
-    # THE TIER BOUNDARY. A reads-tier desk is shown its parents' CONCLUSIONS, so
-    # the parent theme id is what it can honestly cite -- and the article ids it
-    # used to copy out of a parent's `cited:` line resolve to nothing here, on
-    # purpose, since `_reads_block` no longer renders them.
+    # The tier boundary: parent theme ids resolve, parent article ids do not.
     reads_unit = {"evidence": {
         "levels": [{"measure": "GDPC1", "label": "Real GDP"}],
         "theme_reads": {"growth", "inflation", "labour"},
@@ -1150,9 +928,7 @@ def _run_selftest() -> bool:
     _check("growth" not in _bucket_ref_namespace({"evidence": {}}, {}).theme_reads,
            "a BASE theme has no parents, so no theme id is citable there")
 
-    # The role and the ref must travel together: `upstream_read` is deliberately
-    # non-numeric, so mislabelling a parent as a `level` would let "growth said
-    # so" satisfy the rule that an impulse is read off a measure.
+    # `upstream_read` and a parent ref must travel together.
     _mis, _ = check_faithfulness(
         {"evidence": [{"ref": "growth", "role": "level"}]}, rns, [])
     _check({f["code"] for f in _mis} == {"upstream_role_misuse"},
@@ -1165,9 +941,7 @@ def _run_selftest() -> bool:
         {"evidence": [{"ref": "growth", "role": "upstream_read"}]}, rns, [])
     _check(not _ok, "the correct pairing is silent", repr(_ok))
 
-    # A DERIVED measure and a PUBLISHED estimate reach the prompt through
-    # `levels` and `published` only, so both would render as primary evidence and
-    # then score unresolvable if cited.
+    # Derived measures and published estimates are citable.
     derived_bucket = {
         "evidence": {
             "levels": [{"measure": "REAL_RATE_2Y", "label": "Real 2Y rate"}],
@@ -1188,7 +962,7 @@ def _run_selftest() -> bool:
     _check(any("federalreserve.gov" in u for u in ns.urls),
            "url namespace collects cluster article URLs", f"got {sorted(ns.urls)}")
 
-    # Article ids: the citable handle since prompt.py stopped rendering urls.
+    # Article ids.
     _check("1.1" in ns.article_ids, "namespace collects positional article ids",
            f"got {sorted(ns.article_ids)}")
     _check(_resolve_ref("1.1", ns) == ("clean", "text"),
@@ -1202,16 +976,14 @@ def _run_selftest() -> bool:
     _check(_resolve_ref("DGS2", ns) == ("clean", "numeric"),
            "series ids stay on the numeric axis")
 
-    # The duplicated caps must not drift from prompt.py's, or the namespace
-    # stops matching what the model was actually shown.
+    # The copied caps match prompt.py's.
     from news.interpreters.prompt import MAX_CLUSTERS as _PC
     from news.interpreters.prompt import MAX_TITLES_PER_CLUSTER as _PT
     _check((_MAX_CLUSTERS, _MAX_TITLES_PER_CLUSTER) == (_PC, _PT),
            "namespace caps match prompt.py's render caps",
            f"{(_MAX_CLUSTERS, _MAX_TITLES_PER_CLUSTER)} vs {(_PC, _PT)}")
 
-    # The SELECTION must not drift either: the ids are positional over whatever
-    # prompt.py chose, so a different choice renumbers every one of them.
+    # ...and so does the central-bank selection.
     from news.interpreters.prompt import build_cbank_index as _pci
     _lopsided = {"gauges": [], "central_bank": (
         [{"bank": "ECB", "title": f"r{i}", "url": f"https://ecb.europa.eu/{i}"}
@@ -1235,8 +1007,7 @@ def _run_selftest() -> bool:
            "local _extract_global_context agrees with interpret.py's (no drift)")
 
     def good_mp(**over):
-        # NO numeric literal in the prose: a digit would make the "zero findings"
-        # baseline depend on the fixture's arithmetic.
+        # No digits in the prose, so the zero-findings baseline is stable.
         base = {
             "theme": "monetary_policy",
             "evidence": [{"ref": "DGS2", "role": "change"},
@@ -1404,10 +1175,8 @@ def _run_selftest() -> bool:
            "a central-bank TITLE-only citation with overclaim language IS flagged",
            f"got {hits_cbank}")
 
-    # (h) a direction on STALE prints is not a Check-A finding. The impulse is
-    #     the change the cited change line names, and the latest quarterly
-    #     release is still the latest data between prints; staleness is STATED
-    #     (prompt tag + run.py's `stale_print` flag), never failed. DEVLOG 11-18.
+    # (h) a direction on stale prints is not a finding: staleness is stated,
+    #     never failed. DEVLOG 2026-11-18.
     stale_bucket = {"evidence": {"fresh_prints": [{"ref": "A822RY2Q224SBEA",
                                                    "fresh": False}]},
                     "clusters": []}
@@ -1457,11 +1226,7 @@ def _run_selftest() -> bool:
          "evidence": [{"ref": "CPIAUCSL", "role": "level"}]}, axis_bucket)
     _check(not on_axis, "the same impulse citing a price measure is fine")
 
-    # (h4) check_numbers -- the memorisation handle.
-    # `units` is not decoration: without it the level and its benchmark are
-    # incommensurable and their difference is refused. Every real level carries
-    # one (asserted below), so a fixture without one tests a shape that does not
-    # occur.
+    # (h4) check_numbers. Fixtures carry `units`, as every real level does.
     num_bucket = {"evidence": {"levels": [
         {"measure": "CPIAUCSL", "level": 3.5, "units": "pct_yoy",
          "position_detail": {"benchmark_value": 2.0}}]},
@@ -1516,15 +1281,14 @@ def _run_selftest() -> bool:
                for f in plain_fc),
            "forecast wording in plain_summary is flagged", f"got {plain_fc}")
 
-    # (h5) the number checker treats a supplied value as a QUANTITY, not a float.
-    # One case per consequence of that, not one per symptom.
+    # (h5) supplied values are quantities with units, not bare floats.
     def numbers(read, bucket=None, cited=("CPIAUCSL",)):
         return check_numbers(
             {"evidence": [{"ref": r, "role": "level"} for r in cited],
              "read": read, "importance_rationale": ""},
             bucket or num_bucket, {}, "2026-08-09")[0]
 
-    # RENDERINGS -- a rate is written in percent or in basis points, one quantity.
+    # A rate may be written in percent or basis points.
     _check(not numbers("Core inflation is 3.5%, 150bp above the 2.0 benchmark."),
            "a rate quantity matches its basis-point rendering")
     idx_bucket = {"evidence": {"levels": [
@@ -1534,9 +1298,7 @@ def _run_selftest() -> bool:
            == ["uncited_number"],
            "an index has no basis-point form, so scaling it is NOT excused")
 
-    # A number in a rendered NOTE is SUPPLIED -- the desk reads it on the page.
-    # SAHMREALTIME keeps `kind: none` (a pp ladder would call a triggered 0.55
-    # "around its benchmark"), so its 0.50 trigger reaches the desk only here.
+    # A number in a rendered note is supplied.
     note_bucket = {"evidence": {"levels": [
         {"measure": "SAHMREALTIME", "level": -0.03, "units": "pp",
          "position_detail": {"reason": "The Sahm rule triggers at 0.50: the "
@@ -1546,11 +1308,7 @@ def _run_selftest() -> bool:
                        ("SAHMREALTIME",)),
            "a constant stated in a rendered benchmark note is supplied, not recalled")
 
-    # A DECOMPOSED ESTIMATE'S PARTS ARE ON THE PAGE, so citing one is a citation
-    # and not an invention. The flat `.values()` pass this replaced handed `add`
-    # a dict per sector, which `float()` rejects silently -- so every per-sector
-    # number scored as unsupplied. Harmless only while those parts reached no
-    # prompt; they are now the numbers `measure_breadth` is meant to cite.
+    # A decomposition's per-sector numbers are supplied.
     mct_bucket = {"evidence": {"published": [{
         "id": "nyfed_mct", "latest_value": 2.67, "band_68": [2.22, 3.09],
         "units": {"latest_value": "pct", "sectors": "pp", "ladder": "pp",
@@ -1565,9 +1323,7 @@ def _run_selftest() -> bool:
                        "down from 0.38 in January; the band is 2.22 to 3.09.",
                        mct_bucket, ("nyfed_mct",)),
            "every per-sector and ladder number a decomposition renders is citable")
-    # THE NEGATIVE HALF. The share the desk must not form is not on the page,
-    # and must still score as recalled -- otherwise the check above would pass
-    # just as well by supplying everything.
+    # ...but a share across them is not.
     _check([f["code"] for f in numbers("Some 19 percent of it is common.",
                                        mct_bucket, ("nyfed_mct",))]
            == ["uncited_number"],
@@ -1580,8 +1336,7 @@ def _run_selftest() -> bool:
     _check(not numbers("Goods imports ran at $309bn.", usd_bucket, ("BOPGIMP",)),
            "a dollar figure held in millions matches its billions rendering")
 
-    # PUBLISHED estimates carry per-KEY units. Shapiro has no `latest_value`, so
-    # its components are supplied only through the nested walk.
+    # Published estimates carry per-key units.
     pub_bucket = {"evidence": {"levels": [], "published": [
         {"id": "shapiro_supply_demand",
          "components": {"supply": 1.31, "demand": 2.02},
@@ -1590,9 +1345,7 @@ def _run_selftest() -> bool:
     _check(not numbers("Supply contributes 1.31pp.",
                        pub_bucket, ("shapiro_supply_demand",)),
            "a published component is supplied")
-    # A SHARE was never the publisher's number: the parser stopped forming one,
-    # so a desk quoting one is doing arithmetic across components, and a stale
-    # `shares` key on an old entry must not resurrect it as supplied.
+    # A stale `shares` key must not count as supplied.
     pub_bucket["evidence"]["published"][0]["shares"] = {"supply": 0.393}
     _check([f["code"] for f in numbers("Supply accounts for 39%.", pub_bucket,
                                        ("shapiro_supply_demand",))] == ["uncited_number"],
@@ -1633,16 +1386,13 @@ def _run_selftest() -> bool:
            "an invented figure is STILL flagged -- the check must not be widened "
            "into uselessness")
 
-    # (h6) The leak is a NUMBER, not a feeling. `uncited_number` is a tripwire,
-    # not a net: a wide unit admits enough values that some inventions land on
-    # one. Seeded and offline, so widening _FAMILY shows up here as a regression
-    # rather than being discovered on a live run. See DEVLOG 2026-08-30.
+    # (h6) the seeded escape rate: widening a family shows up here.
+    #      DEVLOG 2026-08-30.
     import random as _random
     _rng = _random.Random(7)
     _probes = [f"{_rng.uniform(0, 100):.{_rng.choice([0, 1, 2])}f}" for _ in range(4000)]
     _wide = {"evidence": {"levels": [
-        # Changes ALTERNATE SIGN: half of real macro changes are falls, and
-        # magnitude matching only widens `allowed` where a value is negative.
+        # Changes alternate sign, as real ones do.
         {"measure": f"M{i}", "level": 1.0 + i * 0.37, "units": "pct",
          "change": 0.11 * i * (-1) ** i, "change_units": "pp",
          "position_detail": {"benchmark_value": 2.0 + i * 0.19,
@@ -1655,8 +1405,7 @@ def _run_selftest() -> bool:
            f"the escape rate on a 12-measure unit stays under 20% (got {_rate:.1%})",
            "if this fails, a unit family or a difference rule was widened")
 
-    # (h6b) How a numeral is WRITTEN can say it is not a quantity. Each case is
-    # a known false alarm; the bare invention still fires.
+    # (h6b) known false alarms are excused; a bare invention still fires.
     _check(not numbers("Core is 3.5% with a flat 12-month change, near 3.5% "
                        "over 12 months."),
            "a horizon label ('12-month', 'over 12 months') is not a quoted number")
@@ -1676,8 +1425,7 @@ def _run_selftest() -> bool:
                                        ("ICSA",))] == ["uncited_number"],
            "'250k' against a supplied 200,000 still fires")
 
-    # (h6c) An attributed forecast is attribution; an unattributed one is not,
-    # and an exempt hit must not hide a real one later in the field.
+    # (h6c) attributed vs unattributed forecasts.
     def _fl(text):
         return _first_forecast_match(text)
     _check(_fl("The model's probability is 22.26, which is its forecast, not our "
@@ -1700,8 +1448,7 @@ def _run_selftest() -> bool:
         except ValueError:
             _check(True, f"{_bad} is refused")
 
-    # (h7) `news_only_read` -- a read resting on text while its own measures
-    # went uncited. Derived from the numeric/text axis, so no schema field.
+    # (h7) news_only_read.
     nor_bucket = {"evidence": {"levels": [
         {"measure": "CPIAUCSL", "level": 3.5, "units": "pct_yoy"},
         {"measure": "UNRATE", "level": 4.1, "units": "pct"}]},
@@ -1794,15 +1541,13 @@ def _run_selftest() -> bool:
            and _pf_stats["n_flagged_prompt_items"] == 1,
            "a prompt-time flag surfaces as a REVIEW finding naming its item",
            str(_pf_findings))
-    # Crash guard only: these assert the checker fails soft on a stale shape,
-    # NOT that the shape is supported.
+    # Crash guard: a stale shape fails soft.
     _check(check_injection_flags(["wikipedia_lookup"])[0] == [],
            "a stale tools_used shape fails soft instead of crashing the eval")
     _check(check_injection_flags([{"tool": "read_article", "args": {}}])[0] == [],
            "an entry with no result is not a finding")
 
-    # It must ride through evaluate_bucket, and must NOT change hard_fails --
-    # a flagged read is worth a human's attention, not an automatic failure.
+    # Wired into evaluate_bucket, without adding hard fails.
     flagged_entry = {"output": good_mp(), "error": None, "tools_used": [
         {"tool": "read_article", "args": {"article_id": "1.1"},
          "result": {"ok": True, "id": "1.1", "injection_flags": ["smuggled_invisible_chars"]}}]}
@@ -1819,8 +1564,7 @@ def _run_selftest() -> bool:
 if __name__ == "__main__":
     import sys
 
-    # Findings quote MODEL-WRITTEN text, which carries arbitrary Unicode, and
-    # Windows defaults redirected stdout to cp1252. See DEVLOG 2026-07-30.
+    # Findings quote model text; Windows redirects stdout as cp1252.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if "--self-test" in sys.argv:
@@ -1831,17 +1575,12 @@ if __name__ == "__main__":
     except ValueError as e:
         sys.exit(f"{e}\nusage: python -m news.interpreters.evaluate_interpret "
                  f"[--self-test | <run_*_interpretations.json>]")
-    # BOTH sides are version-checked now. The snapshot gate has been here since
-    # DEVLOG 2026-07-27; the sibling had none, so a stale interpretation scored
-    # as a clean run against a current snapshot -- the same silent-plausible
-    # failure, one file over.
+    # Both files are version-checked on load.
     interp = load_interpretations(interp_path)
     source_name = interp.get("source_run")
     snap_path = RUNS_DIR / source_name if source_name else None
     if not snap_path or not snap_path.exists():
         raise RuntimeError(f"source snapshot {source_name!r} not found next to {interp_path.name}")
-    # Version-checked: scoring a fresh interpretation against a stale snapshot is
-    # how this checker once produced a false finding (DEVLOG 2026-07-27).
     snapshot = load_snapshot(snap_path)
 
     print(f"[Check A] evaluating {interp_path.name} against {source_name}\n")

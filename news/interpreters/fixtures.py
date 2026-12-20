@@ -1,11 +1,5 @@
-"""Offline fixtures + mock-model factories for the interpreter self-tests.
-
-No network, no API key, no spend: the real models are replaced by pydantic-ai's
-FunctionModel/TestModel, which let us SCRIPT a model's turn-by-turn behavior
-(call a tool, then answer) deterministically. The interpreter input is the
-scoring layer's own ground-truth fixture, run through annotate_snapshot so it
-has the exact shape a real run produces (evidence + triaged clusters).
-"""
+"""Mock models and inputs for the interpreter self-tests: no network, no key,
+no spend. pydantic-ai's FunctionModel/TestModel script each model turn."""
 
 from pydantic_ai.messages import ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import FunctionModel, AgentInfo
@@ -19,9 +13,7 @@ from news.processing.fixtures import (
 )
 from news.processing.scoring import annotate_snapshot
 
-# The annotated snapshot an interpreter actually consumes (evidence + clusters +
-# the snapshot-wide levels layer), built by calling the real annotate_snapshot on
-# the scoring fixture so it stays in lockstep with the shape stage 2 emits.
+# Built with the real annotate_snapshot so its shape matches a real run.
 INTERP_SNAPSHOT = annotate_snapshot(
     SCORING_FAKE_SNAPSHOT,
     source_weights=SCORING_FAKE_WEIGHTS,
@@ -58,8 +50,7 @@ def research_calls_tool(ref: str = "DGS2") -> FunctionModel:
 
 
 def research_always_tool(ref: str = "DGS2") -> FunctionModel:
-    """Never stops calling a tool -- used to prove the tool_calls_limit cap
-    actually fires (raises UsageLimitExceeded) instead of looping forever."""
+    """Never stops calling a tool, to prove the tool_calls_limit cap fires."""
     n = {"i": 0}
 
     def fn(messages: list, info: AgentInfo) -> ModelResponse:
@@ -73,9 +64,7 @@ def research_always_tool(ref: str = "DGS2") -> FunctionModel:
 
 
 def research_reporting_usage(input_tokens: int = 10_000, output_tokens: int = 500) -> FunctionModel:
-    """Answers immediately, but reports token usage the way a real provider does.
-    The other mocks report zero, so the run-level token budget -- which reads
-    reported usage -- can never be tripped against them."""
+    """Answers immediately but reports token usage, so the run budget can trip."""
 
     def fn(messages: list, info: AgentInfo) -> ModelResponse:
         return ModelResponse(
@@ -88,10 +77,7 @@ def research_reporting_usage(input_tokens: int = 10_000, output_tokens: int = 50
 
 # --- Mock JUDGMENT-tier model (output_type=the interpreter schema) -----------
 
-# A minimal read SATISFYING every validator: one numeric citation, status
-# 'read', and exactly one substantive judgment field. Minimal on purpose --
-# abstaining everywhere would trip the "read that abstains on everything" rule,
-# and judging everything would hide which validator a future edit broke.
+# The smallest read that passes every validator: one citation, one judgment.
 VALID_JUDGMENT = {
     "theme": "placeholder",              # interpret.py overwrites this anyway
     "evidence": [{"ref": "DGS2", "role": "change"}],
@@ -109,30 +95,15 @@ VALID_JUDGMENT = {
 
 
 def judgment_model(**overrides) -> TestModel:
-    """A judgment model returning a fixed, schema-valid output.
-
-    Bare `TestModel()` cannot be used: it picks the first enum member for every
-    field, producing `status='read'` with empty evidence, which the schema
-    rejects. Pinning the args also makes each self-test state the shape it
-    exercises rather than depending on generator behaviour."""
+    """A judgment model with a fixed, valid output (a bare TestModel() fails
+    validation)."""
     return TestModel(custom_output_args={**VALID_JUDGMENT, **overrides})
 
 
 def judgment_abstains(status: str = "too_thin") -> TestModel:
-    """A desk that saw nothing: every judgment field at its abstention member,
-    no evidence. The output the eighth base theme returns every week until its
-    anchor is wired -- so it must be a first-class fixture, not an edge case.
-
-    THE ONE FIXTURE THAT VALIDATES AGAINST ALL ELEVEN THEME SCHEMAS: every
-    theme's slot list is required to contain `cant_tell`, so a full abstention is
-    the only output shape that is theme-agnostic. Unknown keys are dropped by the
-    shared base, so this one fixture serves both the bucket era and the theme
-    loop.
-
-    EVERY `extra_states` FIELD MUST BE LISTED HERE TOO -- a second state is
-    required like any other, so a theme that declares one and is not represented
-    below fails validation and arrives as `output: None`. `run.py --self-test` is
-    the guard and fails loudly."""
+    """A desk that saw nothing: every field abstains. Valid for all eleven
+    themes. Every `extra_states` field must be listed here, or `run.py
+    --self-test` fails."""
     return TestModel(custom_output_args={
         **VALID_JUDGMENT,
         "evidence": [],

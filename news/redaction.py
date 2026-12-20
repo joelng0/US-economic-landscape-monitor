@@ -1,29 +1,16 @@
-"""Secret scrubbing for any string about to be printed or persisted.
+"""Hides secrets in any string about to be printed or saved.
 
-A STDLIB-ONLY LEAF, deliberately: every stage may import it, so it must drag no
-dependency and read no credential of its own. It only hides values that are
-already in the environment.
+Stdlib only and reads no credential, so every stage can import it. It lives here
+rather than in `interpreters/client.py` because importing client.py elsewhere
+would copy the model keys into the process that fetches web content.
 
-WHY THIS IS NOT IN `interpreters/client.py`. That module holds the two model
-keys and owns `redact` for them -- loader and scrubber in one place, because
-splitting them once silently blinded redaction. But stage 2 needs scrubbing too
-(`fred.py` puts `FRED_API_KEY` in a query string, so `requests` embeds it in
-every connection and timeout exception), and importing `client.py` into stage 2
-would copy both model keys into the process that fetches untrusted web content
--- the exact separation `source_tiers.py` exists to keep. So the generic
-env-name scan lives here and `client.redact` delegates to it, keeping its own
-authoritative KNOWN_SECRET_VALUES loop beside its loader. One implementation,
-both rules intact.
-
-The scan is by NAME, not by value: anything named like a credential is hidden
-wherever it appears. That over-redacts a variable holding a non-secret and
-named like one, which is the right way for this to fail.
+Values are found by variable NAME (KEY, TOKEN, ...), so it errs on the side of
+over-redacting.
 """
 
 import os
 
-# A value shorter than this is too likely to occur by chance in ordinary text;
-# blanking it would corrupt the message without hiding anything worth hiding.
+# Shorter values occur by chance in ordinary text.
 MIN_SECRET_LEN = 8
 
 SECRET_NAME_TOKENS = ("KEY", "TOKEN", "SECRET", "PASSWORD")
@@ -32,8 +19,7 @@ PLACEHOLDER = "[REDACTED]"
 
 
 def env_secret_values() -> list[str]:
-    """Every environment value whose NAME looks like a credential's, longest
-    first so a key that contains another key is replaced whole."""
+    """Environment values whose name looks like a credential's, longest first."""
     values = [v for n, v in os.environ.items()
               if v and len(v) >= MIN_SECRET_LEN
               and any(tok in n.upper() for tok in SECRET_NAME_TOKENS)]
@@ -41,11 +27,8 @@ def env_secret_values() -> list[str]:
 
 
 def redact(text: str, max_len: int = 500) -> str:
-    """Hide every environment secret in `text`, then bound its length.
-
-    Truncation comes LAST: cutting first could leave a partial key visible, and
-    a partial key is still a disclosure.
-    """
+    """Hide every environment secret, then truncate (in that order, so no
+    partial key survives)."""
     out = str(text)
     for value in env_secret_values():
         out = out.replace(value, PLACEHOLDER)
@@ -79,7 +62,6 @@ def _run_selftest() -> bool:
         _check(redact("abc abc") == "abc abc",
                f"a value under {MIN_SECRET_LEN} chars is not redacted")
 
-        # Truncation must not be able to expose half a key.
         long_msg = "p" * 495 + "abcd1234efgh5678" + "q" * 50
         _check("abcd1234" not in redact(long_msg),
                "redaction runs BEFORE truncation, so no partial key survives")

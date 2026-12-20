@@ -1,68 +1,40 @@
-"""Objective signals + transparent triage (stage 2).
+"""Objective signals and news triage per bucket. Judging importance is left to
+the interpreters; nothing here blends a score.
 
-NOT an importance scorer: it computes facts a machine measures reliably and
-shortlists the news, then hands off. There is deliberately no blended
-"importance number" — that judgment is stage 3's.
+  Evidence (`_bucket_evidence`):
+    * `levels`: each measure against its benchmark (a view over `all_levels`).
+    * `fresh_prints`: whether each release is new since the last run.
+    * `co_occurring_events`: releases and central-bank statements in the event
+      window. Co-occurrence, never causation.
+    * `published`: third-party estimates.
+  News (`_triage_clusters`): tag each cluster's source credibility, then
+    shortlist the top N by a plain sort (no weights, no tone).
 
-Two independent tracks per bucket, meeting only in the output.
-
-  Data/price/events (`_bucket_evidence`), no news:
-    * `levels` — every routed measure against its benchmark, the view over
-      `all_levels`. This is the economic content; the rest is context for it.
-    * `fresh_prints` — per release, `{fresh, last_updated, latest_value}`, so
-      stage 3 reads staleness rather than guessing it.
-    * `co_occurring_events` — releases and central-bank statements in-window.
-      Co-occurrence, never causation: nothing here claims one drove the other.
-    * `published` — third-party estimates routed to this bucket.
-
-  News (`_triage_clusters`), GDELT only:
-    * tag each cluster with `best_credibility`, `has_primary` and
-      `n_credible_sources`. Tone is dropped on purpose.
-    * shortlist top-N per bucket by lexicographic sort — no weights.
-
-NO MARKET-REACTION MAGNITUDE IS EMITTED. Standardising a move against its own
-recent volatility measures how far a price moved from what was already priced —
-a fact about the consensus rather than about the economy — while this project
-judges on level, persistence and breadth. Prices reach the desk as benchmarked
-levels instead. The primitive is kept, uncalled, in `sources/market.py`.
-
-TWO WINDOWS, NEVER ONE: `freshness_window_days` is the run interval,
-`event_window_days` is market mechanics (~3 days), and neither may read the
-news-crawl window.
-
-`all_levels` places every benchmarked measure once at `snapshot["levels"]`; each
-bucket's list is a view over it. Pure — input dicts are never mutated.
-Reasoning for every rule above: `.claude/rules/scoring.md`.
+Freshness and event windows are separate, and neither uses the news window.
+Input dicts are never mutated. Rationale: `.claude/rules/scoring.md`.
 """
 
 from datetime import date, timedelta
 
-# The stdlib-only leaf, NOT via gdelt.py -- see its import block. Reaching these
-# through gdelt.py runs load_dotenv and loads bigquery+pandas here.
+# Not via gdelt.py, which would load every secret into this process.
 from news.sources.source_tiers import (_normalize_domain, load_primary_domains,
                                        load_source_weights)
 
-# --- Tunable priors (documented, not fitted -- no labeled importance truth) ---
-TOP_N = 10                  # news clusters surfaced per bucket after triage
-DEFAULT_EVENT_WINDOW = 3        # days: how recent a release/statement counts as "co-occurring"
-DEFAULT_FRESHNESS_WINDOW = 7    # days: the run interval -- is this print new since we last looked
-CREDIBILITY_FLOOR = None    # optional: drop clusters below this best_credibility before slicing (None = off)
+# --- Tunable settings (chosen, not fitted)
+TOP_N = 10                      # news clusters kept per bucket
+DEFAULT_EVENT_WINDOW = 3        # days
+DEFAULT_FRESHNESS_WINDOW = 7    # days: the run interval
+CREDIBILITY_FLOOR = None        # optional minimum best_credibility
 
-# Central-bank RSS category -> bucket, for the co-occurrence gate. ECB's mixed
-# "press" feed is deliberately unmapped, being too noisy to attribute to one
-# bucket -- the full central_bank list still reaches the interpreter.
+# Central-bank feed category -> bucket. ECB's mixed "press" feed is unmapped.
 CBANK_CATEGORY_TO_BUCKET = {"monetary_policy": "monetary_policy"}
 
-# Which FRED groups hold GENUINE discrete scheduled releases. Only these fire a
-# "release" co-occurring event. `transform=="release_stats"` is NOT enough: it
-# describes the math, not the calendar -- GDPNOW runs that math and is a
-# continuously-revised nowcast. See DEVLOG 2026-07-22.
+# FRED groups that are scheduled releases (a nowcast like GDPNOW is not).
 SCHEDULED_RELEASE_GROUPS = {"releases"}
 
 
 def _iso_date(value: str | None) -> str | None:
-    """First 10 chars of a date string -> 'YYYY-MM-DD', or None. Dates, not
-    times, so this sidesteps tz-aware parsing of FRED's `last_updated`."""
+    """'YYYY-MM-DD' from the start of a date string, or None."""
     if not value or len(value) < 10:
         return None
     try:
@@ -73,8 +45,7 @@ def _iso_date(value: str | None) -> str | None:
 
 
 def _in_window(value: str | None, as_of: date, window_days: int) -> str | None:
-    """Return the iso date if it lands within `window_days` before `as_of`
-    (inclusive of the future side, for a same-day print), else None."""
+    """The iso date if within `window_days` before `as_of` (or later), else None."""
     d = _iso_date(value)
     if d is None:
         return None
@@ -89,17 +60,8 @@ def _find(entries: list[dict], sid: str) -> dict | None:
 
 
 def all_levels(snapshot: dict, benchmarks: dict | None) -> list[dict]:
-    """EVERY benchmarked measure placed against its benchmark, exactly once.
-
-    WHY THIS EXISTS ALONGSIDE `_bucket_levels`. A bucket tag is NEWS routing, and
-    the universal gauges deliberately do not carry one -- so placing levels per
-    bucket left every untagged measure with NO level, reaching the prompt as a
-    bare value with no benchmark, percentile or state word.
-
-    So the authoritative levels layer is snapshot-wide and buckets are a VIEW
-    over it. Order follows the snapshot's group order; the theme layer re-orders
-    into each theme's declared order.
-    """
+    """Every benchmarked measure placed once, including the untagged global
+    gauges that no bucket carries."""
     if not benchmarks:
         return []
     from news.processing.levels import load_vocabulary, resolve_level
@@ -113,8 +75,7 @@ def all_levels(snapshot: dict, benchmarks: dict | None) -> list[dict]:
         if mid in seen or not entry or bench is None or bench.get("error"):
             return
         seen.add(mid)
-        # theme=None so the measure's own `vocab_theme` decides -- a guessing
-        # caller is how a nominal yield gets described as "restrictive".
+        # theme=None: the measure's own `vocab_theme` picks the words.
         out.append(resolve_level(mid, entry, bench, vocab=vocab))
 
     for entries in (snapshot.get("data") or {}).values():
@@ -130,13 +91,8 @@ def all_levels(snapshot: dict, benchmarks: dict | None) -> list[dict]:
 
 def _bucket_levels(bucket_name: str, bucket: dict, snapshot: dict,
                    benchmarks: dict | None) -> list[dict]:
-    """Each of this bucket's data_refs placed against its benchmark.
-
-    Degrades honestly. No benchmark cache means no levels rather than a crash --
-    the cache is regenerable, so its absence is an operational state, not a
-    reason to lose a run. A measure with no configured benchmark still reports
-    its level and says why it has no position (levels.resolve_level).
-    """
+    """This bucket's measures against their benchmarks; none if the benchmark
+    cache is missing."""
     if not benchmarks:
         return []
     from news.processing.levels import load_vocabulary, resolve_level
@@ -151,12 +107,9 @@ def _bucket_levels(bucket_name: str, bucket: dict, snapshot: dict,
         entry = _find(data.get(ref["group"], []), ref["id"])
         if not entry:
             continue
-        # theme=None so the measure's own `vocab_theme` decides -- a guessing
-        # caller is how a nominal yield gets described as "restrictive".
+        # theme=None: the measure's own `vocab_theme` picks the words.
         out.append(resolve_level(ref["id"], entry, bench, vocab=vocab))
 
-    # Derived measures are placed exactly like fetched ones, tagged into buckets
-    # on fred_series.yaml's convention, so no separate routing concept can drift.
     for mid, entry in (snapshot.get("derived") or {}).items():
         if bucket_name not in (entry.get("buckets") or []):
             continue
@@ -168,12 +121,7 @@ def _bucket_levels(bucket_name: str, bucket: dict, snapshot: dict,
 
 
 def _bucket_published(bucket: dict, snapshot: dict) -> list[dict]:
-    """This bucket's published estimates, resolved from `published_refs`.
-
-    The heavy fields are dropped: `history` runs to thousands of rows and the
-    prompt needs the latest reading, not the series. Deep history for a benchmark
-    is benchmarks.py's job, and it fetches its own.
-    """
+    """This bucket's published estimates, without their long `history`."""
     keep = ("id", "attribution", "label", "publisher", "latest_value", "latest_date",
             "period", "reference_quarter", "series", "components",
             "basis", "units", "units_note", "error",
@@ -185,8 +133,7 @@ def _bucket_published(bucket: dict, snapshot: dict) -> list[dict]:
         if not e:
             continue
         trimmed = {k: e[k] for k in keep if k in e}
-        # A boolean saying a forecast EXISTS, not the series: the render must
-        # caveat it, not quote it.
+        # Only whether a forecast exists, not its values.
         if e.get("forecast"):
             trimmed["forecast"] = True
         out.append(trimmed)
@@ -198,18 +145,11 @@ def _bucket_evidence(
     freshness_window_days: int, event_window_days: int,
     benchmarks: dict | None = None,
 ) -> dict:
-    """Data/price/events facts for one bucket (no news). See module docstring.
-
-    The two windows are separate arguments because they answer different
-    questions: freshness is the run interval, co-occurrence is market mechanics.
-    This signature exists to make passing one value for both impossible.
-    """
+    """One bucket's evidence (no news). The two windows are separate arguments."""
     data = snapshot.get("data", {})
     events: list[dict] = []
 
-    # There is no price loop. A price ref reaches the desk only through `levels`,
-    # where it carries a benchmark; an instrument with no benchmark contributes
-    # nothing, its only former output having been a reaction magnitude.
+    # Prices reach the desk only through `levels`.
 
     fresh_prints: list[dict] = []
     for ref in bucket.get("data_refs", []):
@@ -217,11 +157,7 @@ def _bucket_evidence(
         if not e or "error" in e:
             continue
         if e.get("transform") in ("release_stats", "rate_stats"):
-            # Deterministic freshness so the interpreter READS whether the latest
-            # value is a new print (news) or a stale number it must not treat as
-            # today's event. Monthly/quarterly releases are stale on most run
-            # days -- this is the fact behind the schema's "unclear when no fresh
-            # print" caveat, computed here instead of trusted to the model.
+            # Computed here so the model does not have to guess staleness.
             stamp = e.get("last_updated") or e.get("latest_date")
             fresh_on = _in_window(stamp, as_of, freshness_window_days)
             fresh_prints.append({
@@ -229,15 +165,10 @@ def _bucket_evidence(
                 "label": e.get("label", ref["id"]),
                 "fresh": fresh_on is not None,
                 "last_updated": _iso_date(stamp),
-                # The VALUE, not just the staleness flag. "CPI printed" without
-                # the number is a fact about our calendar, not about inflation.
                 "latest_value": e.get("latest_value"),
                 "latest_date": e.get("latest_date"),
             })
-            # A release EVENT fires only for the releases group -- a
-            # continuously-revised nowcast is freshness-tracked above but must
-            # not masquerade as one. Re-tested on the EVENT window: a print can
-            # be fresh without being near enough to a move to co-occur with it.
+            # Only scheduled releases fire an event, tested on the event window.
             near = _in_window(stamp, as_of, event_window_days)
             if near and ref["group"] in SCHEDULED_RELEASE_GROUPS:
                 events.append({"kind": "release", "name": e.get("label", ref["id"]), "date": near})
@@ -253,12 +184,8 @@ def _bucket_evidence(
         "co_occurring_events": events,
         "fresh_prints": fresh_prints,
         "levels": _bucket_levels(bucket_name, bucket, snapshot, benchmarks),
-        # Resolved into the evidence block the same way levels are, so the prompt
-        # layer reads only its bucket and never needs the whole snapshot.
         "published": _bucket_published(bucket, snapshot),
-        # WHY the levels list is empty matters: no cache is an operational
-        # failure, no tagged measures is a config fact about this bucket, and the
-        # render says different things about each.
+        # Why levels is empty: missing cache vs no measures routed here.
         "benchmark_cache_missing": not benchmarks,
     }
 
@@ -276,9 +203,8 @@ def _cluster_signals(cluster: dict, weights: dict, default: float, primary: set)
 def _triage_clusters(
     clusters: list[dict], weights: dict, default: float, primary: set, top_n: int,
 ) -> tuple[list[dict], int]:
-    """Tag each cluster with credibility facts, then shortlist top-N by a
-    lexicographic sort (has_primary, best_credibility, n_credible_sources, size)
-    -- no weighted blend. Returns (surfaced, total_before_slice)."""
+    """Tag credibility, then keep the top N sorted by (has_primary,
+    best_credibility, n_credible_sources, size). Returns (kept, total)."""
     tagged = [{**c, "signals": _cluster_signals(c, weights, default, primary)} for c in clusters]
     if CREDIBILITY_FLOOR is not None:
         tagged = [c for c in tagged if c["signals"]["best_credibility"] >= CREDIBILITY_FLOOR]
@@ -305,15 +231,9 @@ def annotate_snapshot(
     benchmarks: dict | None = None,
     load_benchmarks: bool = True,
 ) -> dict:
-    """Annotate a join snapshot with objective signals + news triage. Pure: a new
-    dict, with unchanged sections referenced through rather than deep-copied.
-    Adds `evidence`, re-sorted `clusters` and counts per bucket, plus the
-    authoritative top-level `levels`.
-
-    Each window resolves explicit arg -> snapshot key -> module default. NEITHER
-    falls back to the news-crawl window: that coupling made abstention behaviour
-    depend on a BigQuery cost decision.
-    """
+    """Return a new snapshot with each bucket's `evidence` and triaged
+    `clusters`, plus top-level `levels`. Windows: argument, else snapshot key,
+    else default."""
     weights, default = source_weights if source_weights is not None else load_source_weights()
     primary = primary_domains if primary_domains is not None else load_primary_domains()
     as_of = date.fromisoformat(snapshot["as_of"][:10]) if snapshot.get("as_of") else date.today()
@@ -322,8 +242,7 @@ def annotate_snapshot(
     freshness_days = freshness_window_days if freshness_window_days is not None else (
         snapshot.get("freshness_window_days") or DEFAULT_FRESHNESS_WINDOW)
 
-    # The benchmark cache is regenerable and lives on its own cadence, so its
-    # absence must not sink a run: record why and carry on without levels.
+    # A missing benchmark cache is recorded, not fatal.
     benchmark_error = None
     if benchmarks is None and load_benchmarks:
         try:
@@ -332,15 +251,12 @@ def annotate_snapshot(
         except Exception as exc:  # noqa: BLE001 - see above
             benchmark_error = f"{type(exc).__name__}: {exc}"
 
-    # Computed ONCE for the whole snapshot, then routed per bucket -- a derived
-    # measure recomputed per bucket could silently differ between buckets.
+    # Computed once, so every bucket sees the same value.
     if benchmarks and "derived" not in snapshot:
         try:
             from news.processing.levels import compute_derived, load_derived_config
             cfg = load_derived_config()
-            # `published` is spliced in as if it were another FRED group, so a
-            # derived measure can mix legs without compute_derived learning about
-            # a second section of the snapshot. One addressing scheme, not two.
+            # Published estimates are addressed like another FRED group.
             derived = compute_derived(
                 {**snapshot.get("data", {}), "published": snapshot.get("published", [])},
                 cfg)
@@ -363,9 +279,6 @@ def annotate_snapshot(
         }
 
     out = {**snapshot, "buckets": new_buckets,
-           # Snapshot-wide and authoritative; each bucket's `evidence.levels` is
-           # a view over the same measures. Untagged universal gauges appear
-           # HERE and in no bucket, which is the point.
            "levels": all_levels(snapshot, benchmarks)}
     if benchmarks:
         out["benchmark_version"] = benchmarks.get("benchmark_version")
@@ -395,8 +308,7 @@ if __name__ == "__main__":
         top_n=2, load_benchmarks=False,
     )
 
-    # No bucket carries a market-reaction magnitude, and nothing orders buckets
-    # by one. A field reappearing here means the primitive got re-wired.
+    # No market-reaction magnitude anywhere.
     retired = {"per_ref_z", "max_abs_z", "reaction_breadth", "n_scored_refs"}
     _check("bucket_ranking" not in out,
            "no top-level bucket_ranking -- buckets are not ordered by market reaction")
@@ -407,14 +319,11 @@ if __name__ == "__main__":
     infl = out["buckets"]["inflation"]["evidence"]
     _check(any(e["kind"] == "release" for e in infl["co_occurring_events"]),
            "the in-window CPI release is surfaced as co-occurring context, not a boost")
-    # GDPNOW (a freshly-updated `expectations` nowcast) must NOT masquerade as a
-    # release event, even though it is in-window and release_stats-typed.
+    # GDPNOW, a nowcast, fires no release event...
     _check(not any(e["name"] == "Atlanta Fed GDPNow (nowcast)" for e in infl["co_occurring_events"]),
            "a fresh nowcast (expectations/release_stats) fires NO release event",
            f"got {infl['co_occurring_events']}")
-    # ...but the nowcast IS freshness-tracked (fresh_prints covers all
-    # release_stats series, not just scheduled releases), so the interpreter can
-    # read its staleness deterministically.
+    # ...but its freshness is still tracked.
     fresh_ids = {fp["ref"] for fp in infl["fresh_prints"]}
     _check("CPIAUCSL" in fresh_ids and "GDPNOW" in fresh_ids,
            "fresh_prints tracks every release_stats data_ref (CPI + the nowcast)",
@@ -422,11 +331,7 @@ if __name__ == "__main__":
     _check(all("fresh" in fp and "last_updated" in fp for fp in infl["fresh_prints"]),
            "each fresh_prints entry carries a deterministic fresh flag + date")
 
-    # --- THE WINDOW SPLIT ---
-    # PAYEMS landed as_of - 5d: inside the 7-day freshness window, outside the
-    # 3-day event window. Under the old collapsed window this state could not be
-    # represented, and a weekly cadence therefore forced abstention on every
-    # scheduled release that did not land in the last two days.
+    # --- Window split: PAYEMS (as_of - 5d) is fresh but not an event.
     payems = next((fp for fp in infl["fresh_prints"] if fp["ref"] == "PAYEMS"), None)
     _check(payems is not None and payems["fresh"] is True,
            "a print inside the freshness window but outside the event window is FRESH",
@@ -434,7 +339,6 @@ if __name__ == "__main__":
     _check(not any(e["name"] == "Nonfarm payrolls" for e in infl["co_occurring_events"]),
            "...and fires NO co-occurring event -- co-occurrence is the shorter window",
            f"got {infl['co_occurring_events']}")
-    # The windows must be independently settable, or they are not really separate.
     narrow = annotate_snapshot(
         SCORING_FAKE_SNAPSHOT, source_weights=SCORING_FAKE_WEIGHTS,
         primary_domains=SCORING_FAKE_PRIMARY, top_n=2, freshness_window_days=2,
@@ -446,7 +350,7 @@ if __name__ == "__main__":
     _check(any(e["kind"] == "release" for e in narrow["co_occurring_events"]),
            "...while leaving the event window untouched (CPI still co-occurs)",
            f"got {narrow['co_occurring_events']}")
-    # The old coupling read snapshot["days_back"]. Nothing may resurrect it.
+    # The old `days_back` key must not be read.
     orphaned = annotate_snapshot(
         {**SCORING_FAKE_SNAPSHOT, "days_back": 1,
          "freshness_window_days": None, "event_window_days": None},
@@ -461,8 +365,7 @@ if __name__ == "__main__":
     _check(any(e["kind"] == "cbank" for e in mp["co_occurring_events"]),
            "the in-window FOMC statement is surfaced as a co-occurring event")
 
-    # Cluster triage: a tier_primary-sourced cluster surfaces above an
-    # otherwise-identical tier_3 one; tone plays no role.
+    # A primary-source cluster outranks an otherwise identical tier_3 one.
     mp_clusters = out["buckets"]["monetary_policy"]["clusters"]
     _check(mp_clusters[0]["signals"]["has_primary"] is True,
            "the primary-source (central-bank domain) cluster is surfaced first")
@@ -476,15 +379,8 @@ if __name__ == "__main__":
     _check("evidence" not in SCORING_FAKE_SNAPSHOT["buckets"]["inflation"],
            "input snapshot is not mutated (annotate builds a new dict)")
 
-    # CREDENTIAL SURFACE. This module runs in the process that handles untrusted
-    # RSS and web content, so importing it must not pull a module that calls
-    # load_dotenv -- which would copy every project secret, the two MODEL keys
-    # included, into exactly that process. It did, for months, through a
-    # re-export in gdelt.py: documented in three places and asserted in none.
-    #
-    # A SUBPROCESS is required. In this interpreter something else has usually
-    # imported gdelt already, so an in-process check passes while proving
-    # nothing about a fresh one.
+    # Importing this module must not run load_dotenv. Checked in a fresh
+    # subprocess, since gdelt may already be imported here.
     import json
     import subprocess
 

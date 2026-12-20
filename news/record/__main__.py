@@ -1,11 +1,6 @@
-"""`python -m news.record` — ingest, show, history, citing, confirm/revert, backup.
+"""`python -m news.record`: ingest, show, history, citing, confirm/revert, backup.
 
-The CLI is a caller of the store, never the place a rule lives: double-ingest is
-refused by `UNIQUE(product, source_run)`, a reasonless revert by a CHECK
-constraint, an orphaned evidence row by a FOREIGN KEY. Anything the CLI could
-"enforce" a second caller could bypass.
-
-`--self-test` is offline and free; the Record touches no model.
+Rules are enforced by the schema, not here. `--self-test` is offline and free.
 """
 
 import argparse
@@ -21,7 +16,7 @@ from news.record.ingest import ingest_file
 DEFAULT_ACTOR = "cli"
 
 
-# --- rendering --------------------------------------------------------------
+# --- Rendering
 
 def _print_reads(conn, rows, *, detail: bool = False) -> None:
     if not rows:
@@ -59,10 +54,7 @@ def cmd_show(conn, args) -> int:
     print(f"[record] {args.product} | edition {edition['edition_id']} | "
           f"{edition['source_run']} | as_of {edition['as_of']} | "
           f"{len(query.editions(conn, args.product))} editions recorded")
-    # Two queries, deliberately. The visible set is NOT `audit` minus
-    # `quarantined`: a `review_cleared` disposition puts a quarantined read back
-    # in, and that lives in the SQL. Filtering here would silently re-hide every
-    # read a human had cleared.
+    # Two queries: a cleared read is visible again, which only the SQL knows.
     audit = query.current_reads(conn, args.product, include_quarantined=True)
     visible = query.current_reads(conn, args.product)
     rows = audit if args.include_quarantined else visible
@@ -71,8 +63,6 @@ def cmd_show(conn, args) -> int:
     _print_reads(conn, rows, detail=args.detail)
 
     rates = query.disposition_rates(conn, args.product)
-    # Printed unconditionally: a mechanism used asymmetrically should be visible
-    # without anyone having to go looking for it.
     print(f"[record] dispositions: {rates['confirm']} confirmed, "
           f"{rates['revert']} reverted, {rates['review_cleared']} review-cleared")
     if not args.include_quarantined:
@@ -143,7 +133,7 @@ def cmd_backup(conn, args) -> int:
     return 0
 
 
-# --- self-test --------------------------------------------------------------
+# --- Self-test
 
 def _run_selftest() -> bool:
     passed = True
@@ -157,7 +147,7 @@ def _run_selftest() -> bool:
     from news.record.ingest import (BASE_OUTPUT_FIELDS, IMMATERIAL_STATES,
                                     MATERIAL_FIELDS, material_key)
 
-    # (a) the source guards -- the rules SQLite cannot hold.
+    # (a) Source guards.
     offenders = store.string_sql_offenders()
     check(not offenders, "every SQL argument is statically determined -- no "
                          "f-string, % format, .format() or runtime value",
@@ -172,8 +162,7 @@ def _run_selftest() -> bool:
                          "-- append-only is a property of the code",
           f"offenders: {mutations}")
 
-    # A guard that passes on clean code proves nothing. `_is_static_sql` ALLOWS
-    # literal concatenation, so what it still refuses is asserted directly.
+    # The guard must also be seen to refuse.
     with tempfile.TemporaryDirectory() as probe_dir:
         probe = Path(probe_dir) / "probe.py"
         probe.write_text(
@@ -197,12 +186,10 @@ def _run_selftest() -> bool:
                store.mutation_offenders(Path(probe_dir))] == [9],
               "...and the append-only guard still finds a DELETE")
 
-    # (b) the field list is written out to keep this package stdlib-only, so it
-    #     is asserted against the pydantic model rather than trusted.
+    # (b) The copied field list matches the pydantic model.
     try:
         from news.interpreters.schema import schema_for
-        # `growth` carries one state, so its schema minus `state` is exactly
-        # the set of fields every theme shares -- base plus `plain_summary`.
+        # growth has one state, so its fields minus `state` are the shared ones.
         shared = set(schema_for("growth").model_fields) - {"state"}
         check(BASE_OUTPUT_FIELDS == shared,
               "BASE_OUTPUT_FIELDS matches a theme schema's non-state fields "
@@ -226,7 +213,7 @@ def _run_selftest() -> bool:
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
 
-        # (c) migration: rows written under one version survive a forward step.
+        # (c) Rows survive a migration.
         db = tmp / "migrate.db"
         conn = store.open_record(db)
         first = ingest_file(conn, fixtures.write(fixtures.edition_one(), tmp))
@@ -260,8 +247,7 @@ def _run_selftest() -> bool:
             check(False, "a future-version record is refused", "accepted")
         conn.close()
 
-        # (c1) the REAL v1 -> v2 step: a v1 row survives and gains an empty
-        #      plain_summary column.
+        # (c1) The real v1 -> v2 step.
         v1_db = tmp / "v1.db"
         original = store.MIGRATIONS
         try:
@@ -284,10 +270,7 @@ def _run_selftest() -> bool:
               "a real v1 record migrates to v2: rows intact, plain_summary added empty")
         v2.close()
 
-        # (c2) MIGRATION ATOMICITY, tested by making one FAIL. The happy path
-        #      above passes just as well when the statements run in autocommit,
-        #      which is what `with conn:` actually did -- a half-applied
-        #      migration then left the record unopenable through its own CLI.
+        # (c2) A failing migration rolls back completely.
         broken_db = tmp / "atomic.db"
         original = store.MIGRATIONS
         try:
@@ -307,14 +290,13 @@ def _run_selftest() -> bool:
             broken.close()
         finally:
             store.MIGRATIONS = original
-        # ...and the file is still usable afterwards, which is what a caller
-        # actually needs: the failure must be retryable, not terminal.
+        # ...and can be retried.
         retried = store.open_record(broken_db)
         check(store.current_version(retried) == store.RECORD_VERSION,
               "...and the SAME file migrates cleanly on the next attempt")
         retried.close()
 
-        # (d) ingest, idempotence, and the material diff.
+        # (d) Ingest, idempotence, and the material diff.
         db = tmp / "record.db"
         conn = store.open_record(db)
         one = ingest_file(conn, fixtures.write(fixtures.edition_one(), tmp))
@@ -354,14 +336,13 @@ def _run_selftest() -> bool:
               "the FIRST read of a theme has no prior, so it keeps the model's "
               "own status")
 
-        # (e) states round-trip, both of them.
+        # (e) Both states round-trip.
         policy = query.find_event(conn, "policy_stance")
         check(query.states_for(conn, policy["event_id"])
               == {"state": "modestly_restrictive", "rstar_sensitivity": "robust_to_rstar"},
               "a theme with extra_states round-trips BOTH states")
 
-        # (f) THE OUT-OF-ORDER CASE that material_key + LAG exists for: ingest an
-        #     OLDER edition last and the derivation is still right.
+        # (f) An older edition ingested last is still placed correctly.
         ooo = store.open_record(tmp / "ooo.db")
         ingest_file(ooo, fixtures.write(fixtures.edition_two(), tmp))
         ingest_file(ooo, fixtures.write(fixtures.edition_one(), tmp))
@@ -373,7 +354,7 @@ def _run_selftest() -> bool:
               "right status -- nothing stored had to be corrected", f"got {history}")
         ooo.close()
 
-        # (g) quarantine.
+        # (g) Quarantine.
         flagged = ingest_file(conn, fixtures.write(fixtures.edition_flagged(), tmp))
         check(flagged.quarantined == 1, "an injection_flagged read is STORED, "
                                         "counted and quarantined")
@@ -383,8 +364,7 @@ def _run_selftest() -> bool:
               "a quarantined read is absent from current_reads and present for "
               "audit -- the readers differ by one default, nothing was dropped")
 
-        # A PROMPT-time flag is surfaced, never quarantined: the desk may never
-        # have cited the flagged headline.
+        # A prompt-time flag is surfaced, not quarantined.
         pf = store.open_record(tmp / "prompt_flagged.db")
         pf_res = ingest_file(pf, fixtures.write(fixtures.edition_prompt_flagged(), tmp))
         pf_flags = {row[0] for row in pf.execute("SELECT flag FROM read_flags")}
@@ -402,7 +382,7 @@ def _run_selftest() -> bool:
         check("growth" in {r["theme"] for r in query.current_reads(conn)},
               "a review_cleared disposition lifts the quarantine")
 
-        # (h) the disposition guard.
+        # (h) A revert needs a reason.
         try:
             query.add_disposition(conn, event["event_id"], "revert", "   ",
                                   "selftest")
@@ -425,10 +405,7 @@ def _run_selftest() -> bool:
         check(reverted["read"] and reverted["importance"] == "high",
               "the reverted read keeps its text and its judgment permanently")
 
-        # (h2) the FOREIGN KEY is only enforced while `PRAGMA foreign_keys` is
-        #      ON, which is per-CONNECTION and OFF by default -- so the DDL
-        #      constraint can be entirely inert with nothing to notice. Asserted
-        #      rather than assumed.
+        # (h2) The foreign key is enforced.
         try:
             with conn:
                 conn.execute("INSERT INTO read_states (event_id, name, slot) "
@@ -441,7 +418,7 @@ def _run_selftest() -> bool:
         else:
             check(False, "an orphan child row is refused", "accepted")
 
-        # (h3) backup, and that it does not leave the copy locked.
+        # (h3) Backup does not leave the copy locked.
         copy_path = tmp / "copy.db"
         store.backup(conn, copy_path)
         copied = store.open_record(copy_path)
@@ -451,7 +428,7 @@ def _run_selftest() -> bool:
         copied.close()
         copy_path.unlink()  # fails on Windows if backup leaked the handle
 
-        # (i) evidence, and the article resolution that makes a citation durable.
+        # (i) Evidence and article resolution.
         article = conn.execute(
             "SELECT url, title FROM read_evidence WHERE ref = ?", ("3.2",)).fetchone()
         check(article and article["url"] == "https://example.invalid/a",
@@ -463,7 +440,7 @@ def _run_selftest() -> bool:
         check(len(citing) >= 3, "reads_citing answers the accountability question",
               f"got {len(citing)}")
 
-        # (j) a unit that errored has no read to record, and says so.
+        # (j) An errored desk is reported.
         errored = fixtures.document("run_20260122T000000Z.json",
                                     "2026-01-22T00:00:00Z",
                                     {"growth": fixtures.read_unit(
@@ -483,17 +460,13 @@ def _run_selftest() -> bool:
               and material_key(unit) != material_key(moved),
               "material_key ignores the immaterial fields and moves with `state`")
 
-        # (l) E9: the sequence is ordered on the EDITION's `as_of`, never on the
-        #     denormalised copy `ingest` writes onto every read.
+        # (l) Ordering uses the edition's as_of, not the per-read copy.
         check(not query.as_of_divergences(conn),
               "every read's `as_of` equals its own edition's -- the copy cannot "
               "have drifted from the value the sequence is ordered on",
               f"divergent: {[dict(r) for r in query.as_of_divergences(conn)]}")
 
-        # A guard that only ever passes proves nothing. This record is built by
-        # hand with the two columns deliberately in OPPOSITE orders, which
-        # `ingest_file` cannot produce -- so it tests the ordering directly
-        # rather than testing that ingest is well behaved.
+        # Built by hand with the two columns in opposite orders.
         forged = store.open_record(tmp / "asof.db")
         with forged:
             for eid, edition_as_of, read_as_of in (
@@ -524,7 +497,7 @@ def _run_selftest() -> bool:
     return passed
 
 
-# --- entry point ------------------------------------------------------------
+# --- Entry point
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m news.record",

@@ -1,15 +1,9 @@
-"""Clusters near-duplicate articles — one story covered by several outlets, or
-matched by several taxonomy buckets — so scoring.py treats a cluster as one
-story rather than one per duplicate.
+"""Groups articles about the same story, so each story counts once.
 
-Two implementations: `leader_cluster_articles` (default, centroid-based, more
-accurate) and `dedup_articles` (faster single-linkage, kept as a baseline). Both
-embed TITLES, so a semantic match survives rewording that lexical matching
-misses, and gate merges by entity disjointness (blocking "Fed" vs "ECB" template
-swaps that embed too close) and a seendate window.
-
-HF_HUB_OFFLINE is set before importing sentence_transformers/spacy, so this makes
-no network call once the models are cached locally.
+Titles are embedded with a sentence-transformer. A merge is blocked when the
+named entities differ ("Fed" vs "ECB") or the dates are too far apart.
+`leader_cluster_articles` (centroid-based) is the default; `dedup_articles`
+(single-linkage) is kept as the baseline. Runs offline once models are cached.
 """
 
 import html
@@ -30,16 +24,9 @@ from sentence_transformers import SentenceTransformer
 from sklearn.neighbors import NearestNeighbors
 
 EMBEDDING_MODEL_NAME = "all-MiniLM-L12-v2"
-# PIN THE WEIGHTS, NOT JUST THE LIBRARY. A Hub model id resolves to whatever
-# `main` points at today, so pinning sentence-transformers in requirements.txt
-# freezes the CODE and leaves the numbers free to move. New weights change the
-# embeddings, hence the clustering, hence which headlines reach which desk --
-# with every version stamp in the project still reading "current". DEFAULT_EPS
-# and the threshold sweep below are calibrated against exactly this commit.
+# Pin the weights, not just the library: thresholds are calibrated on this commit.
 EMBEDDING_MODEL_REVISION = "a50ef00143b4d5391434df20ae11632588ac25be"
-# The NER weights are pinned in requirements.txt instead: spaCy models install
-# as packages, so the pin is a release wheel URL and `spacy.load` takes the
-# installed package by name with no revision argument to give it.
+# The NER model is pinned in requirements.txt.
 NER_MODEL_NAME = "en_core_web_trf"
 NER_ENTITY_LABELS = {"ORG", "GPE", "PERSON"}
 
@@ -47,16 +34,12 @@ NER_ENTITY_LABELS = {"ORG", "GPE", "PERSON"}
 DEFAULT_EPS = 0.5
 DEFAULT_SEENDATE_GATE_HOURS = 72
 
-# leader_cluster_articles()'s join threshold on cosine similarity to a
-# cluster's running centroid -- NOT the same value as `1 - DEFAULT_EPS`.
-# Centroid similarity and single-linkage's closest-single-pair similarity
-# are different quantities, calibrated separately against the fixture set.
+# Minimum cosine similarity to a cluster's centroid (calibrated separately
+# from DEFAULT_EPS).
 LEADER_SIM_THRESHOLD = 0.45
 
-# Alias normalization for entities NER sees only as differing text spans: "Fed"
-# and "Federal Reserve" are one institution and two strings, and would otherwise
-# read as disjoint, falsely blocking a merge. Entities not listed still get
-# unaliased coverage from NER's raw text.
+# Names for the same entity ("Fed", "Federal Reserve"), so they are not read as
+# different.
 ENTITY_ALIASES = [
     {"fed", "federal reserve", "fomc"},
     {"ecb", "european central bank"},
@@ -65,9 +48,7 @@ ENTITY_ALIASES = [
     {"pboc", "people's bank of china"},
 ]
 
-# Outlet boilerplate, stripped before embedding and entity matching. Two
-# identical stories differing only in a trailing " - Reuters" vs " | CNBC"
-# would otherwise carry non-zero distance for no semantic reason.
+# Outlet suffixes (" - Reuters"), stripped before embedding.
 _LEADING_BOILERPLATE = re.compile(
     r"^(BREAKING|EXCLUSIVE|UPDATE|WATCH|JUST IN)\s*:\s*", re.IGNORECASE
 )
@@ -81,10 +62,7 @@ _TRAILING_MEDIA_TAG = re.compile(r"\s*\((Video|Photos?|Opinion)\)\s*$", re.IGNOR
 
 
 def clean_title(title: str | None) -> str:
-    """A missing title cleans to "" rather than raising -- GDELT's PAGE_TITLE is
-    not on every row. `build_cluster_graph` then excludes title-less articles
-    from the similarity search entirely, leaving only the exact-URL gate, since
-    embedding an empty string is not a meaningful comparison."""
+    """Title without outlet suffixes; "" if missing."""
     if not title:
         return ""
     cleaned = html.unescape(title)
@@ -106,10 +84,7 @@ def _canonical_entity(entity_text: str) -> str:
 _embedding_model = None
 _ner_model = None
 
-# Phase timings, accumulated ACROSS the per-bucket calls so a run reports one
-# profile. Purely diagnostic. They exist because the phases scale differently --
-# embed and NER are O(n), the leader loop O(n x clusters) -- so which dominates
-# is a function of the news window, not a fixed property of the module.
+# Phase timings across all buckets, for the run report.
 _PHASE_SECONDS: dict[str, float] = {}
 _PHASE_COUNTS: dict[str, int] = {}
 
@@ -147,11 +122,7 @@ def _get_embedding_model() -> SentenceTransformer:
 
 
 def _get_ner_model():
-    """Loads en_core_web_trf with tagger/parser/attribute_ruler/lemmatizer
-    disabled -- extract_entities() only reads .ents, and those components are
-    downstream of NER (disabling them doesn't change .ents). See DEVLOG.md
-    2026-07-21.
-    """
+    """en_core_web_trf with the components NER does not need disabled."""
     global _ner_model
     if _ner_model is None:
         _ner_model = spacy.load(
@@ -161,15 +132,12 @@ def _get_ner_model():
 
 
 def _parse_date(date: str) -> datetime:
-    """GDELT's GKG DATE column: INT64 YYYYMMDDHHMMSS, stringified by
-    gdelt.py."""
+    """Parse GDELT's YYYYMMDDHHMMSS date."""
     return datetime.strptime(date, "%Y%m%d%H%M%S")
 
 
 def embed_titles(titles: list[str]) -> np.ndarray:
-    """Embeds each title, running the model once per DISTINCT string. Wire
-    syndication produces many byte-identical titles across outlets, so
-    re-embedding one N times is redundant inference."""
+    """Embed each title, once per distinct string."""
     unique_titles = list(dict.fromkeys(titles))
     unique_embeddings = _get_embedding_model().encode(unique_titles)
     embedding_by_title = dict(zip(unique_titles, unique_embeddings))
@@ -177,8 +145,7 @@ def embed_titles(titles: list[str]) -> np.ndarray:
 
 
 def extract_entities(titles: list[str]) -> list[set[str]]:
-    """Named entities per title (ORG/GPE/PERSON only), normalized via
-    ENTITY_ALIASES. Once per distinct title, like embed_titles."""
+    """ORG/GPE/PERSON entities per title, with aliases merged."""
     nlp = _get_ner_model()
     unique_titles = list(dict.fromkeys(titles))
     entities_by_title = {
@@ -197,21 +164,9 @@ def build_cluster_graph(
     eps: float,
     seendate_gate_hours: float,
 ):
-    """A sparse n×n boolean adjacency graph of "should merge" edges -- never a
-    dense matrix, so memory stays O(edges) rather than O(n²).
-
-    Two edge sources:
-      1. Exact-URL matches: unconditional, independent of embeddings and gates.
-      2. Embedding-similarity candidates from an EXACT sparse cosine radius
-         search (sklearn chunks internally and never allocates n×n), then gated
-         on entity mismatch and date gap.
-
-    Title-less articles are excluded from the radius search -- they can only
-    merge via the URL path, so searching their neighbours is wasted work.
-
-    Equivalent to a dense matrix: gates only ever VETO a merge, never create
-    one, so a pair outside `eps` was never going to merge either way.
-    """
+    """Sparse graph of "should merge" edges: identical URLs, plus pairs within
+    `eps` cosine distance that pass the entity and date gates. Untitled
+    articles merge by URL only."""
     n = len(articles)
     gate_seconds = seendate_gate_hours * 3600
     rows: list[int] = []
@@ -236,15 +191,12 @@ def build_cluster_graph(
 
         for local_i, local_j in zip(candidate_graph.row, candidate_graph.col):
             if local_i >= local_j:
-                continue  # undirected graph is symmetric; skip self-loops/dupes
+                continue
             i, j = titled_idx[local_i], titled_idx[local_j]
             if entities[i] and entities[j] and entities[i].isdisjoint(entities[j]):
-                # Mutually exclusive entities -- never the same story, however
-                # similar the embedding.
                 continue
             gap_seconds = abs((dates[i] - dates[j]).total_seconds())
             if gap_seconds > gate_seconds:
-                # Too far apart in time to be the same event, however similar.
                 continue
             rows += [i, j]
             cols += [j, i]
@@ -258,26 +210,20 @@ def dedup_articles(
     eps: float = DEFAULT_EPS,
     seendate_gate_hours: float = DEFAULT_SEENDATE_GATE_HOURS,
 ) -> list[list[dict]]:
-    """Single-linkage clustering via a sparse merge graph. Faster than
-    `leader_cluster_articles` and less accurate on real ground truth, because
-    single-linkage chains. Prefer the leader version; use this only where the
-    speed difference genuinely matters."""
+    """Single-linkage baseline: faster, but less accurate because clusters chain."""
     if not articles:
         return []
 
-    # Phase 1: per-article feature extraction.
     cleaned_titles = [clean_title(a.get("title")) for a in articles]
     embeddings = embed_titles(cleaned_titles)
     entities = extract_entities(cleaned_titles)
     dates = [_parse_date(a["date"]) for a in articles]
 
-    # Phase 2: sparse merge graph (exact-URL edges + gated similarity candidates).
     graph = build_cluster_graph(
         articles, embeddings, entities, dates, cleaned_titles, eps, seendate_gate_hours
     )
 
-    # Phase 3: connected components -- equivalent to DBSCAN(min_samples=1) over
-    # the same gated adjacency.
+    # Connected components (= DBSCAN with min_samples=1).
     _, labels = connected_components(graph, directed=False)
 
     clusters: dict[int, list[dict]] = {}
@@ -292,31 +238,17 @@ def leader_cluster_articles(
     sim_threshold: float = LEADER_SIM_THRESHOLD,
     seendate_gate_hours: float = DEFAULT_SEENDATE_GATE_HOURS,
 ) -> list[list[dict]]:
-    """Default clustering -- prefer this over `dedup_articles`. Centroid-based
-    single-pass leader clustering, which resists single-linkage's chaining (a
-    vague article bridging two distinct stories) by comparing a candidate to a
-    cluster's aggregate centroid rather than its closest single member. Slower
-    and more accurate; evaluation in DEVLOG 2026-07-17.
-
-    Processes articles in (date, url) order. `url` is a deterministic tiebreak:
-    GDELT's DATE is a 15-minute batch timestamp, so most articles tie on date and
-    the result would otherwise follow BigQuery's unstable row order.
-
-    For each article, in order:
-      - exact-URL match against any existing cluster -> unconditional join.
-      - no title -> join only via the URL rule above, else singleton.
-      - else -- among clusters whose entity union isn't disjoint from this
-        article's entities AND whose most recent member is within
-        seendate_gate_hours -- join the highest centroid-cosine-similarity
-        one if >= sim_threshold, else spawn a new cluster. Centroid updates
-        as a running mean.
+    """Default clustering. Each article, in (date, url) order, joins:
+      - a cluster with the same URL, else
+      - the most similar cluster centroid (>= sim_threshold) among those that
+        pass the entity and date gates, else
+      - a new cluster.
+    Comparing with the centroid avoids single-linkage chaining (DEVLOG 2026-07-17).
     """
     if not articles:
         return []
 
     cleaned_titles = [clean_title(a.get("title")) for a in articles]
-    # embed/NER both run once per DISTINCT title, so that -- not len(articles)
-    # -- is the work they actually do.
     n_distinct = len(set(cleaned_titles))
     with _phase("embed", n_distinct):
         embeddings = embed_titles(cleaned_titles)
@@ -375,8 +307,6 @@ def leader_cluster_articles(
             })
             labels[idx] = len(clusters) - 1
 
-    # Counted in articles x clusters, the loop's actual work -- len(articles)
-    # alone would hide that this term grows with BOTH factors.
     _record("cluster", perf_counter() - cluster_start, len(articles) * len(clusters))
 
     result: dict[int, list[dict]] = {}
@@ -424,16 +354,8 @@ def _run_fixture_check(name: str, cluster_fn) -> bool:
 
 
 def _run_threshold_sweep_check() -> bool:
-    """Guards LEADER_SIM_THRESHOLD against silent drift. Re-runs a sweep over
-    a fixed grid of candidate thresholds and asserts (1) the production
-    constant still reproduces the fixture's 10 hand-labeled clusters exactly
-    and (2) it is still the *unique* passing value in the grid -- so a change
-    to the constant, the fixtures, or the embedding model that breaks the
-    calibration fails loudly here instead of silently degrading real
-    clustering. A legitimate re-tune should update this test alongside the
-    constant, on purpose. Calibration methodology + results: DEVLOG.md
-    2026-07-17.
-    """
+    """LEADER_SIM_THRESHOLD must still be the only value in the grid that
+    reproduces the fixture's clusters exactly (DEVLOG 2026-07-17)."""
     from news.processing.fixtures import EXPECTED_CLUSTERS, FAKE_ARTICLES
 
     grid = sorted({0.3, 0.35, 0.4, 0.45, 0.5, 0.6, LEADER_SIM_THRESHOLD})

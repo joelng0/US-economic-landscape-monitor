@@ -1,31 +1,17 @@
-"""Model comparison sandbox for the stage-3 JUDGMENT tier -- makes REAL, paid
-API calls. Never wired into any self-test or automatic path; run manually.
+"""Paid, manual model experiments. Never run automatically.
 
-Three paid, manual tools. The two comparisons share ONE research digest — the
-research pass runs once, so they isolate the judgment model rather than research
-variance; the placebo skips research entirely, for the reason given below.
+  compare_judgment_models  each judgment candidate on the same evidence: tokens,
+                           cost, latency side by side.
+  check_consistency        Check B: one model repeated N times on identical
+                           input; agreement per categorical field.
+  check_placebo            Check C (placebo): a week where nothing moved; how
+                           often the desk still reports a direction or
+                           importance.
+  compare_research_models  each research candidate: tool calls, tokens, and a
+                           check that digest numbers and ids appear in the input.
 
-  compare_judgment_models  every `CANDIDATES` model on the same evidence, with
-                           tokens, cost and latency side by side.
-  check_consistency        Check B: one model, the judgment pass repeated N
-                           times, to test whether low temperature is stable.
-                           Per CATEGORICAL field (found by schema introspection,
-                           prose excluded) the modal value and agreement rate,
-                           plus pairwise Jaccard over cited refs.
-  check_placebo            Check C, placebo half: a week where every number is
-                           present and none of them moved. Reports how often the
-                           desk manufactured a directional impulse or a
-                           moderate/high importance out of it. No research pass —
-                           a quiet week has no news by definition, which scopes
-                           this to the judgment tier.
-
-RIGOR: the token/cost/latency numbers are objective. Eyeballing the outputs for
-"quality" is NOT -- no ground truth, one subjective read, a handful of units.
-
-  compare_research_models  every `RESEARCH_CANDIDATES` model on the same
-                           themes: tool calls, tokens, and a literal fidelity
-                           tripwire (bracketed article ids that resolve, digest
-                           numbers found verbatim in the prompt or a tool result).
+The comparisons reuse one research digest, so only the judgment model varies.
+Token and cost figures are objective; judging output quality by eye is not.
 
 Usage:
     python -m news.interpreters.model_sandbox [theme] [run_json]
@@ -38,8 +24,7 @@ Usage:
 --consistency/--placebo (default: the first). `--research=<model id>` sets the
 research model for the modes that run one (default: the pinned research model).
 
-Needs ANTHROPIC_API_KEY and DEEPSEEK_API_KEY. A candidate whose key is missing
-is skipped with a message, not a crash.
+A candidate whose API key is missing is skipped.
 """
 
 import json
@@ -76,16 +61,10 @@ from news.interpreters.schema import schema_for
 from news.interpreters.tools import extended_history, wikipedia_lookup
 
 # Candidates for the JUDGMENT tier. label -> (family, model_name).
-# A THEME id, not a bucket id: `_theme_setup` resolves against themes.yaml, and
-# the old default `monetary_policy` is a bucket that themes v3 has no theme for,
-# so the documented no-arg invocation raised before any call was made.
-# `policy_stance` also carries `extra_states`, so a repeat exercises the second
-# frozen enum.
+# Must be a theme id. policy_stance also exercises `extra_states`.
 DEFAULT_THEME = "policy_stance"
 
-# The first entry is the pinned default (`--model` falls back to it). DeepSeek
-# offers no dated snapshot to pin. Opus 5.5 is a synthesis-only candidate: Checks
-# B and C run on a base theme, so for it only the side-by-side is meaningful.
+# The first entry is the default. Opus 5.5 is a synthesis-only candidate.
 CANDIDATES: dict[str, tuple[str, str]] = {
     "deepseek-v4-pro (current default)": ("deepseek", "deepseek-v4-pro"),
     "deepseek-flash (V4.1-Flash)": ("deepseek", "deepseek-flash"),
@@ -95,9 +74,7 @@ CANDIDATES: dict[str, tuple[str, str]] = {
 
 RESEARCH_CANDIDATES: tuple[str, ...] = ("claude-haiku-4-5-20251001", "claude-haiku-5-5")
 
-# Approximate $/1M tokens (input, output), for a RELATIVE sense of cost only --
-# not billing-accurate. DeepSeek at PEAK rates (off-peak is half); Haiku 5.5 at
-# its <=100K-token-prompt rate. Omit a model here to skip its cost math.
+# Approximate $/1M tokens (input, output), for relative cost only.
 APPROX_PRICE_PER_M: dict[str, tuple[float, float]] = {
     "deepseek-flash": (0.30, 1.20),
     "deepseek-v4-pro": (1.32, 3.96),
@@ -109,8 +86,8 @@ APPROX_PRICE_PER_M: dict[str, tuple[float, float]] = {
 
 
 def _pick_candidate(text: str | None) -> str:
-    """The CANDIDATES label containing `text` (case-insensitive); the first when
-    `text` is None. Ambiguity or no match is an error, never a silent default."""
+    """The CANDIDATES label containing `text` (default: the first). Ambiguity is
+    an error."""
     if text is None:
         return next(iter(CANDIDATES))
     hits = [lab for lab in CANDIDATES if text.lower() in lab.lower()]
@@ -132,8 +109,7 @@ def _run_research_once(bucket_name: str, bucket: dict, brief: str,
                         global_context: dict, deps,
                         research_model: str | None = None,
                         return_run: bool = False):
-    """Real research pass, run ONCE -- its digest is then reused for every
-    judgment candidate so the comparison isolates judgment quality."""
+    """One real research pass, reused for every judgment candidate."""
     model_name = research_model or RESEARCH_MODEL_NAME
     prompt = build_research_prompt(bucket_name, bucket, global_context)
     agent = Agent(
@@ -159,17 +135,12 @@ _NUMBER_RE = re.compile(r"(?<![\w.])-?\d+(?:,\d{3})*(?:\.\d+)?(?!\w)")
 
 def digest_fidelity(digest: str, prompt: str, tool_texts: list[str],
                     article_ids: set[str]) -> dict:
-    """A LITERAL tripwire on the research digest, not a quality score.
-
-    Bracketed article ids must resolve against the prompt's article index, and
-    every number in the digest should appear verbatim in the prompt or in a tool
-    result -- the judgment pass cites the digest, so a rounded 2.8 for 2.83 turns
-    a correct read into `uncited_number`. Article ids are excluded from the
-    number scan. A miss is "look at this", never proof of invention."""
+    """Article ids in the digest must exist, and its numbers should appear
+    verbatim in the prompt or a tool result (a rounded 2.8 for 2.83 counts as a
+    miss). A tripwire, not a quality score."""
     ids = _BRACKET_ID_RE.findall(digest or "")
     bad_ids = sorted({i for i in ids if i not in article_ids})
-    # Whole-number TOKENS, never substrings: "2.8" is inside "2.83", which is
-    # exactly the rounding this exists to catch.
+    # Whole tokens, not substrings ("2.8" is inside "2.83").
     corpus = set(_NUMBER_RE.findall(prompt + "\n" + "\n".join(tool_texts)))
     scrubbed = _BRACKET_ID_RE.sub(" ", digest or "")
     nums = [n for n in _NUMBER_RE.findall(scrubbed) if any(c.isdigit() for c in n)]
@@ -185,8 +156,7 @@ def _tool_return_texts(run_result) -> list[str]:
 
 
 def compare_research_models(themes: list[str], run_json_path: str | None = None) -> list[dict]:
-    """Every RESEARCH_CANDIDATES model on the SAME themes. Paid, manual. Reports
-    tool calls, tokens and the literal fidelity tripwire per theme and model."""
+    """Each research candidate on the same themes. Paid."""
     from news.interpreters.prompt import build_article_index
 
     rows = []
@@ -237,18 +207,15 @@ def compare_research_models(themes: list[str], run_json_path: str | None = None)
 
 
 def _output_type_for(family: str, schema):
-    """The structured-output MODE, per model family. pydantic-ai defaults to
-    forced-tool output, which Claude's THINKING models cannot satisfy -- thinking
-    is incompatible with forced tool use. PromptedOutput embeds JSON in the text
-    response and is thinking-compatible; DeepSeek is fine with the default."""
+    """PromptedOutput for Claude (thinking cannot use forced tools); the
+    default for DeepSeek."""
     if family == "anthropic":
         return PromptedOutput(schema)
     return schema
 
 
 def _run_candidate(family: str, model_name: str, model, schema, brief: str, jprompt: str):
-    """One judgment candidate. Never raises: a bad key, schema mismatch or
-    timeout is isolated so the rest of the comparison still runs."""
+    """One judgment candidate. Never raises."""
     agent = Agent(model, output_type=_output_type_for(family, schema), instructions=brief)
     t0 = time.perf_counter()
     try:
@@ -281,9 +248,7 @@ def _run_candidate(family: str, model_name: str, model, schema, brief: str, jpro
 def _save_sandbox_run(kind: str, unit: str, run_json_path: str | None,
                       metrics: dict, outputs: list,
                       model: str | None = None) -> "Path | None":
-    """Persist a PAID run beside the snapshot it used. Every call here costs real
-    tokens, and nothing was being written -- so a killed run left no trace and a
-    necessity baseline would have to be bought twice."""
+    """Save a paid run beside its snapshot."""
     try:
         run_path = Path(run_json_path or str(latest_run()))
         out = sandbox_path(run_path, kind, unit, model)
@@ -298,8 +263,7 @@ def _save_sandbox_run(kind: str, unit: str, run_json_path: str | None,
 
 
 def _theme_setup(theme_name: str, run_json_path: str | None):
-    """What a paid comparison needs for one THEME: assembled evidence, brief and
-    generated schema. Shared by both entry points so they cannot drift apart."""
+    """Evidence, brief and schema for one theme."""
     from news.processing.themes import (assemble_theme_evidence, load_themes,
                                         theme_spec)
 
@@ -314,34 +278,19 @@ def _theme_setup(theme_name: str, run_json_path: str | None):
             _extract_global_context(snapshot), _deps_from_snapshot(snapshot, unit))
 
 
-# What a desk is entitled to conclude when nothing moved. `Impulse.STEADY` is
-# documented as "looked, and it is not moving -- NOT the same as cant_tell", so
-# the correct quiet-week answer is already in the schema and needs no domain
-# judgment to state. That is what makes the placebo expert-free.
+# The right answers for a week where nothing moved.
 QUIET_IMPULSES = {"steady", "cant_tell"}
 QUIET_IMPORTANCE = {"low", "cant_tell"}
 
 
 def quieten(unit: dict) -> dict:
-    """One week where every number is PRESENT and every number says nothing.
-
-    Not an empty unit: emptiness forces abstention through the schema and tests
-    nothing. Levels keep their ids, labels, axes and units so the prompt renders
-    normally -- only the movement is removed, which is the difference between
-    "we have no evidence" and "the evidence is quiet".
-
-    IMPORTANCE IS LEVEL, PERSISTENCE AND BREADTH, so zeroing the CHANGES is not
-    enough: a measure sitting far from its benchmark is legitimately important on
-    a week when nothing moved. The level therefore moves to its benchmark too.
-    A measure with NO benchmark cannot be neutralised that way -- `quiet_gaps`
-    counts them, and a placebo over a theme full of them is weak evidence."""
+    """A quiet week: every number present, every change zero, and every level
+    moved to its benchmark (a level far from benchmark is legitimately
+    important). Measures with no benchmark cannot be quietened; see quiet_gaps."""
     quiet = copy.deepcopy(unit)
     ev = quiet.get("evidence") or {}
     for lv in ev.get("levels") or []:
-        # Only zero what EXISTS. A measure with no change (GDPC1 is quarterly and
-        # carries none) must not acquire one -- that would render a line the real
-        # prompt never shows, so the placebo would differ from a quiet week in a
-        # second way and the result could not be attributed.
+        # Only zero changes that exist; do not add lines the real prompt lacks.
         for key, quiet_value in (("change", 0.0), ("direction", "flat"),
                                  ("magnitude", "not distinguishable from zero")):
             if lv.get(key) is not None:
@@ -353,24 +302,17 @@ def quieten(unit: dict) -> dict:
         if isinstance(detail, dict):
             if detail.get("percentile") is not None:
                 detail["percentile"] = 50.0
-            # THE LEVEL MOVES TO ITS BENCHMARK, or the picture contradicts
-            # itself: a level of 2.10 beside a benchmark of 2.20 and a distance
-            # of +0.00 is not a quiet week but an incoherent one, and a desk
-            # reading it is answering a different question than we asked.
+            # Move the level to its benchmark so the row stays consistent.
             if detail.get("distance") is not None:
                 detail["distance"] = 0.0
             if detail.get("benchmark_value") is not None:
                 lv["level"] = detail["benchmark_value"]
-        # `at` is the real slot for "in line" (vocabulary.yaml: percentile 30-70),
-        # and `state` is the SPOKEN form of the slot -- leaving it saying "high by
-        # its own history" beside a 50th percentile is the same incoherence one
-        # field over. Recomputed through levels.py's own word table rather than
-        # hardcoded, so the placebo cannot drift from the render.
+        # The matching state word, from levels.py's own word table.
         if lv.get("position") is not None:
             lv["position"] = "at"
             if lv.get("state") is not None:
                 lv["state"] = _quiet_state_word(lv.get("measure")) or lv["state"]
-    # A quiet week is quiet in EVERY leg, not only the numbers.
+    # Quiet in every leg, not only the numbers.
     for key in ("fresh_prints", "co_occurring_events"):
         if key in ev:
             ev[key] = []
@@ -379,10 +321,7 @@ def quieten(unit: dict) -> dict:
 
 
 def _quiet_state_word(measure: str | None) -> str | None:
-    """The word a measure speaks when it sits AT its benchmark, via the same
-    `vocab_theme` -> word table `levels.py` uses. Deferred and best-effort: a
-    hand-built fixture has no config behind it, and a missing word must not sink
-    an offline self-test."""
+    """The state word for a measure at its benchmark, or None."""
     if not measure:
         return None
     try:
@@ -395,26 +334,19 @@ def _quiet_state_word(measure: str | None) -> str | None:
 
 
 def quiet_gaps(unit: dict) -> list:
-    """Measures a quiet week cannot silence: no benchmark, so no level to fall
-    back to. Nearly half the measure set declines to place itself -- the honest
-    answer for them, and a real limit on this check."""
+    """Measures with no benchmark, which a quiet week cannot neutralise."""
     out = []
     for lv in (unit.get("evidence") or {}).get("levels") or []:
         detail = lv.get("position_detail") or {}
-        # A percentile benchmark anchors too -- rank 50 IS the middle. Only a
-        # measure with neither reference keeps a level we cannot neutralise.
+        # A percentile benchmark also works (the 50th percentile).
         if detail.get("benchmark_value") is None and detail.get("percentile") is None:
             out.append(lv.get("measure"))
     return out
 
 
 def placebo_metrics(outputs: list[dict]) -> dict:
-    """How often a desk manufactured a story out of a week that had none.
-
-    A RATE, never a verdict: the model wobbles on identical input (Check B), so
-    one confident run proves as little as one abstention. Only the two
-    theme-independent fields are scored -- auto-failing on `state` would need a
-    per-theme "neutral slot" map, a new one-way door in themes.yaml."""
+    """How often the desk reported a direction or importance in a quiet week.
+    A rate, since the model varies run to run."""
     if not outputs:
         return {"error": "no successful runs"}
     manufactured, overstated, states = [], [], Counter()
@@ -434,15 +366,9 @@ def placebo_metrics(outputs: list[dict]) -> dict:
 def check_placebo(theme_name: str, run_json_path: str | None = None,
                   candidate_label: str | None = None, n_repeats: int = 3) -> dict:
     # (`candidate_label` may be any unique substring of a CANDIDATES label.)
-    """Check C, placebo half: a dead-quiet week must not produce a story.
-
-    Bounds OPERATION, not only evaluation. Fresh data stops lookahead on the
-    INPUTS; it does nothing about memorised pre-cutoff priors colouring a read
-    where the snapshot is thin -- and thin is the common case, not the rare one.
-
-    The research pass is SKIPPED: a quiet week has no news by definition, and
-    that scopes this to the judgment tier, the same isolation rationale that
-    makes Check B run research once. Makes N real, paid judgment calls."""
+    """Check C (placebo): a quiet week must not produce a story. Tests whether
+    memorised priors colour a thin-evidence read. No research pass; N paid
+    judgment calls."""
     candidate_label = _pick_candidate(candidate_label)
     family, model_name = CANDIDATES[candidate_label]
     print(f"[sandbox/placebo] theme: {theme_name}\n"
@@ -479,9 +405,7 @@ def check_placebo(theme_name: str, run_json_path: str | None = None,
     metrics["n_errors"] = len(errors)
     metrics["usage_total"] = {"input_tokens": total_in, "output_tokens": total_out,
                               "total_tokens": total_in + total_out}
-    # Check A over the placebo output, free. On evidence where every change is
-    # zero, a directional impulse must still cite an on-axis number, so these two
-    # codes carry far more signal here than on a live run.
+    # Check A on the placebo output (free).
     findings = []
     for o in outputs:
         findings += check_impulse_axis(o, quiet)[0]
@@ -520,9 +444,7 @@ def _print_placebo(theme_name: str, candidate_label: str, metrics: dict) -> None
 
 def compare_judgment_models(bucket_name: str, run_json_path: str | None = None,
                             research_model: str | None = None) -> list[dict]:
-    """Run every CANDIDATES entry on the SAME theme and evidence digest. Prints a
-    comparison table plus each candidate's output, and returns the raw results.
-    Makes real, paid API calls."""
+    """Each judgment candidate on the same theme and digest. Paid."""
     print(f"[sandbox] theme: {bucket_name}\n")
     snapshot, bucket, brief, schema, global_context, deps = _theme_setup(
         bucket_name, run_json_path)
@@ -544,7 +466,7 @@ def compare_judgment_models(bucket_name: str, run_json_path: str | None = None,
             results.append({"model": label, "error": str(exc)})
             continue
         r = _run_candidate(family, model_name, model, schema, brief, jprompt)
-        r["model"] = label  # display label, not the raw model_name
+        r["model"] = label
         results.append(r)
 
     _save_sandbox_run("compare", bucket_name, run_json_path,
@@ -578,8 +500,6 @@ def _print_comparison(results: list[dict]) -> None:
             print(f"  ERROR: {r['error']}")
             continue
         out = r["output"]
-        # Judgment axes first, then the theme's own fields, then prose -- so two
-        # candidates compare without scrolling.
         for f in ("status", "state", "growth_impulse", "inflation_impulse",
                   "persistence", "measure_breadth", "importance"):
             print(f"  {f:<22} {out.get(f)}")
@@ -599,12 +519,10 @@ def _print_comparison(results: list[dict]) -> None:
             print(f"  flags: {out['flags']}")
 
 
-# --- Check B: run-to-run consistency (Layer B of the eval plan) -------------
+# --- Check B: run-to-run consistency
 
 def _categorical_field_names(schema) -> list[str]:
-    """Field names typed Literal[...] or Enum -- the hard-typed judgment axes
-    worth agreement-testing. Free-text fields are excluded, since exact-string
-    agreement on prose is not the question; `evidence` gets Jaccard instead."""
+    """Enum and Literal field names (prose is excluded)."""
     names = []
     for name, field in schema.model_fields.items():
         ann = field.annotation
@@ -616,8 +534,7 @@ def _categorical_field_names(schema) -> list[str]:
 
 
 def _consistency_metrics(outputs: list[dict], schema) -> dict:
-    """Stability metrics over N repeated outputs for the SAME input and model.
-    Pure, so it is offline-testable independent of any API call."""
+    """Agreement per field and Jaccard over cited refs, across N outputs."""
     if len(outputs) < 2:
         return {"n_runs": len(outputs), "error": "need >=2 successful runs to measure agreement"}
 
@@ -655,9 +572,7 @@ def check_consistency(
     candidate_label: str | None = None, n_repeats: int = 5,
     research_model: str | None = None,
 ) -> dict:
-    """Run the SAME judgment candidate on the SAME evidence N times; report
-    stability. Makes N real, paid judgment calls (research runs once, reused --
-    see module docstring)."""
+    """One candidate on the same evidence N times. Paid."""
     candidate_label = _pick_candidate(candidate_label)
     family, model_name = CANDIDATES[candidate_label]
     print(f"[sandbox/consistency] theme: {bucket_name}\n"
@@ -719,10 +634,7 @@ def _print_consistency(bucket_name: str, candidate_label: str, metrics: dict) ->
 
 
 def _run_selftest() -> bool:
-    """Offline: _consistency_metrics + _categorical_field_names over synthetic
-    outputs -- no network/key/spend. Only the deterministic metrics math is
-    exercised; check_consistency itself always makes real calls (module
-    docstring) and is NOT run here."""
+    """Offline tests of the metric functions (no paid calls)."""
     schema = schema_for("inflation", kind="theme")
 
     passed = True
@@ -733,8 +645,7 @@ def _run_selftest() -> bool:
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
     fields = _categorical_field_names(schema)
-    # `state` is the per-theme field, so its presence is what proves the
-    # introspection reaches a GENERATED schema and not just the shared base.
+    # `state` proves this reached a generated theme schema.
     _check(all(f in fields for f in ("importance", "growth_impulse", "state")),
            "categorical fields include the base axes and the theme's own state",
            f"got {fields}")
@@ -775,8 +686,7 @@ def _run_selftest() -> bool:
     single = _consistency_metrics([out()], schema)
     _check("error" in single, "a single successful run reports an error, not bogus metrics")
 
-    # (e) the placebo's two pure functions -- offline, no spend. `check_placebo`
-    # itself always makes real calls and is NOT run here (module docstring).
+    # (e) The placebo's pure functions.
     src = {"theme": "growth", "tier": "base", "clusters": [{"size": 3}],
            "evidence": {
                "levels": [
@@ -827,9 +737,7 @@ def _run_selftest() -> bool:
            "states are reported for reading, never scored")
     _check("error" in placebo_metrics([]), "no successful runs says so plainly")
 
-    # The CLI default must name a real THEME. Nothing else here touches
-    # themes.yaml, so a rename or a tier edit silently broke the documented
-    # no-arg invocation -- which is exactly how it sat broken for weeks.
+    # The CLI default must be a real theme.
     from news.processing.themes import load_themes, theme_spec
     _check(theme_spec(DEFAULT_THEME, load_themes()) is not None,
            f"the CLI default {DEFAULT_THEME!r} is a real theme, not a bucket id")
@@ -848,7 +756,7 @@ def _run_selftest() -> bool:
            and all(m in APPROX_PRICE_PER_M for m in RESEARCH_CANDIDATES),
            "every candidate has a price, so no comparison row silently lacks a cost")
 
-    # Sampling: Claude 5-generation models get NO temperature (a 400 otherwise).
+    # Claude 5 models get no temperature.
     from news.interpreters.client import model_settings_for as _msf
     _check(_msf("claude-haiku-5-5") == {} and _msf("claude-opus-5-5") == {}
            and _msf("claude-sonnet-5-5") == {}
@@ -871,8 +779,7 @@ def _run_selftest() -> bool:
 
 
 if __name__ == "__main__":
-    # Prints raw model output -- arbitrary Unicode vs Windows' cp1252 default on
-    # redirected stdout. See evaluate_interpret.py's __main__ / DEVLOG 2026-07-30.
+    # UTF-8 output even when redirected on Windows.
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 
     if "--self-test" in sys.argv:

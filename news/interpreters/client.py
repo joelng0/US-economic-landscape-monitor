@@ -1,24 +1,9 @@
-"""Model client bootstrap for the stage-3 interpreters (pydantic-ai).
+"""The two model tiers: RESEARCH (cheap tool-calling) and JUDGMENT (structured
+output, no tools). Model ids are pinned, never a "latest" alias.
 
-Builds the two model tiers `interpret.py`'s two-pass loop uses: a RESEARCH tier
-(cheap, reliable tool-calling) and a JUDGMENT tier (structured output, no
-tools). `anthropic_model`/`deepseek_model` build any model id; the
-`get_*_model` pair are the pinned defaults. Ids are pinned constants, never a
-"latest" alias, so a provider-side swap cannot silently change behaviour.
-`model_sandbox.py` is where a candidate is compared before a default moves.
-
-Construction is lazy, so a missing key fails only on a live run — offline
-self-tests inject mocks and never reach here.
-
-LEAST PRIVILEGE: only the two model keys are read, via `dotenv_values` into a
-module-local mapping, never `load_dotenv` — that would copy every project secret
-into the paid process to obtain two.
-
-Every value handed to a provider is registered in `KNOWN_SECRET_VALUES`, which
-`redact` applies before any error string is persisted. Loader and scrubber stay
-in ONE module: the code that holds a secret owns the code that hides it. The
-GENERIC env scan is delegated to `news.redaction`, a stdlib leaf stage 2 shares
--- stage 2 cannot import this module without gaining both model keys.
+Reads ONLY the two model keys, via `dotenv_values` (never `load_dotenv`, which
+would export every project secret into this process). Every key handed to a
+provider is registered so `redact` can hide it in errors.
 """
 
 import json
@@ -35,28 +20,22 @@ from news.redaction import MIN_SECRET_LEN, PLACEHOLDER
 from news.redaction import redact as _env_redact
 from news.interpreters.paths import ENV_PATH
 
-# The ONLY secrets stage 3 may read. _require refuses anything else, so a later
-# edit can't quietly widen the process's credential surface.
+# The only secrets this process may read; _require refuses any other.
 INTERPRETER_ENV_KEYS = ("ANTHROPIC_API_KEY", "DEEPSEEK_API_KEY")
 
 # Parsed, NOT exported into os.environ.
 _DOTENV = dotenv_values(ENV_PATH)
 
-# Secret VALUES handed to a provider this session, for _redact. Values only --
-# never written out, never logged.
+# Keys handed to a provider this session, for redact(). Never written out.
 KNOWN_SECRET_VALUES: set[str] = set()
 
 # Model choice and the measurements behind it: DEVLOG 2026-11-17.
 RESEARCH_MODEL_NAME = "claude-haiku-5-5"
-# DeepSeek serves FLOATING names only -- there is no dated snapshot to pin, and
-# `deepseek-v4-flash` was silently re-pointed at V4.1. So the model the provider
-# reports serving is recorded per call (`usage.<pass>.served_models`). Thinking
-# is ON by default; pydantic-ai keys its tool_choice rules on the `deepseek-v4-`
-# prefix, which this name carries.
+# DeepSeek has no dated snapshots to pin, so the model actually served is
+# recorded per call (`usage.<pass>.served_models`).
 JUDGMENT_MODEL_NAME = "deepseek-v4-pro"
 
-# Low temperature: run-to-run stability, not a note that flip-flops day to day
-# on the same facts.
+# For run-to-run stability.
 DEFAULT_TEMPERATURE = 0.0
 
 
@@ -64,25 +43,22 @@ def default_model_settings() -> ModelSettings:
     return ModelSettings(temperature=DEFAULT_TEMPERATURE)
 
 
-# Claude 5-generation models reject ANY non-default sampling value with a 400,
-# and the installed pydantic-ai's profiles predate Haiku 5.5 and Opus 5.5, so it
-# cannot strip `temperature` for them itself.
+# Claude 5 models reject any sampling parameter, and the installed pydantic-ai
+# does not know to strip it.
 _NO_SAMPLING_PREFIXES = ("claude-haiku-5", "claude-sonnet-5", "claude-opus-5",
                          "claude-fable-5", "claude-mythos-5")
 
 
 def model_settings_for(model_name: str) -> ModelSettings:
-    """The settings a given model accepts: low temperature where it is allowed,
-    none at all where sampling parameters are rejected."""
+    """Temperature 0 where the model accepts it, nothing where it does not."""
     if model_name.startswith(_NO_SAMPLING_PREFIXES):
         return ModelSettings()
     return default_model_settings()
 
 
 def _require(env_var: str) -> str:
-    """The one place a stage-3 secret is read. Refuses any var outside
-    INTERPRETER_ENV_KEYS and registers the value for redaction. os.environ wins
-    over .env, matching the load_dotenv semantics this replaced."""
+    """Read one allowed key (os.environ first, then .env) and register it for
+    redaction."""
     if env_var not in INTERPRETER_ENV_KEYS:
         raise RuntimeError(
             f"{env_var} is not a stage-3 credential -- the interpreter may only "
@@ -99,22 +75,9 @@ def _require(env_var: str) -> str:
 
 
 def redact(text: str, max_len: int = 500) -> str:
-    """Blank out any known secret value before a string is persisted or shown --
-    defence against a library embedding a key in an exception message, which
-    `_safe_call` would otherwise write into the saved run file. `MIN_SECRET_LEN`
-    avoids over-redacting a trivially short value.
-
-    Lives HERE, beside the loader that populates KNOWN_SECRET_VALUES: the module
-    holding a secret owns the code that hides it, and splitting them is how a
-    change to key loading silently blinds redaction.
-
-    Two sources, in order:
-      1. KNOWN_SECRET_VALUES -- every key handed to a provider this session.
-         AUTHORITATIVE and LOCAL, since stage-3 keys never enter os.environ.
-      2. `news.redaction`, the stdlib leaf stage 2 shares, which scans os.environ
-         by variable NAME. Delegated rather than duplicated: two copies of a
-         scrubber is two places for one to fall behind. It also owns truncation,
-         which must stay last so a cut cannot leave half a key visible."""
+    """Hide secrets before a string is saved or shown (a library may put a key
+    in an exception message). First the keys loaded here, then
+    `news.redaction`'s environment scan, which also truncates."""
     redacted = text
     for value in KNOWN_SECRET_VALUES:
         if value and len(value) >= MIN_SECRET_LEN:
@@ -123,19 +86,16 @@ def redact(text: str, max_len: int = 500) -> str:
 
 
 def anthropic_model(model_name: str) -> AnthropicModel:
-    """Build any Claude model by id. Generic builder behind get_research_model
-    and model_sandbox.py's candidate list, so key-loading stays in one place."""
+    """Any Claude model by id."""
     provider = AnthropicProvider(api_key=_require("ANTHROPIC_API_KEY"))
     return AnthropicModel(model_name, provider=provider)
 
 
 def deepseek_model(model_name: str) -> OpenAIChatModel:
-    """Build any DeepSeek model by id (deepseek-v4-flash, deepseek-v4-pro).
-    Generic builder behind get_judgment_model and model_sandbox.py."""
+    """Any DeepSeek model by id."""
     provider = DeepSeekProvider(api_key=_require("DEEPSEEK_API_KEY"))
-    # pydantic-ai keys DeepSeek's thinking rules (no forced tool_choice) on the
-    # `deepseek-v4-` prefix. `deepseek-flash` is DeepSeek's floating Flash name,
-    # thinking by default, so without the V4 profile every structured call 400s.
+    # Force the V4 profile, or structured calls fail on names without the
+    # `deepseek-v4-` prefix.
     profile = (provider.model_profile("deepseek-v4-flash")
                if model_name == "deepseek-flash" else None)
     return OpenAIChatModel(model_name, provider=provider, profile=profile)
@@ -152,12 +112,8 @@ def get_judgment_model() -> OpenAIChatModel:
 
 
 def _run_selftest() -> bool:
-    """Offline: no key is required and no model is constructed.
-
-    What is asserted here is the CREDENTIAL BOUNDARY, which is a property of
-    this module specifically -- `_require`'s refusal list, the fact that reading
-    a key does not export it to os.environ, and that a key handed to a provider
-    is scrubbed from any string that gets persisted."""
+    """Offline checks of the credential boundary: refused keys, no export to
+    os.environ, and redaction."""
     import subprocess
     import sys
 
@@ -172,8 +128,6 @@ def _run_selftest() -> bool:
            "stage 3 may read exactly the two MODEL keys",
            f"got {INTERPRETER_ENV_KEYS}")
 
-    # The refusal is the boundary: widening it has to be a deliberate edit here,
-    # not a side effect of someone calling _require with a new name.
     for denied in ("FRED_API_KEY", "GOOGLE_CLOUD_PROJECT", "PATH"):
         refused = False
         try:
@@ -182,8 +136,6 @@ def _run_selftest() -> bool:
             refused = "not a stage-3 credential" in str(exc)
         _check(refused, f"_require REFUSES {denied} -- not a stage-3 credential")
 
-    # A registered secret must not survive into a persisted string. This is the
-    # path `interpret.py`'s _safe_call writes into the saved run file.
     probe = "sk-selftest-0123456789abcdef"
     KNOWN_SECRET_VALUES.add(probe)
     try:
@@ -197,11 +149,7 @@ def _run_selftest() -> bool:
     finally:
         KNOWN_SECRET_VALUES.discard(probe)
 
-    # LEAST PRIVILEGE, checked in a FRESH interpreter: dotenv_values parses into
-    # a module-local mapping and must never export into os.environ the way
-    # load_dotenv does. In this process something else has usually run
-    # load_dotenv already, so an in-process check would pass while proving
-    # nothing.
+    # Checked in a fresh interpreter: in this one, load_dotenv may already have run.
     src = (
         "import os, sys, json;"
         "before = set(os.environ);"
@@ -218,10 +166,7 @@ def _run_selftest() -> bool:
         _check(not surface["exported"],
                "importing client.py exports NOTHING into os.environ",
                f"exported {surface['exported']}")
-        # The conjunction is the point, and neither half alone says anything:
-        # .env legitimately holds MORE than the two keys (FRED's among them), so
-        # what matters is that the file really was parsed here AND that none of
-        # the extras reached the environment of the paid process.
+        # .env was parsed AND none of its other keys reached os.environ.
         _check(bool(surface["dotenv_keys"]) and not surface["exported"],
                f"the .env mapping stays module-local -- "
                f"{len(surface['dotenv_keys'])} keys parsed, 0 exported",

@@ -1,28 +1,11 @@
-"""Economic fundamentals + rates curve + calendar — FRED (fredapi).
+"""FRED: economic releases, the rates curve, GDPNow and breakevens, and the
+release calendar.
 
-Tier-1 retrieval (stage 2), off one free key: scheduled data releases
-(CPI/PCE/payrolls/GDP), the rates curve (DGS2/5/10/30, the slope and the term
-premium -- here rather than market.py, since yfinance has no clean 2y), and free
-consensus substitutes (GDPNow, breakevens) standing in for the paid survey
-median. Never call a prior-comparison a "consensus beat."
+Both legs are time-bounded: a socket timeout stops one hung request and a
+wall-clock deadline stops many slow ones (fredapi sets no timeout itself).
+Every series keeps its raw `history`, sized per frequency.
 
-Calendar: "what just landed" is each series' `last_updated`; "what's due" needs a
-raw FRED release-dates call, which fredapi does not wrap -- fetch_release_calendar.
-
-BOTH LEGS ARE TIME-BOUNDED. They are O(N) sequential, and `fredapi` calls
-`urlopen(url)` with no timeout, retry or backoff, so a slow upstream bounds
-nothing. Two complementary controls, neither sufficient alone: a socket ceiling
-that kills one HUNG request, and a leg-level deadline that stops N SLOW ones -- a
-read timeout resets per operation and cannot bound a trickle.
-
-EVERY series retains raw `history`, not just the daily ones. Retrieval preserves
-and interpretation decides, so the window is fixed here (per frequency) and the
-analysis window is stage 3's call via `extended_history` -- a monthly series with
-no history leaves a desk with only what it has memorised.
-
-Pure transforms are fixture-tested (`python -m news.sources.fred`); the live pull
-is `python -m news.sources.fred --live`. `FRED_API_KEY` is read from the
-environment and passed only to the client, never logged.
+Offline tests: `python -m news.sources.fred`; live: `--live`.
 """
 
 import json
@@ -49,55 +32,36 @@ FRED_API_BASE = "https://api.stlouisfed.org/fred"
 
 load_dotenv(PROJECT_ROOT / ".env")
 
-# Fallback window for a series declaring no `freq`, and the floor the daily and
-# weekly frequencies use: a YoY comparison on monthly data plus ~2y of
-# daily-series context, without pulling FRED's full multi-decade history.
+# Fallback window for a series with no `freq`.
 DEFAULT_LOOKBACK_DAYS = 800
 
-# How much raw history to RETAIN per series, sized in OBSERVATIONS rather than
-# calendar time: `extended_history` answers a PATH question -- steady drift or
-# spike-and-revert, and when did it turn -- and below ~12 points it only restates
-# the anchor ladder. One flat day count gives a daily series ~450 points and a
-# quarterly one 9, which is why this is keyed on frequency. The two long windows
-# are deliberate opposite calls on 2020: harmful for weekly claims, necessary for
-# quarterly levels. See DEVLOG 2026-09-07.
+# History kept per frequency, sized to give enough observations (DEVLOG 2026-09-07).
 HISTORY_WINDOW_DAYS = {
     "daily": 800,       # ~450 business-day observations
     "weekly": 800,      # ~114
-    "monthly": 1460,    # ~48, reaching late 2022 -- inside the current regime
-    "quarterly": 3650,  # ~40; nine quarters is not a history
+    "monthly": 1460,    # ~48
+    "quarterly": 3650,  # ~40
 }
 
-# Median observation gap each `freq` claims, for the check below. Deliberately
-# loose: the job is catching a series declared monthly that prints weekly, not
-# policing month lengths or holiday closures.
+# Expected median gap per `freq` (loose: catches monthly-vs-weekly mistakes).
 EXPECTED_SPACING_DAYS = {"daily": 1, "weekly": 7, "monthly": 30, "quarterly": 91}
 
 TRANSFORMS = {"release_stats", "ladder", "rate_stats"}
 
-# Wall clock for a whole leg, sized with headroom over a healthy run rather than
-# to the last measurement: the guard is for an upstream having a bad day, and one
-# pinned to a good day aborts the Friday run. Measurements: DEVLOG 2026-08-10.
+# Wall clock per leg, with headroom (DEVLOG 2026-08-10).
 SNAPSHOT_BUDGET_SECONDS = 240.0
 CALENDAR_BUDGET_SECONDS = 60.0
 
-# Ceiling on ONE socket operation, for fredapi's un-timeouted urlopen. Global
-# while set, so it is installed and restored around the FRED calls only and never
-# left on for yfinance or BigQuery. Bounds a hang, NOT the leg -- it restarts on
-# every operation, which is why the deadline above also exists.
+# Per socket operation; process-global, so set only around FRED calls.
 FRED_SOCKET_TIMEOUT = 20.0
 
-# Marks a series the budget stopped us reaching. It rides the SAME `error` key a
-# genuine failure uses: a measure that silently vanishes looks identical to one
-# that never had a level.
+# Marks a series skipped because the time budget ran out.
 SKIPPED_MARKER = "BudgetExhausted"
 
 
 @contextmanager
 def _socket_timeout(seconds: float):
-    """Install a process-global default socket timeout and restore it. Scoped
-    tightly because it is the only lever on `fredapi`, and leaving it set would
-    silently retimeout every other network client in the process."""
+    """Set the global socket timeout, then restore it."""
     previous = socket.getdefaulttimeout()
     socket.setdefaulttimeout(seconds)
     try:
@@ -107,8 +71,7 @@ def _socket_timeout(seconds: float):
 
 
 def count_skipped_series(snapshot: dict | None) -> int:
-    """How many series the budget skipped. Counted from the entries rather than
-    returned out-of-band, so it stays true for a snapshot reloaded from disk."""
+    """How many series the time budget skipped."""
     if not snapshot:
         return 0
     return sum(
@@ -126,10 +89,7 @@ def load_series_config(path: Path = SERIES_PATH) -> dict:
 
 
 def compute_release_stats(series: pd.Series) -> dict:
-    """Pure transform for scheduled data: latest print + prior + period-over-
-    period change + YoY. YoY uses an as-of lookup ~365d back so it lands on the
-    same month a year earlier regardless of exact release dating. Missing
-    comparisons resolve to None rather than raising."""
+    """Latest print, prior print, change and YoY (None where unavailable)."""
     series = series.dropna()
     if series.empty:
         return {"latest_value": None, "latest_date": None,
@@ -170,20 +130,8 @@ def compute_release_stats(series: pd.Series) -> dict:
 
 
 def compute_rate_stats(series: pd.Series) -> dict:
-    """Pure transform for a series that IS ALREADY A RATE.
-
-    WHY THIS EXISTS. `release_stats` computes percent changes off a LEVEL, so
-    feeding it a rate yields the percent change of a percentage -- "core
-    inflation rose 12%" when the rate went 2.5 to 2.8. The publisher already
-    differenced; the only honest change is the change IN THE RATE, in points.
-
-    So no `change.pct`, deliberately: every change is absolute, and the horizons
-    are named rather than implied.
-
-    `mean_3m` serves the 1-month annualised family, far too noisy to read as a
-    single print. Which number is THE level stays in benchmarks.yaml's
-    `level_from`, exactly as for an index series -- one mechanism, not two.
-    """
+    """For a series that is already a rate: changes in points, never percent
+    (2.5 -> 2.8 is +0.3, not +12%). Also `mean_3m` for noisy monthly rates."""
     series = series.dropna()
     if series.empty:
         return {"latest_value": None, "latest_date": None, "mean_3m": None,
@@ -198,23 +146,15 @@ def compute_rate_stats(series: pd.Series) -> dict:
     out = {
         "latest_value": latest_value,
         "latest_date": latest_date.isoformat(),
-        # Last three OBSERVATIONS, not a 90-day window: these are monthly, and a
-        # window silently returns two points when a release is late.
+        # Last three observations, not 90 days (a late release would drop one).
         "mean_3m": float(series.iloc[-3:].mean()) if len(series) >= 3 else None,
         "changes": {},
     }
     for label, days in (("1m", 30), ("3m", 91), ("6m", 182), ("12m", 365)):
         prior_date, prior = _as_of(series, latest_date - timedelta(days=days))
         if prior is not None:
-            # `abs` only -- a `pct` here reintroduces the percent-of-a-percent
-            # this transform exists to prevent.
             entry = {"abs": latest_value - float(prior), "from_value": float(prior)}
-            # MEAN-TO-MEAN, for a row whose LEVEL is smoothed. A measure reading
-            # `mean_3m` as its level and `changes.3m.abs` as its change differences
-            # two RAW prints, so the change line reintroduces exactly the noise the
-            # level suppresses -- and only one of the two is labelled smoothed.
-            # Measured on median CPI, this is materially quieter: sd 0.375 against
-            # 0.604, median |change| 0.378 against 0.617.
+            # Change between 3-month means, to match a smoothed level.
             if out["mean_3m"] is not None:
                 window = series.loc[:pd.Timestamp(prior_date)]
                 if len(window) >= 3:
@@ -233,10 +173,7 @@ def _apply_transform(series: pd.Series, transform: str) -> dict:
 
 
 def _series_history(series: pd.Series) -> list[list]:
-    """Raw [[iso_date, float_value], ...], mirroring market.py's `history` shape.
-    Values are cast to float or run.py's `default=str` serializer stringifies the
-    numpy ones. Retained on EVERY series so a later consumer can compute any
-    window -- retrieval preserves, interpretation decides."""
+    """[[iso_date, float], ...] (plain floats, so they save as numbers)."""
     series = series.dropna()
     if series.index.tz is not None:
         series = series.tz_localize(None)
@@ -248,16 +185,12 @@ FREQ_MISMATCH_KEY = "freq_mismatch"
 
 
 def _history_window_days(spec: dict) -> int:
-    """Retained-history window for one series. An unannotated or unrecognised
-    `freq` degrades to DEFAULT_LOOKBACK_DAYS rather than failing -- adding a
-    series must not require touching this module."""
+    """History window for a series' `freq`, else the default."""
     return HISTORY_WINDOW_DAYS.get(spec.get("freq"), DEFAULT_LOOKBACK_DAYS)
 
 
 def _median_spacing_days(history: list[list]) -> float | None:
-    """Median gap between consecutive observations, or None below three points.
-    The MEDIAN, not the mean: one long holiday gap or a suspended series must not
-    reclassify a daily series as weekly."""
+    """Median gap between observations, or None below three points."""
     if not history or len(history) < 3:
         return None
     days = [
@@ -270,16 +203,7 @@ def _median_spacing_days(history: list[list]) -> float | None:
 
 
 def check_freq_spacing(freq: str | None, history: list[list]) -> str | None:
-    """A message when observed spacing contradicts the DECLARED `freq`, else None.
-
-    A frequency in config is a claim, and this is the class of error that
-    produced the gap this window sizing exists to close: six series carrying
-    `transform: ladder` print weekly, so a frequency inferred from the transform
-    was wrong for all six. Tolerance is wide on purpose -- the target is
-    monthly-declared-but-weekly, not month lengths.
-
-    A WARNING, never fatal: a publisher changing cadence must not kill a run.
-    """
+    """A warning if the observed spacing contradicts the declared `freq`."""
     expected = EXPECTED_SPACING_DAYS.get(freq or "")
     if expected is None:
         return None
@@ -293,8 +217,7 @@ def check_freq_spacing(freq: str | None, history: list[list]) -> str | None:
 
 
 def count_freq_mismatches(snapshot: dict | None) -> int:
-    """How many series contradicted their declared `freq`. Counted from the
-    entries, like count_skipped_series, so it stays true off disk."""
+    """How many series contradicted their declared `freq`."""
     if not snapshot:
         return 0
     return sum(
@@ -321,25 +244,9 @@ def fetch_fred_snapshot(
     include_history: bool = True,
     budget_seconds: float = SNAPSHOT_BUDGET_SECONDS,
 ) -> dict:
-    """Live fetch -> {group: [per-series entry]}. Each entry carries its config
-    metadata, the transform's output, `last_updated` -- the "what just landed"
-    signal -- and raw `history`. A per-series failure is captured with an "error"
-    marker, not fatal.
-
-    The fetch window is PER SERIES, from its declared `freq`, so the retained
-    history is sized in observations rather than calendar days. `lookback_days`
-    overrides it for every series; it exists for tests and for a one-off pull,
-    and is not what a run uses.
-
-    Every entry carries history because the analysis window is stage 3's call:
-    only `ladder` series used to keep it, which left the macro series a growth or
-    labour desk most wants to look back on unable to look back at all.
-
-    Bounded by `budget_seconds` of wall clock. Once spent, remaining series get a
-    SKIPPED_MARKER error entry instead of a request, so the leg returns partial
-    data that says what is missing and why: a hiccup two-thirds through should
-    not discard the two-thirds that arrived.
-    """
+    """{group: [series entry]} with config, computed stats, `last_updated` and
+    `history`. A failed series gets an "error"; once `budget_seconds` is spent,
+    the rest are marked skipped. `lookback_days` overrides the window (tests)."""
     if config is None:
         config = load_series_config()
     client = _get_client()
@@ -374,15 +281,8 @@ def fetch_fred_snapshot(
                     history = _series_history(series)
                     if include_history:
                         entry["history"] = history
-                        # What retrieval ASKED FOR, stated rather than inferred.
-                        # A consumer cannot recover it from the rows: a monthly
-                        # series' first print lands up to a month inside its own
-                        # window, so a span-based guess reads as truncated at
-                        # exactly the window we retain. See DEVLOG 2026-09-07.
+                        # The window requested (the rows understate it).
                         entry["history_window_days"] = window
-                    # Checked against the FETCHED series, so it holds even when
-                    # history is suppressed. FLAG, NEVER DROP: the mismatch rides
-                    # the entry rather than a log line nobody reads back.
                     mismatch = check_freq_spacing(spec.get("freq"), history)
                     if mismatch:
                         entry[FREQ_MISMATCH_KEY] = mismatch
@@ -396,22 +296,13 @@ def fetch_fred_snapshot(
 
 CALENDAR_CACHE_VERSION = 1
 
-# The series -> release map NEVER expires: CPI belongs to the CPI release
-# permanently, so re-deriving it spends a request per series to learn a constant.
-# A series absent from the cache is fetched individually, so adding one costs one
-# request rather than a rebuild.
-#
-# Release DATES expire slowly. FRED publishes them ~12 months ahead and the cache
-# holds the whole future list, so `next_date` advances out of cache with no
-# request. The TTL trades a RESCHEDULED release showing its old date for up to a
-# month. Acceptable only because the forward calendar is a watchlist hint -- do
-# not reuse this TTL for anything a judgment rests on.
+# Calendar cache: series -> release never expires; release dates expire after
+# the TTL. Fine for a watchlist hint, not for anything a judgment rests on.
 CALENDAR_DATES_TTL_DAYS = 30
 
 
 def _load_calendar_cache(path: Path) -> dict:
-    """Best-effort read. A missing, corrupt or stale-versioned cache is an EMPTY
-    cache, never an error -- this file is regenerable from FRED."""
+    """The cache, or {} if missing, corrupt or stale."""
     try:
         with open(path, "r", encoding="utf-8") as f:
             cache = json.load(f)
@@ -427,7 +318,7 @@ def _save_calendar_cache(cache: dict, path: Path) -> None:
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump(cache, f, indent=2)
-    tmp.replace(path)  # atomic-ish: a killed run leaves the old cache, not half of one
+    tmp.replace(path)  # atomic replace
 
 
 class FredRequestError(RuntimeError):
@@ -435,19 +326,9 @@ class FredRequestError(RuntimeError):
 
 
 def _keyed_get(url: str, params: dict) -> dict:
-    """GET a FRED endpoint whose auth is a QUERY PARAMETER, re-raising scrubbed.
-
-    FRED offers no header auth, so `api_key` is necessarily in the URL -- and
-    `requests` embeds the full URL in connection and timeout exceptions, which
-    `run.py` prints and `_safe_call` writes into the saved snapshot. Scrubbing
-    HERE, at the only place the key meets a URL, is what makes that structural
-    instead of something every future caller has to remember.
-
-    The raise happens OUTSIDE the except block on purpose. `raise ... from None`
-    only suppresses the chain's DISPLAY -- `__context__` still holds the original
-    exception, whose message carries the unredacted URL, one attribute access
-    away. Raising with no exception active leaves `__context__` genuinely empty.
-    """
+    """GET a FRED endpoint with the key in the URL; errors are re-raised with
+    the key removed. The raise is outside the except block so the original
+    exception (with the key) is not kept in `__context__`."""
     try:
         return requests.get(url, params=params, timeout=(5, 15)).json()
     except Exception as exc:  # noqa: BLE001 - re-raised, only the text changes
@@ -463,15 +344,8 @@ def fetch_release_calendar(
     cache_path: Path = CALENDAR_CACHE_PATH,
     force_refresh: bool = False,
 ) -> list[dict]:
-    """Forward "what's due" schedule. fredapi does not wrap release dates, so
-    this hits the raw API: series -> its release, then that release's scheduled
-    dates. Returns [{release_id, release_name, series_ids, next_date}] deduped by
-    release. Requires FRED_API_KEY.
-
-    Cached and bounded by `budget_seconds`. An exhausted budget returns what it
-    could resolve rather than raising -- the caller treats this leg as a
-    nice-to-have.
-    """
+    """Upcoming release dates: [{release_id, release_name, series_ids,
+    next_date}]. Cached; returns what it has if the time budget runs out."""
     key = os.environ.get("FRED_API_KEY")
     if not key:
         raise RuntimeError("FRED_API_KEY is not set -- add it to .env.")
@@ -487,7 +361,7 @@ def fetch_release_calendar(
         fetched_at < (date.today() - timedelta(days=CALENDAR_DATES_TTL_DAYS)).isoformat())
 
     dirty = False
-    complete = True  # cleared if the budget stopped us fetching something
+    complete = True
 
     releases: dict[str, dict] = {}
     for sid in series_ids:
@@ -513,9 +387,7 @@ def fetch_release_calendar(
     calendar = []
     for rid, meta in releases.items():
         dates = dates_by_release.get(rid)
-        # Refetch when stale, unseen, or when the cached future has run out --
-        # the last case stops a long TTL emptying the calendar instead of
-        # showing a stale date.
+        # Refetch when stale, unseen, or out of future dates.
         need = dates_stale or dates is None or not [d for d in dates if d >= today]
         if need:
             if time.monotonic() > deadline:
@@ -539,8 +411,7 @@ def fetch_release_calendar(
         cache = {"version": CALENDAR_CACHE_VERSION,
                  "series_release": series_release,
                  "release_dates": dates_by_release,
-                 # Only stamp a refresh we actually completed, or a budget cut
-                 # short mid-refresh would mark the rest fresh for a month.
+                 # Only stamp a completed refresh.
                  "dates_fetched_at": today if (dates_stale and complete) else fetched_at}
         _save_calendar_cache(cache, cache_path)
 
@@ -549,16 +420,8 @@ def fetch_release_calendar(
 
 
 def _live_smoke_test() -> None:
-    """Live check against real FRED: `python -m news.sources.fred --live`.
-
-    Exercises THIS LEG ALONE -- no GDELT, no BigQuery quota, no dedup. Fixtures
-    cannot prove FRED actually serves ten years of a quarterly series, which is
-    the one assumption the per-frequency windows rest on, so the retained row
-    count and date span print per series and are the point of the run.
-
-    Requires FRED_API_KEY. Do NOT run `benchmarks --refresh` just before this:
-    shared key, one 120 req/min limit.
-    """
+    """Live check of this leg alone (`--live`); prints rows and span per series.
+    Do not run right after `benchmarks --refresh` (shared rate limit)."""
     started = time.monotonic()
     snapshot = fetch_fred_snapshot()
     elapsed = time.monotonic() - started
@@ -586,9 +449,7 @@ def _live_smoke_test() -> None:
             if e.get(FREQ_MISMATCH_KEY):
                 print(f"  {'':<22} !! {e[FREQ_MISMATCH_KEY]}")
 
-    # The summary that says whether the change landed. A series returning far
-    # fewer rows than its window implies is FRED not serving that history -- a
-    # real finding, not a formality.
+    # Series returning far fewer rows than their window implies.
     by_freq: dict[str, list[int]] = {}
     missing = []
     for entries in snapshot.values():
@@ -624,8 +485,7 @@ def _live_smoke_test() -> None:
 if __name__ == "__main__":
     import sys
 
-    # --live is the ONLY network path here; bare `python -m news.sources.fred`
-    # stays offline and free.
+    # Only --live uses the network.
     if "--live" in sys.argv:
         _live_smoke_test()
         raise SystemExit(0)
@@ -658,8 +518,6 @@ if __name__ == "__main__":
            and round(stats["yoy"]["pct"], 4) == round(exp["yoy"]["pct"], 4),
            f"yoy -> {stats['yoy']}")
 
-    # _series_history returns sorted, tz-stripped [[iso_date, float], ...] with
-    # plain floats, so save_run's default=str keeps them numeric.
     hist_series = pd.Series(
         {pd.Timestamp("2026-07-03"): 4.10, pd.Timestamp("2026-07-01"): 4.05}
     )
@@ -669,9 +527,7 @@ if __name__ == "__main__":
     _check(all(isinstance(row[1], float) and not isinstance(row[1], bool) for row in history),
            "history values are plain floats (JSON-safe under default=str)")
 
-    # --- rate_stats: a series that IS a rate. Thirteen monthly observations of an
-    # inflation RATE drifting 2.5 -> 2.8. Worked out by hand: the honest change is
-    # +0.3 POINTS, and +12% is what this transform refuses to compute.
+    # --- rate_stats: a rate drifting 2.5 -> 2.8 changes by +0.3 points.
     rate = pd.Series(
         {pd.Timestamp("2024-12-01"): 2.5}
         | {pd.Timestamp(f"2025-{m:02d}-01"): v for m, v in
@@ -684,8 +540,7 @@ if __name__ == "__main__":
            f"mean_3m averages the last THREE observations -> {rs['mean_3m']}")
     _check(abs(rs["changes"]["12m"]["abs"] - 0.3) < 1e-9,
            f"12m change is +0.3 POINTS -> {rs['changes']['12m']}")
-    # THE WHOLE POINT: release_stats reports +12% here, the percent change of a
-    # percentage. A `pct` key must never appear on any horizon.
+    # No `pct` key on any horizon.
     _check(not any("pct" in c for c in rs["changes"].values()),
            "NO horizon carries a `pct`: the percent change of a rate is the "
            "error this transform exists to prevent",
@@ -706,10 +561,7 @@ if __name__ == "__main__":
            "no mean-to-mean change without a 3m mean to compute it from",
            f"got {short['changes']}")
 
-    # MEAN-TO-MEAN vs RAW. A measure whose LEVEL is `mean_3m` and whose CHANGE is
-    # `changes.3m.abs` differences two raw prints, so a single noisy month drives
-    # the change line the level was smoothed to suppress. Built so the two
-    # disagree on the SIGN, which is the failure mode that reached the desk.
+    # Mean-to-mean and raw changes built to disagree in sign.
     spike = pd.Series({pd.Timestamp(f"2025-{m:02d}-01"): v for m, v in
                        zip(range(1, 13),
                            [3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 3.0, 6.0, 3.0, 3.0, 3.0, 3.0])})
@@ -724,10 +576,7 @@ if __name__ == "__main__":
            "the mean-to-mean change names the earlier average it was taken from, "
            "so the number can be checked", f"got {sorted(sp)}")
 
-    # --- the wall-clock budget. A spent budget must skip every series WITHOUT a
-    # request, visibly. `_get_client` is stubbed, so an attempted request raises
-    # and the entry carries an AttributeError instead of the marker -- which is
-    # itself the assertion.
+    # --- A spent budget skips every series without a request.
     real_get_client = globals()["_get_client"]
     globals()["_get_client"] = lambda: None
     try:
@@ -752,8 +601,7 @@ if __name__ == "__main__":
            and count_skipped_series(None) == 0,
            "count_skipped_series is 0 on a clean snapshot and on None")
 
-    # --- the socket-timeout scope. The default is PROCESS-GLOBAL, so leaving it
-    # set would silently retimeout yfinance and BigQuery. Both paths restore.
+    # --- The socket timeout is restored on both paths.
     before = socket.getdefaulttimeout()
     with _socket_timeout(1.5):
         inside = socket.getdefaulttimeout()
@@ -768,9 +616,7 @@ if __name__ == "__main__":
     _check(socket.getdefaulttimeout() == before,
            "...and restores it when the body raises")
 
-    # --- the release-calendar cache ------------------------------------------
-    # The whole point is the SECOND call making no requests. `requests` is
-    # stubbed in this namespace and every call is counted.
+    # --- Calendar cache: the second call makes no requests.
     import shutil
     import tempfile
 
@@ -844,19 +690,14 @@ if __name__ == "__main__":
            "the cache is stamped and holds both maps (release keys are JSON "
            "strings)", f"got {cached}")
 
-    # --- retained history: the window is PER FREQUENCY and EVERY transform keeps
-    # it. A stubbed client serves the real fetch path, so the window arithmetic,
-    # the history attachment and the spacing check are all exercised together.
-    # Built BACKWARDS from today: the assertion is about how much the WINDOW
-    # retains, so a series ending in the past would have the fixture's end date
-    # doing the truncating instead.
+    # --- History window per frequency, through the real fetch path with a
+    # stubbed client. Series end today, so the window does the truncating.
     def _synthetic(periods: int, step_days: int) -> pd.Series:
         end = pd.Timestamp(date.today())
         idx = [end - pd.Timedelta(days=step_days * i) for i in range(periods)][::-1]
         return pd.Series({t: 100.0 + i * 0.1 for i, t in enumerate(idx)})
 
     _catalogue = {
-        # ~15 years each, so the window truncates rather than the data running out
         "MONTHLY_X": _synthetic(180, 30),
         "QUARTERLY_X": _synthetic(60, 91),
         "WEEKLY_X": _synthetic(780, 7),
@@ -902,8 +743,7 @@ if __name__ == "__main__":
     _check(113 <= _rows["WEEKLY_X"] <= 117,
            f"a weekly series retains ~114 over 800d (got {_rows['WEEKLY_X']})")
 
-    # A frequency in config is a CLAIM. Six series carrying `transform: ladder`
-    # print weekly, so a freq inferred from the transform was wrong for all six.
+    # A declared freq that contradicts the data is flagged.
     _check(got["LIAR_X"].get(FREQ_MISMATCH_KEY) is not None,
            "a series declaring `monthly` while printing every 7 days is FLAGGED",
            f"got {got['LIAR_X'].get(FREQ_MISMATCH_KEY)!r}")
@@ -924,10 +764,7 @@ if __name__ == "__main__":
            "an unannotated series degrades to the default window rather than "
            "failing -- adding a series must not require touching fred.py")
 
-    # --- THE INVARIANCE ASSERTION. Every transform anchors on the LATEST
-    # observation, so lengthening the fetch window adds only older rows and must
-    # not move a single computed statistic. This is what makes the change
-    # provably ADDITIVE rather than a silent recomputation of every level.
+    # --- A longer window must not change any computed statistic.
     _long = _synthetic(180, 30)
     _short = _long[_long.index >= _long.index[-1] - pd.Timedelta(days=800)]
     _check(compute_release_stats(_short) == compute_release_stats(_long),

@@ -1,12 +1,5 @@
-"""Central-bank primary-source RSS — Fed + ECB (feedparser).
-
-Tier-1 retrieval: policy text straight from the bank, unfiltered by media
-interpretation. Always included regardless of ranking, never dedup'd or scored —
-GDELT says how the world reacted, this says what the bank said.
-
-Feeds are listed in `config/cbank_sources.yaml`. Raw bytes go to `feedparser`
-AS-IS; it does its own encoding recovery, so a manual decode is redundant.
-Fetch and `_parse_feed` stay separate so the parse is fixture-testable offline.
+"""Fed and ECB press releases from their RSS feeds: the banks' own words,
+always included and never scored. Feeds are listed in config/cbank_sources.yaml.
 """
 
 import calendar
@@ -22,7 +15,7 @@ from news.sources.contact import HEADERS
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 FEEDS_PATH = PROJECT_ROOT / "news" / "config" / "cbank_sources.yaml"
 
-# (connect, read) timeout -- an unset timeout can hang a whole run on one feed.
+# (connect, read) seconds
 TIMEOUT = (5, 15)
 
 
@@ -40,13 +33,8 @@ def _to_iso(published_parsed) -> str | None:
 
 
 def _parse_feed(raw: bytes, bank: str, feed: str, category: str) -> list[dict]:
-    """Pure parse: raw RSS bytes + feed metadata -> normalized item dicts of
-    {bank, feed, category, title, url, published, summary}.
-
-    Entries missing a title or link are skipped -- there is nothing to reference.
-    A missing summary or date is kept as None. Bytes are handed to feedparser
-    undecoded on purpose; see DEVLOG 2026-07-22.
-    """
+    """Raw RSS bytes -> item dicts. Entries without a title or link are
+    skipped. Bytes go to feedparser undecoded (DEVLOG 2026-07-22)."""
     parsed = feedparser.parse(raw)
     items = []
     for entry in parsed.entries:
@@ -67,8 +55,7 @@ def _parse_feed(raw: bytes, bank: str, feed: str, category: str) -> list[dict]:
 
 
 def _dedup_and_sort(items: list[dict]) -> list[dict]:
-    """Drop cross-feed URL duplicates (a Fed release appears in several feeds),
-    keeping the first seen; sort newest-first. Undated items sort last."""
+    """Drop duplicate URLs across feeds; sort newest first, undated last."""
     seen: set[str] = set()
     unique = []
     for item in items:
@@ -81,12 +68,7 @@ def _dedup_and_sort(items: list[dict]) -> list[dict]:
 
 
 def fetch_cbank_updates(feeds: list[dict] | None = None) -> list[dict]:
-    """Live fetch -> deduped, newest-first items across all configured feeds.
-
-    Best-effort per feed: one failure is printed and skipped so the report still
-    gets the banks that responded. Smoke-tested only; `_parse_feed` carries the
-    fixture tests.
-    """
+    """Fetch every configured feed; a failing feed is reported and skipped."""
     if feeds is None:
         feeds = load_feeds()
 
@@ -103,8 +85,7 @@ def fetch_cbank_updates(feeds: list[dict] | None = None) -> list[dict]:
 
 
 def _live_smoke_test() -> None:
-    """Live check against the real feeds. Not run by `__main__`, which runs the
-    offline fixture test; call it by hand."""
+    """Live check against the real feeds; run by hand."""
     from collections import Counter
 
     items = fetch_cbank_updates()

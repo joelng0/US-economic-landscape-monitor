@@ -1,13 +1,7 @@
-"""Hand-built fake articles with known ground truth, for validating dedup.py and
-scoring.py before real data.
-
-Article dicts use the real GDELT field shape, with `date` in GKG's
-YYYYMMDDHHMMSS format and an optional `title` (exercised by Case 9). Each also
-carries an `id`: Case 6 deliberately reuses one `url` across two articles to
-test the exact-URL shortcut, so `url` cannot serve as a unique test key.
+"""Hand-built articles and snapshots with known answers, for testing dedup.py,
+join.py and scoring.py. Articles are keyed by `id`, since Case 6 reuses a url.
 """
 
-# The stdlib-only leaf, so this stays importable without the stage-2 stack.
 from news.interpreters.paths import SNAPSHOT_VERSION
 
 FAKE_ARTICLES = [
@@ -95,9 +89,7 @@ FAKE_ARTICLES = [
         "matched_themes": ["ECON_CENTRALBANK"],
     },
 
-    # --- Case 7: entity-swap outside the ENTITY_ALIASES list (companies) --
-    # proves the general NER gate covers entities we never hand-curated,
-    # not just central banks.
+    # --- Case 7: entity swap between companies (the general NER gate) ---
     {
         "id": "apple_earnings",
         "title": "Apple Reports Record Q2 Earnings",
@@ -146,11 +138,8 @@ FAKE_ARTICLES = [
         "matched_themes": [],
     },
 
-    # --- Case 9: missing title (PAGE_TITLE not populated for this row) ---
-    # Same URL as fed_hike_reuters (Case 1) -> exact-URL gate must still
-    # force the merge even though there's nothing to embed. A second,
-    # unrelated title-less row proves two title-less articles never merge
-    # with each other via embedding similarity on "".
+    # --- Case 9: missing title. Same URL as Case 1 must still merge; two
+    # untitled articles must not merge with each other.
     {
         "id": "fed_hike_reuters_no_title",
         "title": None,
@@ -171,9 +160,7 @@ FAKE_ARTICLES = [
     },
 ]
 
-# Ground truth: sets of article "id"s that should end up in the same
-# cluster. Every id not listed in a multi-member set here is expected to be
-# its own singleton cluster.
+# Ids expected to share a cluster; every other id is a singleton.
 EXPECTED_CLUSTERS = [
     {
         "fed_hike_reuters",
@@ -193,19 +180,14 @@ EXPECTED_CLUSTERS = [
     {"unrelated_no_title"},
 ]
 
-# --- join.py fixtures -------------------------------------------------
-# Small inputs for join.py's self-test. "monetary_policy" has an exact-URL
-# duplicate pair (must collapse to a size-2 cluster) + a singleton;
-# "inflation" is a lone singleton; "empty_bucket" exercises the empty case.
-# The FRED/market fixtures below carry `bucket`/`buckets` tags matching these
-# names to exercise the cross-reference wiring.
+# --- join.py fixtures
 
 JOIN_FAKE_TAXONOMY = {
     "monetary_policy": {"gkg_themes": ["ECON_CENTRALBANK"]},
     "inflation": {"gkg_themes": ["ECON_INFLATION"]},
 }
 
-# Shape matches news.run.run_all_buckets()'s output exactly.
+# Same shape as news.run.run_all_buckets().
 JOIN_FAKE_BUCKET_RESULTS = {
     "monetary_policy": {
         "article_count": 3,
@@ -235,11 +217,7 @@ JOIN_FAKE_BUCKET_RESULTS = {
     },
 }
 
-# fetch_fred_snapshot() shape. Covers: a single-bucket-tagged entry (-> one
-# data_ref), a MULTI-bucket-tagged entry (-> a ref under each tagged bucket, the
-# list-`buckets` parity), an "error" entry (must pass through), an untagged
-# entry (no `buckets` -> skipped, global-context series), and a scalar
-# top-level key the cross-ref scan must skip rather than raise on.
+# One-bucket, two-bucket, error, untagged and scalar entries.
 JOIN_FAKE_FRED_SNAPSHOT = {
     "releases": [
         {"id": "CPIAUCSL", "label": "CPI (headline, index)",
@@ -261,8 +239,7 @@ JOIN_FAKE_FRED_SNAPSHOT = {
     "a_scalar_top_level_key": 41.0,
 }
 
-# fetch_market_snapshot() shape. Covers: a buckets-tagged entry (-> price_ref),
-# an untagged entry (skipped), and an "error" entry (must pass through).
+# Tagged, untagged and error entries.
 JOIN_FAKE_MARKET_SNAPSHOT = [
     {"ticker": "DX-Y.NYB", "label": "US Dollar Index (DXY)", "asset_class": "fx",
      "buckets": ["monetary_policy"], "latest_value": 104.2, "latest_date": "2026-07-18",
@@ -274,17 +251,11 @@ JOIN_FAKE_MARKET_SNAPSHOT = [
 ]
 
 
-# --- scoring.py fixtures -------------------------------------------------------
-# A hand-built annotated-snapshot input exercising the window split and the
-# co-occurrence gate:
-#   monetary_policy      -- an in-window FOMC statement + a primary-source cluster.
-#   inflation            -- an in-window CPI release, a PAYEMS print that is fresh
-#                           but outside the event window, and a GDPNow update that
-#                           must fire no release event.
-#   geopolitical_conflict-- neither a release nor a statement in window.
-# The price/rate histories below are no longer read by `scoring.py` -- it emits no
-# market-reaction magnitude -- but stay as realistic shape for the other consumers
-# of this snapshot.
+# --- scoring.py fixtures: the window split and the co-occurrence gate.
+#   monetary_policy:       an FOMC statement in window + a primary-source cluster.
+#   inflation:             CPI in window; PAYEMS fresh but outside the event
+#                          window; a GDPNow update that must fire no event.
+#   geopolitical_conflict: nothing in window.
 _SC_DGS2_HIST   = [["2026-07-14", 10.0], ["2026-07-15", 11.0], ["2026-07-16", 12.0],
                    ["2026-07-17", 13.0], ["2026-07-18", 14.0], ["2026-07-21", 15.0],
                    ["2026-07-22", 18.0]]   # diffs end in +3 -> z=3.0
@@ -309,13 +280,9 @@ def _sc_article(source, tone=0.0):
 
 
 SCORING_FAKE_SNAPSHOT = {
-    # Stamped like a real snapshot, because that is what this fixture claims
-    # to be. Without it every consumer that honours the version gate has to
-    # be given a bypass, and a bypass is how the gate stops meaning anything.
     "snapshot_version": SNAPSHOT_VERSION,
     "as_of": "2026-07-22T12:00:00Z",
-    # Three windows, deliberately DIFFERENT values so a regression that collapses
-    # them back into one cannot pass. `days_back` is gone, not aliased.
+    # Three different values, so collapsing them into one would fail.
     "news_window_days": 7,
     "freshness_window_days": 7,
     "event_window_days": 3,
@@ -330,10 +297,7 @@ SCORING_FAKE_SNAPSHOT = {
              "buckets": ["inflation", "monetary_policy"], "transform": "release_stats",
              "latest_value": 320.0, "latest_date": "2026-06-01",
              "last_updated": "2026-07-21 08:00:00-05"},  # as_of - 1d: inside BOTH windows
-            # THE WINDOW-SPLIT CASE. Landed as_of - 5d: inside the 7-day freshness
-            # window, outside the 3-day event window. Must be fresh: True with NO
-            # co-occurring release event. Under the old single window this row
-            # was impossible to express, which is exactly how the defect hid.
+            # as_of - 5d: fresh (7-day window) but no event (3-day window).
             {"id": "PAYEMS", "label": "Nonfarm payrolls",
              "buckets": ["inflation"], "transform": "release_stats",
              "latest_value": 159_400.0, "latest_date": "2026-06-01",
@@ -344,9 +308,7 @@ SCORING_FAKE_SNAPSHOT = {
              "buckets": ["inflation", "monetary_policy"], "transform": "ladder",
              "history": _SC_BE_HIST, "latest_value": 15.3, "latest_date": "2026-07-22",
              "last_updated": "2026-07-22 15:00:00-05"},
-            # A nowcast: release_stats MATH but NOT a discrete scheduled release,
-            # and freshly updated (in-window). Must NOT fire a co-occurring event
-            # -- it lives in `expectations`, not `releases`. (GDPNOW-shaped.)
+            # A nowcast, not a scheduled release: must not fire an event.
             {"id": "GDPNOW", "label": "Atlanta Fed GDPNow (nowcast)",
              "buckets": ["inflation"], "transform": "release_stats",
              "latest_value": 2.8, "latest_date": "2026-07-21",

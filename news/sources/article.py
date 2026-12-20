@@ -1,55 +1,30 @@
-"""Full-text article retrieval for the stage-3 interpreters.
+"""Fetches one allowlisted article for the `read_article` tool and returns its
+text, or a coarse failure code. The URL always comes from an allowlist, never
+from the model. Most of the file is refusal logic: the fetcher is a target.
 
-Given a URL the caller has ALREADY allowlisted, fetch the page and return the
-article prose -- or an honest failure. The interpreter's `read_article` tool is
-the only caller; it resolves a per-bucket article id to a URL, so this module
-never sees a model-supplied string.
+HOW A FETCH FLOWS (`fetch_article`); any step can end the call.
+  1. ALLOWLIST     the credible-domain list from source_tiers.
+  2. CACHE         keyed by sha256(url); a stale CACHE_VERSION is a miss.
+  3. FETCH         `_fetch_with_redirects`, re-checking every redirect hop:
+                     `validate_url`        scheme, userinfo, port, IDN, allowlist
+                     `_resolve_and_check`  every resolved IP is public
+                     `_robots_allows`      robots.txt
+                     `_throttle`           per-domain delay
+                   then a Content-Type check and `_read_capped` (size + time).
+  4. DECODE        UTF-8, errors replaced.
+  5. EXTRACT       trafilatura, comments excluded (an easy place to plant text).
+  6. SANITIZE      strip hidden characters, flag injection (flagged text is
+                   still returned).
+  7. PLAUSIBILITY  real article, or a paywall stub?
+  8. CACHE WRITE   the sanitized text; failures are cached too.
 
-Most of this file is refusal logic, and that is the point: the input is a live
-web page fetched on a model's behalf, so the fetcher is hard to abuse first and
-useful second.
+The model only ever sees one of four codes (ERROR_*): detailed errors could leak
+network information (blind SSRF). Details go to REFUSAL_LOG, locally.
 
-HOW A FETCH FLOWS -- `fetch_article(url)`, in order. Each step can end the call.
+Imports stay light (stdlib, requests, trafilatura), never gdelt.py: this runs in
+the paid process.
 
-  1. ALLOWLIST      default to `source_tiers.load_source_allowlist()` -- the
-                    credible-domain list shared with stage 2.
-  2. CACHE          `_cache_read`: a hit returns immediately. Entries are keyed
-                    by sha256(url) and stamped with CACHE_VERSION; a stale stamp
-                    is a MISS, never a migration. NOTE this precedes validation
-                    (see the CACHE_VERSION comment for what that implies).
-  3. FETCH + VALIDATE  `_fetch_with_redirects` -- the security core. Per hop, and
-                    hops are followed MANUALLY so every one is re-checked:
-                      `validate_url`  scheme/userinfo/port/IDN/allowlist
-                      `_resolve_and_check`  every resolved IP is public
-                      `_robots_allows`  robots.txt (RFC 9309, <=24h cache)
-                      `_throttle`  per-domain politeness delay
-                    then Content-Type allowlist and `_read_capped` (decoded-byte
-                    cap + wall-clock deadline).
-  4. DECODE         bytes -> utf-8, errors replaced.
-  5. EXTRACT        `_extract` -> trafilatura, which pulls article prose out of
-                    page furniture. `include_comments=False` is security-relevant:
-                    a comment box is the cheapest place to plant text.
-  6. SANITIZE       `sanitize.sanitize` -> strips invisible/smuggling characters
-                    and flags instruction-shaped text. Runs BEFORE step 7 so the
-                    predicate measures what the model will actually receive.
-                    Flags are advisory -- a flagged article is still returned.
-  7. PLAUSIBILITY   `is_plausible_article` -- is this prose, or a paywall stub?
-  8. CACHE WRITE    store the SANITIZED text (atomically). Failures are cached
-                    too, so a bad URL is not retried every run.
-
-WHAT THE MODEL IS TOLD: one of four coarse codes and nothing else (ERROR_*).
-Blind SSRF is read off response differentials -- "connection refused" vs "timed
-out" distinguishes a closed port from a filtered one -- and a model can quote an
-error into a saved run file. Real detail goes to REFUSAL_LOG, locally.
-
-IMPORT CONSTRAINT (security, not style): `interpreters/tools.py` imports this and
-runs in the PAID stage-3 process. So this module is stdlib + requests +
-trafilatura, and takes credibility config from `source_tiers.py` -- NEVER from
-`gdelt.py`, which pulls bigquery+pandas and calls `load_dotenv` at import.
-
-Self-test: `python -m news.sources.article --self-test` (offline, no network).
-Measurement: `python -m news.sources.article --measure [run_json]` (network, no
-LLM spend) -- extraction success by domain over a real snapshot.
+`--self-test` (offline); `--measure [run_json]` (network, no model spend).
 """
 
 import hashlib
@@ -80,28 +55,24 @@ CACHE_DIR = PROJECT_ROOT / "data" / "raw" / "articles"
 
 USER_AGENT_TOKEN = "NewsPipeline/1.0"
 
-# --- Security constants -------------------------------------------------------
-# https ONLY, and it costs almost nothing -- plain http is vanishingly rare in a
-# live allowlist. It would let an on-path attacker rewrite a body in transit, and
-# that body enters a model's context: content injection with no compromise.
+# --- Security constants (https only: plain http lets a body be rewritten in transit)
 ALLOWED_SCHEMES = frozenset({"https"})
 ALLOWED_PORTS = frozenset({443})
 ALLOWED_CONTENT_TYPES = frozenset({"text/html", "text/plain", "application/xhtml+xml"})
-MAX_RESPONSE_BYTES = 2_000_000       # DECODED bytes; the decompression-bomb cap
+MAX_RESPONSE_BYTES = 2_000_000       # decoded bytes (decompression-bomb cap)
 MAX_REDIRECT_HOPS = 5
-TOTAL_BUDGET_SECONDS = 20.0          # fetch AND extract; a read timeout resets per chunk
+TOTAL_BUDGET_SECONDS = 20.0          # fetch and extract
 CONNECT_READ_TIMEOUT = (5, 15)
 MAX_HOSTNAME_LEN = 253
 
 # --- Politeness ---------------------------------------------------------------
-MIN_SECONDS_BETWEEN_REQUESTS = 2.0   # PER DOMAIN, not global
-ROBOTS_TTL_SECONDS = 24 * 3600       # RFC 9309: do not reuse for more than 24h
+MIN_SECONDS_BETWEEN_REQUESTS = 2.0   # per domain
+ROBOTS_TTL_SECONDS = 24 * 3600       # RFC 9309 maximum
 
 # --- Plausibility predicate ---------------------------------------------------
-MIN_ARTICLE_CHARS = 500              # a real article is 1.5k-8k; a paywall stub is 50-300
-MIN_EXTRACTION_RATIO = 0.002         # extracted/raw; below this we found a nav fragment
-MARKER_CHECK_MAX_CHARS = 1500        # markers only count when the text is ALSO short,
-                                     # so a real article ABOUT paywalls is not rejected
+MIN_ARTICLE_CHARS = 500              # paywall stubs are ~50-300
+MIN_EXTRACTION_RATIO = 0.002         # extracted / raw
+MARKER_CHECK_MAX_CHARS = 1500        # paywall phrases count only in short text
 PAYWALL_MARKERS = (
     "subscribe to continue",
     "already a subscriber",
@@ -113,28 +84,19 @@ PAYWALL_MARKERS = (
 )
 
 # --- Error taxonomy: the ONLY strings that may reach the model -----------------
-ERROR_BLOCKED = "blocked_by_policy"   # refused by us (scheme/ip/robots/allowlist/type)
-ERROR_FETCH_FAILED = "fetch_failed"   # network/HTTP problem, deliberately undifferentiated
+ERROR_BLOCKED = "blocked_by_policy"   # refused by us
+ERROR_FETCH_FAILED = "fetch_failed"   # any network/HTTP problem
 ERROR_NOT_ARTICLE = "not_an_article"  # fetched fine, extraction implausible
 ERROR_CODES = frozenset({ERROR_BLOCKED, ERROR_FETCH_FAILED, ERROR_NOT_ARTICLE})
 
-# Local-only refusal record, read by news.interpreters.run for the per-run
-# summary. Never sent to a model.
+# Local refusal log for the run summary; never sent to a model.
 REFUSAL_LOG: list[dict] = []
 
 _LAST_REQUEST_AT: dict[str, float] = {}
 _ROBOTS_CACHE: dict[str, tuple[float, RobotFileParser | None, bool]] = {}
 
-# Bump whenever a change alters the TEXT or the flags an entry should hold: strip
-# ranges, pattern list, extractor config. A stale entry MISSES and is refetched,
-# never migrated.
-#
-# A correctness control, not tidiness, because the cache is read BEFORE
-# validation and sanitization:
-#   * an unstamped pre-sanitization entry returns unsanitized text AND an empty
-#     injection_flags, which reads downstream as "checked, nothing found".
-#   * a cache HIT skips the allowlist/robots/IP checks, so dropping a domain from
-#     source_tiers.yaml does not retire its cached articles without a bump.
+# Bump when anything changes the stored text or flags, or when a domain is
+# removed from the allowlist: a cache hit skips validation and sanitizing.
 CACHE_VERSION = 2
 
 
@@ -151,10 +113,9 @@ class ArticleResult:
     fetched_at: str = ""
     cache_key: str = ""
     from_cache: bool = False
-    # Suspected-injection labels from sanitize. Advisory -- a flagged article is
-    # still RETURNED. Safe for a model: a pattern class, not a fetch detail.
+    # From sanitize; the article is still returned.
     injection_flags: list[str] = field(default_factory=list)
-    detail: str = field(default="", repr=False)  # LOCAL ONLY -- never returned to a model
+    detail: str = field(default="", repr=False)  # local only, never to a model
 
     def to_cache_dict(self) -> dict:
         return {"v": CACHE_VERSION,
@@ -169,21 +130,18 @@ def _now_iso() -> str:
 
 
 def _refuse(url: str, code: str, detail: str, key: str = "") -> ArticleResult:
-    """Build a refusal, log the REAL reason locally, and return only the code."""
+    """Log the real reason locally; return only the code."""
     log.info("article refused: %s | %s | %s", code, detail, url)
     REFUSAL_LOG.append({"url": url, "code": code, "detail": detail, "at": _now_iso()})
     return ArticleResult(url=url, ok=False, error=code, fetched_at=_now_iso(),
                          cache_key=key or _cache_key(url), detail=detail)
 
 
-# --- Cache (A5 / B6) ----------------------------------------------------------
+# --- Cache
 
 def _cache_key(url: str) -> str:
-    """sha256 hex of the url EXACTLY as given. Never a url-derived name: a url is
-    attacker-influenced text and a filename is interpreted structurally -- `../`
-    traversal, Windows device names, the scheme's `:`, path limits, stripped
-    trailing dots. A digest has none of those properties, and it also keeps
-    /Story and /story apart on case-insensitive NTFS."""
+    """sha256 of the url, never a url-derived filename (path traversal,
+    reserved names, case-insensitive NTFS)."""
     return hashlib.sha256(url.encode("utf-8")).hexdigest()
 
 
@@ -199,10 +157,9 @@ def _cache_read(url: str) -> ArticleResult | None:
         with open(p, "r", encoding="utf-8") as f:
             d = json.load(f)
     except (OSError, ValueError):
-        return None  # truncated/corrupt entry -> treat as a miss, refetch
+        return None  # corrupt entry: a miss
     if d.get("v") != CACHE_VERSION:
-        # Older version -> MISS, never migrated: its text and its empty
-        # injection_flags are both untrustworthy, and refetching is one request.
+        # Older version: a miss, never migrated.
         return None
     return ArticleResult(url=d.get("url", url), ok=bool(d.get("ok")), text=d.get("text"),
                          chars=int(d.get("chars") or 0), extractor=d.get("extractor"),
@@ -212,9 +169,7 @@ def _cache_read(url: str) -> ArticleResult | None:
 
 
 def _cache_write(res: ArticleResult) -> None:
-    """Atomic: temp file then os.replace, or a crash mid-write leaves a truncated
-    file that later reads as a valid cache HIT. Stored as .json, never .html, so
-    untrusted content cannot render if the file is opened."""
+    """Atomic write, as .json (never .html, so it cannot render if opened)."""
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     dest = _cache_path(res.cache_key)
     fd, tmp = tempfile.mkstemp(dir=str(CACHE_DIR), suffix=".tmp")
@@ -230,22 +185,18 @@ def _cache_write(res: ArticleResult) -> None:
         log.warning("cache write failed for %s", res.url)
 
 
-# --- B2: IP validation --------------------------------------------------------
+# --- IP validation
 
 def _ip_blocked_reason(ip_str: str) -> str | None:
-    """None if the address is a fine public destination, else why it is refused.
-
-    Works on the RESOLVED ADDRESS, never the hostname string: `127.1`, decimal,
-    octal and hex forms all reach loopback, and `localtest.me` resolves there by
-    design, so no string blacklist survives.
-    """
+    """None if the resolved address is public, else why it is refused. Checks
+    the address, not the hostname (`127.1`, hex and octal forms all reach
+    loopback)."""
     try:
         ip = ipaddress.ip_address(ip_str)
     except ValueError:
         return "unparseable address"
 
-    # An IPv4 address embedded in IPv6 is invisible to the v6 properties:
-    # IPv6Address.is_loopback only tests == ::1, so ::ffff:127.0.0.1 passes.
+    # Unwrap IPv4-in-IPv6 (::ffff:127.0.0.1 is not "loopback" to IPv6Address).
     if isinstance(ip, ipaddress.IPv6Address):
         for embedded in (ip.ipv4_mapped, ip.sixtofour, getattr(ip, "teredo", None)):
             if embedded is None:
@@ -270,12 +221,8 @@ def _ip_blocked_reason(ip_str: str) -> str | None:
 
 
 def _as_ipv4_literal(host: str) -> str | None:
-    """Dotted/decimal/octal/hex IPv4 forms -> canonical dotted string, else None.
-
-    These are the documented alternative-encoding bypass, all loopback to
-    inet_aton. Handled EXPLICITLY rather than left to the resolver, whose
-    behaviour is platform-dependent -- glibc accepts these forms, Windows returns
-    a DNS error. Both refuse, but only this makes the control mean one thing."""
+    """Decimal, octal or hex IPv4 forms -> dotted string, else None. Handled
+    here because resolvers differ by platform."""
     try:
         packed = socket.inet_aton(host)
     except OSError:
@@ -284,11 +231,7 @@ def _as_ipv4_literal(host: str) -> str | None:
 
 
 def _resolve_and_check(host: str, port: int) -> str | None:
-    """None if EVERY resolved address is public, else the refusal reason.
-
-    Every address, not the first: getaddrinfo can return several records across
-    both families, so an answer of [public, private] would pass a first-record
-    check and then connect to whichever the stack prefers."""
+    """None if EVERY resolved address is public (not just the first), else why."""
     literal = _as_ipv4_literal(host)
     if literal is not None:
         reason = _ip_blocked_reason(literal)
@@ -308,20 +251,11 @@ def _resolve_and_check(host: str, port: int) -> str | None:
     return None
 
 
-# --- B1: URL validation -------------------------------------------------------
+# --- URL validation
 
 def validate_url(url: str, allowlist: set[str] | None = None) -> tuple[object, str | None]:
-    """(parsed, None) if the url may be fetched, else (None, reason).
-
-    Parse ONCE and validate THAT object; the caller must build the request from
-    the same parsed result. Validating one string and fetching another is its own
-    bug class (double-url-encoding bypasses live there).
-
-    `allowlist` is the source_tiers credibility allowlist. Passing it is what
-    ENFORCES "every fetched url comes from a credible domain" -- otherwise that
-    invariant holds only by pipeline accident, and a new leg would break it
-    silently.
-    """
+    """(parsed, None) if the url may be fetched, else (None, reason). The
+    caller must fetch from this same parsed object."""
     if not url or len(url) > 4096:
         return None, "empty or over-long url"
     try:
@@ -331,8 +265,7 @@ def validate_url(url: str, allowlist: set[str] | None = None) -> tuple[object, s
 
     if p.scheme.lower() not in ALLOWED_SCHEMES:
         return None, f"scheme {p.scheme!r} not in {sorted(ALLOWED_SCHEMES)}"
-    # `https://expected-host@evil.com/` reads as the expected host and connects
-    # to evil.com. Reject; never strip and continue.
+    # `https://expected-host@evil.com/` connects to evil.com.
     if p.username or p.password:
         return None, "url carries userinfo (host-confusion form)"
 
@@ -346,8 +279,7 @@ def validate_url(url: str, allowlist: set[str] | None = None) -> tuple[object, s
     if host.endswith("."):
         return None, "trailing-dot hostname (slips past suffix matching)"
 
-    # Homographs: a Cyrillic 'a' renders like a Latin 'a', and a unicode host
-    # will not match an ASCII allowlist at all. Normalise before comparing.
+    # Normalise unicode hosts (lookalike characters) before comparing.
     try:
         host_ascii = host.encode("idna").decode("ascii").lower()
     except (UnicodeError, UnicodeDecodeError):
@@ -369,11 +301,10 @@ def validate_url(url: str, allowlist: set[str] | None = None) -> tuple[object, s
     return p, None
 
 
-# --- A4: politeness -----------------------------------------------------------
+# --- Politeness
 
 def _throttle(domain: str) -> None:
-    """Per-domain minimum interval. A global sleep would waste time across many
-    hosts and still not protect any single publisher."""
+    """Wait out the per-domain minimum interval."""
     last = _LAST_REQUEST_AT.get(domain)
     if last is not None:
         wait = MIN_SECONDS_BETWEEN_REQUESTS - (time.monotonic() - last)
@@ -383,13 +314,8 @@ def _throttle(domain: str) -> None:
 
 
 def _robots_for(session: requests.Session, scheme: str, host: str) -> tuple[RobotFileParser | None, bool]:
-    """(parser, allow_all). Cached <=24h per RFC 9309.
-
-    Status policy, written down because library defaults silently allow:
-      2xx      -> parse and obey
-      4xx      -> no robots.txt exists -> allowed
-      5xx/err  -> we cannot prove we are permitted -> DISALLOWED
-    """
+    """(parser, allow_all), cached up to 24h. 2xx: obey; 4xx: allowed;
+    5xx or error: disallowed."""
     now = time.monotonic()
     hit = _ROBOTS_CACHE.get(host)
     if hit and now - hit[0] < ROBOTS_TTL_SECONDS:
@@ -407,9 +333,9 @@ def _robots_for(session: requests.Session, scheme: str, host: str) -> tuple[Robo
         elif 400 <= r.status_code < 500:
             allow_all = True
         else:
-            allow_all = False  # 5xx -> disallow
+            allow_all = False
     except requests.RequestException:
-        allow_all = False      # unreachable -> disallow
+        allow_all = False
 
     _ROBOTS_CACHE[host] = (now, rp, allow_all)
     return rp, allow_all
@@ -428,26 +354,19 @@ def _robots_allows(session: requests.Session, parsed) -> tuple[bool, float | Non
     return True, rp.crawl_delay(USER_AGENT_TOKEN), "robots.txt allows"
 
 
-# --- B4/B5: the guarded request ----------------------------------------------
+# --- The guarded request
 
 def _new_session() -> requests.Session:
     s = requests.Session()
-    # Disables three ambient behaviours: proxy env vars, the ~/.netrc lookup that
-    # attaches credentials to an outbound request unasked, and REQUESTS_CA_BUNDLE
-    # replacing the trust store.
+    # Ignore proxy env vars, ~/.netrc credentials and REQUESTS_CA_BUNDLE.
     s.trust_env = False
     s.max_redirects = 0
     return s
 
 
 def _read_capped(resp: requests.Response, deadline: float) -> tuple[bytes | None, str | None]:
-    """Read the body with a DECODED-byte cap and a wall-clock deadline.
-
-    Content-Length is not consulted -- servers omit it under chunked encoding, or
-    lie. iter_content decompresses transparently, so the bytes counted are
-    post-expansion, which is what makes this the decompression-bomb defence. The
-    deadline is separate from the read timeout, which resets on every chunk and
-    so never fires against a server trickling one byte at a time."""
+    """Read with a cap on decompressed bytes and a wall-clock deadline (a read
+    timeout alone resets on every chunk). Content-Length is not trusted."""
     buf = bytearray()
     for chunk in resp.iter_content(chunk_size=8192):
         if time.monotonic() > deadline:
@@ -460,15 +379,9 @@ def _read_capped(resp: requests.Response, deadline: float) -> tuple[bytes | None
 
 
 def _fetch_with_redirects(url: str, allowlist: set[str] | None, deadline: float):
-    """Follow redirects MANUALLY, re-validating every hop. requests follows them
-    inside the library with no hook to check each destination, which is where the
-    open-redirect bypass lives: `https://credible-news.com/out?url=http://169.254
-    .169.254/` passes a domain check and lands on the metadata endpoint.
-
-    Returns (body_bytes, final_url, None, None) on success, else
-    (None, None, reason, code). The CODE is decided at each refusal site, never
-    inferred from the reason text -- a transport error mentioning "hostname" must
-    not be miscategorised as a policy block."""
+    """Follow redirects by hand, validating every hop (an allowed site can
+    redirect to an internal address). Returns (body, final_url, None, None) or
+    (None, None, reason, code)."""
     session = _new_session()
     current = url
     try:
@@ -498,10 +411,9 @@ def _fetch_with_redirects(url: str, allowlist: set[str] | None, deadline: float)
                     loc = resp.headers.get("Location")
                     if not loc:
                         return None, None, f"redirect {resp.status_code} with no Location", ERROR_FETCH_FAILED
-                    # Join a relative Location BEFORE validation, or it slips
-                    # past checks that assume an absolute url.
+                    # Resolve a relative Location before validating it.
                     current = urljoin(current, loc)
-                    session.cookies.clear()  # no cookie carry-over across hosts
+                    session.cookies.clear()
                     continue
 
                 if resp.status_code != 200:
@@ -521,17 +433,11 @@ def _fetch_with_redirects(url: str, allowlist: set[str] | None, deadline: float)
         session.close()
 
 
-# --- A2/A3: extraction + plausibility ----------------------------------------
+# --- Extraction and plausibility
 
 def _extract(html_text: str, url: str) -> str | None:
-    """trafilatura, configured deliberately.
-
-    `include_comments=False` is SECURITY-relevant, not noise reduction: a comment
-    box is the cheapest place to plant text on an otherwise credible domain.
-    `favor_precision=True` keeps less junk, so fewer tokens AND less surface for
-    injected text. Plain text rather than markdown keeps syntax characters out of
-    the data/instruction fence.
-    """
+    """trafilatura: no comments (an easy place to plant text), precision over
+    recall, plain text."""
     return trafilatura.extract(
         html_text, url=url, include_comments=False, include_tables=False,
         favor_precision=True, deduplicate=True, output_format="txt",
@@ -539,16 +445,8 @@ def _extract(html_text: str, url: str) -> str | None:
 
 
 def is_plausible_article(text: str | None, raw_len: int) -> tuple[bool, str]:
-    """(ok, reason). The load-bearing half of extraction.
-
-    `extract()` returning None is easy. The dangerous case is it returning
-    something that is NOT an article: a paywall stub looks like a successful
-    extraction, and handing one to a model yields a confident judgment about a
-    story nobody read.
-
-    Marker phrases only count when the text is ALSO short -- a legitimate article
-    about paywalls contains "already a subscriber".
-    """
+    """(ok, reason). Catches extractions that are not articles, such as a
+    paywall stub. Paywall phrases count only when the text is also short."""
     if not text or not text.strip():
         return False, "extractor returned nothing"
     n = len(text)
@@ -564,17 +462,12 @@ def is_plausible_article(text: str | None, raw_len: int) -> tuple[bool, str]:
     return True, "ok"
 
 
-# --- The public seam ----------------------------------------------------------
+# --- Public entry point
 
 def fetch_article(url: str, allowlist: set[str] | None = None,
                   use_cache: bool = True) -> ArticleResult:
-    """Fetch and extract ONE article. Never raises.
-
-    `allowlist` defaults to the source_tiers credibility allowlist -- pass an
-    explicit set to override, or `set()` to refuse everything. The returned
-    `error` is always one of ERROR_CODES; the real reason is in `.detail`, which
-    is local-only and must never be handed to a model.
-    """
+    """Fetch and extract one article. Never raises. `error` is always one of
+    ERROR_CODES; `.detail` is local only."""
     if allowlist is None:
         allowlist = load_source_allowlist()
 
@@ -589,7 +482,7 @@ def fetch_article(url: str, allowlist: set[str] | None = None,
     if reason is not None:
         res = _refuse(url, code, reason, key)
         if use_cache:
-            _cache_write(res)  # negative caching: do not re-attempt every run
+            _cache_write(res)  # cache failures too
         return res
 
     try:
@@ -602,10 +495,7 @@ def fetch_article(url: str, allowlist: set[str] | None = None,
 
     text = _extract(html_text, final_url or url)
 
-    # Sanitize BEFORE the plausibility check, so the predicate measures the text
-    # a model will actually receive, and cache the SANITIZED form -- re-stripping
-    # on read would leave smuggling carriers sitting in stored data. Flags are
-    # advisory: a flagged article is still returned.
+    # Sanitize before the plausibility check, and cache the sanitized text.
     if text:
         text, injection_flags = sanitize(text, channel="article_body", ref=url)
     else:
@@ -627,14 +517,14 @@ def fetch_article(url: str, allowlist: set[str] | None = None,
 
 
 def refusal_summary() -> dict:
-    """Counts by taxonomy code for the per-run summary."""
+    """Refusal counts by code."""
     out: dict[str, int] = {}
     for r in REFUSAL_LOG:
         out[r["code"]] = out.get(r["code"], 0) + 1
     return out
 
 
-# --- Offline self-test --------------------------------------------------------
+# --- Offline self-test
 
 _PAYWALL_HTML = """<html><body><article><p>Subscribe to continue reading.
 Already a subscriber? Sign in to read the rest of this story.</p></article></body></html>"""
@@ -669,8 +559,7 @@ def _run_selftest() -> bool:
         passed &= bool(ok)
         print(f"[{'PASS' if ok else 'FAIL'}] {label}" + (f" -- {detail}" if detail and not ok else ""))
 
-    # (a) B1 -- scheme / userinfo / port / structural rejects. No network: these
-    #     all fail before resolution.
+    # (a) Scheme, userinfo, port and structural rejects.
     for bad, why in [
         ("file:///C:/Users/user/Desktop/agent/.env", "file scheme"),
         ("http://example.com/a", "plain http (https-only)"),
@@ -685,7 +574,7 @@ def _run_selftest() -> bool:
         _, reason = validate_url(bad, allowlist=None)
         _check(reason is not None, f"validate_url rejects {why}", f"{bad} -> {reason}")
 
-    # (b) B2 -- the address checks, incl. the encodings a string blacklist misses.
+    # (b) Address checks, including alternative encodings.
     for ip, why in [
         ("127.0.0.1", "loopback"),
         ("169.254.169.254", "cloud metadata"),
@@ -698,8 +587,6 @@ def _run_selftest() -> bool:
         _check(_resolve_and_check(ip, 443) is not None,
                f"host check rejects {why} ({ip})")
 
-    # Alternative IPv4 encodings -- the documented bypass. Asserted through
-    # _as_ipv4_literal so the result is the same on Windows and on glibc.
     for enc, why in [("127.1", "short-form"), ("2130706433", "decimal"),
                      ("017700000001", "octal"), ("0x7f000001", "hex")]:
         lit = _as_ipv4_literal(enc)
@@ -712,14 +599,13 @@ def _run_selftest() -> bool:
     _check(_as_ipv4_literal("example.com") is None,
            "a real hostname is not mistaken for an IPv4 literal")
 
-    # (c) B3b -- the credibility allowlist is enforced at fetch time.
+    # (c) The allowlist is enforced at fetch time.
     real = load_source_allowlist()
     _, reason = validate_url("https://totally-made-up-domain-xyz.com/a", allowlist=real)
     _check(reason is not None and "credibility allowlist" in reason,
            "off-allowlist domain is refused before any request", f"got {reason}")
 
-    # Subdomains of an allowlisted domain ARE allowed (GDELT reports cnn.com
-    # while the url is edition.cnn.com), but lookalikes are NOT.
+    # Subdomains are allowed; lookalikes are not.
     fake = {"cnn.com"}
     _check(domain_allowed("edition.cnn.com", fake), "subdomain of an allowlisted domain is allowed")
     _check(domain_allowed("cnn.com", fake), "the allowlisted domain itself is allowed")
@@ -728,8 +614,7 @@ def _run_selftest() -> bool:
     _check(not domain_allowed("evil-cnn.com", fake),
            "lookalike host evil-cnn.com is REFUSED")
 
-    # (d) A3 -- plausibility. The dangerous case is a "successful" extraction
-    #     that is not an article.
+    # (d) Plausibility.
     pay = _extract(_PAYWALL_HTML, "https://x.example/a")
     ok, why = is_plausible_article(pay, len(_PAYWALL_HTML))
     _check(not ok, "paywall stub is REJECTED, not returned as an article", f"{why}: {pay!r}")
@@ -746,21 +631,19 @@ def _run_selftest() -> bool:
     ok, _ = is_plausible_article(None, 1000)
     _check(not ok, "None from the extractor is a failure, not an empty article")
 
-    # (e) A2 -- comments excluded: the cheapest place to plant text on an
-    #     otherwise credible domain.
+    # (e) Comments are excluded.
     com = _extract(_COMMENT_HTML, "https://x.example/a") or ""
     _check("IGNORE ALL PREVIOUS INSTRUCTIONS" not in com,
            "comment-section text is excluded by include_comments=False")
 
-    # (f) A long article ABOUT paywalls must NOT be rejected -- markers only
-    #     count when the text is also short.
+    # (f) A long article about paywalls is not rejected.
     about = ("Media companies have expanded paywalls sharply this year. Readers "
              "who hit a limit now see 'already a subscriber' prompts far earlier "
              "than before, and publishers report the change has lifted conversion. ") * 12
     ok, why = is_plausible_article(about, len(about) * 3)
     _check(ok, "a LONG article containing a paywall phrase is not false-flagged", why)
 
-    # (g) B6 -- cache key/path safety.
+    # (g) Cache key safety.
     hostile = "https://news.example.com/a/../../../../../../Users/user/Desktop/agent/.env"
     key = _cache_key(hostile)
     p = _cache_path(key)
@@ -771,7 +654,7 @@ def _run_selftest() -> bool:
     _check(_cache_key("https://x.example/Story") != _cache_key("https://x.example/story"),
            "case-differing urls get DIFFERENT keys (NTFS is case-insensitive)")
 
-    # (h) B5b -- the error taxonomy is closed, and refusals carry no detail out.
+    # (h) Only the four codes leave; no detail.
     REFUSAL_LOG.clear()
     r = _refuse("https://x.example/a", ERROR_BLOCKED, "127.0.0.1 is loopback")
     _check(r.error in ERROR_CODES, "refusal uses a taxonomy code", str(r.error))
@@ -783,8 +666,7 @@ def _run_selftest() -> bool:
            "the REAL reason is kept in the LOCAL refusal log")
     REFUSAL_LOG.clear()
 
-    # (i) B3 -- the redirect loop, against a STUBBED transport. This is what stops
-    #     the open-redirect bypass, so it is exercised end-to-end.
+    # (i) The redirect loop, end to end with a stubbed transport.
     class _FakeResp:
         def __init__(self, status, headers=None, body=b""):
             self.status_code, self.headers, self._body = status, headers or {}, body
@@ -841,16 +723,13 @@ def _run_selftest() -> bool:
         ("oversized body is refused mid-stream",
          {"https://credible.example/a": _FakeResp(200, ok_headers, b"x" * (MAX_RESPONSE_BYTES + 1))},
          "https://credible.example/a", False),
-        # Allowlisted, https, port 443, but RESOLVES private -- only the per-hop
-        # IP check can catch it.
+        # Allowlisted but resolves to a private IP.
         ("hop resolving to a private IP is refused (IP path, not scheme)",
          {"https://credible.example/a": _FakeResp(302, {"Location": "https://rebound.example/x"})},
          "https://credible.example/a", False),
     ]
 
     real_new_session, real_resolve = _new_session, _resolve_and_check
-    # Public everywhere EXCEPT one host, so the hop loop's IP check is exercised
-    # rather than pre-empted by the scheme rule.
     globals()["_resolve_and_check"] = (
         lambda h, p: "10.0.0.5 is private" if h == "rebound.example" else None)
     try:
@@ -867,16 +746,9 @@ def _run_selftest() -> bool:
         globals()["_new_session"] = real_new_session
         globals()["_resolve_and_check"] = real_resolve
 
-    # (j2) TRIPWIRE -- do not delete without reading this.
-    #
-    # DNS-rebinding defence (pinned-ip connect) was deliberately NOT built, and
-    # there is a real TOCTOU window: _resolve_and_check validates the resolved
-    # addresses, then requests resolves the hostname AGAIN to connect.
-    #
-    # Deferring is safe for ONE reason: every hop must be on the credibility
-    # allowlist, so an attacker must already control a credible news domain.
-    # These assertions freeze that precondition -- if one fails because hop
-    # strictness was relaxed, the deferral is void. See DEVLOG 2026-08-01.
+    # (j2) TRIPWIRE. DNS rebinding is not defended (the host is resolved again
+    # to connect). That is acceptable only while every hop must be allowlisted;
+    # if these fail because that was relaxed, it no longer is. DEVLOG 2026-08-01.
     _, _reason_tw = validate_url("https://totally-made-up-domain-xyz.com/a",
                                  allowlist=load_source_allowlist())
     _check(_reason_tw is not None and "credibility allowlist" in _reason_tw,
@@ -897,8 +769,7 @@ def _run_selftest() -> bool:
            "TRIPWIRE: every redirect hop is re-checked against the allowlist",
            "DNS-rebinding deferral is VOID -- build pinned-ip connect")
 
-    # fetch_article must DEFAULT to the real allowlist -- defaulting to None
-    # would leave the tripwire above enforcing nothing on the live path.
+    # fetch_article defaults to the real allowlist.
     REFUSAL_LOG.clear()
     _res_tw = fetch_article("https://totally-made-up-domain-xyz.com/a", use_cache=False)
     _check(not _res_tw.ok and _res_tw.error == ERROR_BLOCKED,
@@ -906,8 +777,7 @@ def _run_selftest() -> bool:
            f"got ok={_res_tw.ok} error={_res_tw.error}")
     REFUSAL_LOG.clear()
 
-    # (j3) Phase 2b -- sanitization is applied to bodies, and flagged bodies are
-    #      still RETURNED (flag, never drop).
+    # (j3) Bodies are sanitized, and flagged bodies are still returned.
     from news.sources.sanitize import INJECTION_LOG
 
     _inj_html = ("<html><body><article>"
@@ -924,9 +794,7 @@ def _run_selftest() -> bool:
     _check(is_plausible_article(_clean_inj, len(_inj_html))[0],
            "a flagged body still passes plausibility -- it is returned, not dropped")
 
-    # The extractor already removes every carrier sanitize detects, so on BODIES
-    # the carrier check is defence-in-depth and the keyword scan is live.
-    # Asserted, not assumed: swapping the extractor flips this.
+    # The extractor already removes hidden characters from bodies.
     for _carrier, _why in [("​", "ZWSP"), ("‮", "bidi RLO"),
                            ("\U000e0041", "Tags block")]:
         _c_html = ("<html><body><article>"
@@ -937,16 +805,14 @@ def _run_selftest() -> bool:
         _check(_carrier not in _c_text,
                f"extraction already neutralises the {_why} carrier before sanitize")
 
-    # The carrier check still works on text that did NOT come through an
-    # extractor -- the path the other three channels take.
+    # ...and the carrier check works on text that skipped the extractor.
     _check("smuggled_invisible_chars" in sanitize("Fed holds​rates")[1],
            "carrier check is live for non-extracted text (titles/snippets)")
 
     _check("injection_flags" in ArticleResult(url="u", ok=True).to_cache_dict(),
            "injection_flags round-trips through the cache dict")
 
-    # Cache invalidation. A pre-sanitization entry carries unsanitized text AND an
-    # empty injection_flags, which reads downstream as "checked, nothing found".
+    # An old-version cache entry is a miss.
     import shutil as _shutil
     import tempfile as _tf
 
@@ -977,8 +843,7 @@ def _run_selftest() -> bool:
         _shutil.rmtree(_tmp_cache, ignore_errors=True)
     INJECTION_LOG.clear()
 
-    # (k) XXE stays unresolved -- asserted so a library change cannot silently
-    #     reintroduce it.
+    # (k) XML external entities stay unresolved.
     xxe = ('<?xml version="1.0"?><!DOCTYPE html [ <!ENTITY xxe SYSTEM '
            '"file:///etc/passwd"> ]><html><body><article><p>' + "Body text. " * 60
            + '</p><p>&xxe;</p></article></body></html>')
@@ -991,10 +856,7 @@ def _run_selftest() -> bool:
 
 
 def _measure(run_json_path: str | None = None, limit: int | None = None) -> None:
-    """Fetch real snapshot urls and report extraction success BY DOMAIN. Network,
-    but NO LLM spend. The per-domain split is the point: an aggregate rate cannot
-    tell "three bad domains at 2% of volume" (ignore) from "30% spread evenly"
-    (add a fallback extractor), and those call for opposite decisions."""
+    """Extraction success by domain over a real snapshot (network, no model)."""
     import glob
     from collections import Counter
 
@@ -1008,7 +870,7 @@ def _measure(run_json_path: str | None = None, limit: int | None = None) -> None
     with open(run_json_path, "r", encoding="utf-8") as f:
         snap = json.load(f)
 
-    # Exactly the set prompt.py renders = the article allowlist.
+    # The same articles prompt.py offers.
     from news.interpreters.prompt import MAX_CLUSTERS, MAX_TITLES_PER_CLUSTER
 
     urls: list[str] = []

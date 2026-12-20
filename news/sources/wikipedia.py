@@ -1,14 +1,5 @@
-"""Wikipedia Current Events Portal — discovery source for daily/weekly news.
-
-Fetches Portal:Current_events with no date suffix: Wikipedia transcludes the
-previous six days plus the current UTC day onto that page, so one fetch gives a
-rolling 7-day window rather than a possibly-sparse single day. Volume on "today"
-builds through the UTC day, so hitting it early returns almost nothing.
-
-Each day repeats the same category structure, so the parser tracks the current
-date AND category as it walks the page in document order, tagging every event
-with the date it was published under.
-"""
+"""Wikipedia: the Current Events portal (the last 7 days of news, one fetch)
+and an encyclopedia search the interpreters use as a tool."""
 
 import re
 import requests
@@ -24,8 +15,7 @@ _DATE_ANCHOR_RE = re.compile(r"^(\d{4})_([A-Za-z]+)_(\d{1,2})$")
 
 
 def _format_title(d: date) -> str:
-    """One dated Current Events page title. For debugging or fetching a single
-    day; normal use goes through get_current_events_html()."""
+    """One day's Current Events page title."""
     return f"Portal:Current_events/{d.strftime('%Y %B')} {d.day}"
 
 
@@ -46,7 +36,7 @@ def _fetch_parsed_html(title: str) -> str:
         "page": title,
         "format": "json",
         "prop": "text",
-        "redirects": 1,  # harmless no-op here; kept in case of unrelated hard redirects
+        "redirects": 1,
     }
     response = requests.get(API_URL, params=params, headers=HEADERS)
     response.raise_for_status()
@@ -59,29 +49,21 @@ def _fetch_parsed_html(title: str) -> str:
 
 
 def get_current_events_html() -> str:
-    """The main Current Events portal page, which Wikipedia keeps populated with
-    a rolling window of the last 7 UTC days."""
+    """The portal page: the last 7 UTC days."""
     return _fetch_parsed_html("Portal:Current_events")
 
 
 def get_current_events_html_for_date(target_date: date) -> str:
-    """One specific day's page. For debugging or backfilling a date older than
-    the portal's 7-day window; normal runs use get_current_events_html()."""
+    """One day's page, for dates older than the portal's window."""
     return _fetch_parsed_html(_format_title(target_date))
 
 
 def parse_current_events(html: str) -> list[dict]:
-    """Extracts (date, category, text, links) events from Current Events
-    HTML (works for both the single-day page and the 7-day portal page).
+    """Current Events HTML -> [{date, category, text, links}].
 
-    Sidebar boxes sit outside the day-by-day content, but the per-day template
-    leaves an UNCLOSED TABLE, so lxml's error recovery merges trailing sidebar
-    content into the last day's container. The sidebar is removed by its own
-    class BEFORE parsing, so nesting cannot matter.
-
-    Each real day lives in its own div.current-events-main with the date as its
-    id, and parsing is scoped per container rather than one flat document-order
-    walk -- so category and date state cannot leak across day boundaries.
+    The sidebar is removed first: an unclosed table in Wikipedia's template
+    otherwise merges it into the last day. Each day is parsed in its own
+    container so dates and categories cannot leak across days.
     """
     soup = BeautifulSoup(html, "lxml")
 
@@ -111,19 +93,13 @@ def parse_current_events(html: str) -> list[dict]:
     return events
 
 
-# --- Encyclopedia search (Action API list=search) -------------------------
-# A SECOND, distinct Wikipedia job: static background lookup for the stage-3
-# interpreters. Point-in-time-safe, since encyclopedic definitions carry none of
-# the lookahead risk live web search does. It lives here because this module owns
-# Wikipedia access; `interpreters/tools.py` wraps it as a bounded tool.
+# --- Encyclopedia search: background lookup, wrapped as a tool in interpreters/tools.py
 
-# Explicit timeout, so one hung call cannot stall an interpreter run.
 _SEARCH_TIMEOUT = (5, 15)
 
 
 def _parse_search_json(data: dict, max_chars: int = 500) -> list[dict]:
-    """Pure transform: Action-API search JSON -> [{title, snippet, pageid}].
-    Raw snippets carry <span> highlight markup, stripped to plain text."""
+    """Search JSON -> [{title, snippet, pageid}], highlight markup stripped."""
     results = []
     for hit in data.get("query", {}).get("search", []):
         raw_snippet = hit.get("snippet", "") or ""
@@ -137,9 +113,7 @@ def _parse_search_json(data: dict, max_chars: int = 500) -> list[dict]:
 
 
 def search_encyclopedia(query: str, limit: int = 3) -> list[dict]:
-    """Search Wikipedia articles for `query`, returning up to `limit`
-    {title, snippet, pageid} background hits. Networked; the pure parsing is
-    in _parse_search_json for offline tests."""
+    """Up to `limit` Wikipedia search hits for `query`."""
     params = {
         "action": "query",
         "list": "search",
@@ -156,8 +130,7 @@ def search_encyclopedia(query: str, limit: int = 3) -> list[dict]:
 
 
 def _print_live_summary() -> None:
-    """Live check against real Wikipedia. Not run by `__main__`, which runs the
-    offline fixture test; call it by hand."""
+    """Live check against real Wikipedia; run by hand."""
     from collections import Counter
 
     html = get_current_events_html()

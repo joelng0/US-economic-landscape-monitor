@@ -1,15 +1,9 @@
-"""One interpretations sibling → rows. Materiality, quarantine, idempotence.
+"""Writes one interpretations file into the Record: materiality, quarantine,
+idempotence.
 
-The file is opened ONLY through `paths.load_interpretations`, so a stale version
-or another product's sibling is refused at the door rather than recorded and
-discovered later — the two products' judgment fields share a shape and not a
-meaning.
-
-WHAT DOES NOT COME IN: no measure history, no percentile, no benchmark statistic,
-no article body. All of those are regenerable and live in the snapshot and the
-caches. `computed.cited_articles` contributes url + title, because a bare `3.2`
-points at a different story next week and the resolution is what makes the
-citation durable.
+Only judgments are stored. Regenerable data (measure history, article bodies)
+stays in the snapshot and caches; cited articles keep url + title so the
+citation stays meaningful.
 """
 
 import hashlib
@@ -21,47 +15,26 @@ from news.interpreters.paths import PRODUCT, load_interpretations
 
 from news.record.store import utc_now
 
-# The fields `InterpreterOutput` itself declares. Anything else in an output dict
-# is a per-theme state slot (`policy_stance.rstar_sensitivity`). Written out
-# rather than imported so this package stays stdlib-only at module scope; the
-# self-test asserts it still matches the pydantic model exactly.
+# InterpreterOutput's own fields; anything else is a per-theme state slot.
+# Copied, not imported (stdlib only); the self-test checks they match.
 BASE_OUTPUT_FIELDS = frozenset({
     "theme", "evidence", "status", "persistence", "measure_breadth",
     "growth_impulse", "inflation_impulse", "importance",
     "importance_rationale", "read", "flags", "plain_summary",
 })
 
-# WHAT COUNTS AS A CHANGED READ. One constant, one home, so widening it is
-# visibly a decision.
-#
-# `persistence` and `rstar_sensitivity` are excluded because Check B found them
-# unstable on IDENTICAL input (DEVLOG 2026-08-30, 2026-11-17): a field that
-# disagrees with itself that often cannot signal that something changed.
-#
-# `measure_breadth` is excluded because `mixed` -> `broad` while everything else
-# holds is not a changed read. Prose and evidence are recorded and diffable, but
-# they move every week by construction.
-#
-# Every `state` slot is material and is added per read (see `state_names`); the
-# one exception is `rstar_sensitivity`, above.
+# What counts as a changed read, plus every state slot except
+# `rstar_sensitivity`. `persistence` and `rstar_sensitivity` are too unstable on
+# identical input (DEVLOG 2026-08-30, 2026-11-17); breadth and prose move weekly.
 MATERIAL_FIELDS = ("status", "growth_impulse", "inflation_impulse", "importance")
 IMMATERIAL_STATES = frozenset({"rstar_sensitivity"})
 
-# Set by `interpreters/run.py`, never by a model. A read resting on a
-# revision-sensitive or stale print is provisional until a human confirms it --
-# nothing detects a landed revision today, so the trigger is a person.
+# Provisional until a person confirms it. Set by interpreters/run.py.
 PROVISIONAL_FLAGS = frozenset({"revision_sensitive", "stale_print"})
 
-# INGEST EVERYTHING, DROP NOTHING. FLAG-NEVER-DROP governs what a MODEL is shown;
-# the Record is a different audience, and a suppressed read is exactly what an
-# audit trail exists to prevent. So a flagged read is stored and the READERS
-# differ by one default -- `query.current_reads` excludes it, an audit call does
-# not, and a `review_cleared` disposition lifts it.
+# Quarantined reads are still stored, but hidden by default. `prompt_flagged` is
+# not here: only a flag on text the desk actually read (a tool result) quarantines.
 QUARANTINE_FLAGS = frozenset({"injection_flagged"})
-# `prompt_flagged` is deliberately NOT here: one suspicious headline in a
-# shortlist the desk never cited must not sink that week's read. It is stored
-# with the read and surfaced; a flag that rode a TOOL RESULT is the quarantining
-# case, because the desk demonstrably read that text.
 
 
 @dataclass
@@ -75,9 +48,7 @@ class IngestResult:
     events: int = 0
     provisional: int = 0
     quarantined: int = 0
-    # A unit that errored produced NO read, so there is nothing to record for it.
-    # Reported rather than passed over in silence: an absent desk is a fact about
-    # the edition.
+    # Desks that errored, reported rather than silently missing.
     skipped: list[tuple[str, str]] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
@@ -102,13 +73,8 @@ def state_names(output: dict) -> list[str]:
 
 
 def material_key(output: dict) -> str:
-    """A canonical digest of the material fields, computed from THIS read alone.
-
-    Independent of any comparison on purpose: `unchanged` is then derived in the
-    query with LAG, so nothing stored is ever mutated and ingesting an old
-    edition after a newer one is automatically correct rather than silently
-    producing a wrong status.
-    """
+    """Digest of the material fields of this read alone; `unchanged` is derived
+    from it at query time."""
     payload = {f: output.get(f) for f in MATERIAL_FIELDS}
     payload["states"] = {n: output.get(n) for n in state_names(output)
                          if n not in IMMATERIAL_STATES}
@@ -117,12 +83,8 @@ def material_key(output: dict) -> str:
 
 
 def _load_theme_config() -> tuple[dict | None, str]:
-    """(config, error). `load_themes` re-reads and re-parses the YAML on every
-    call, so it is read ONCE per ingest rather than once per theme.
-
-    `processing/themes.py` is imported HERE rather than at module scope so the
-    record package stays stdlib-only and importable without pyyaml.
-    """
+    """(config, error), read once per ingest. Imported here to keep the package
+    stdlib-only."""
     try:
         from news.processing.themes import load_themes
         return load_themes(), ""
@@ -132,10 +94,7 @@ def _load_theme_config() -> tuple[dict | None, str]:
 
 def _slot_warnings(config: dict | None, theme: str, tier: str,
                    states: dict) -> list[str]:
-    """Validate the theme id, its tier and every stored slot against
-    `themes.yaml`. WARNS, never refuses: an unrecognised slot is a config
-    problem, and dropping the read to report it would lose the one thing that
-    cannot be regenerated."""
+    """Check theme, tier and slots against themes.yaml. Warns, never refuses."""
     if config is None:
         return []
     from news.processing.themes import TIERS
@@ -193,8 +152,7 @@ def _insert_read(conn, edition_id: int, as_of: str, theme: str, unit: dict) -> d
         conn.execute("INSERT INTO read_states (event_id, name, slot) VALUES (?, ?, ?)",
                      (event_id, name, slot))
 
-    # Deduped: a model may cite the same ref twice, and a duplicate citation is
-    # not worth failing a durable write over.
+    # A model may cite the same ref twice.
     seen = set()
     for item in output.get("evidence") or []:
         ref, role = item.get("ref"), item.get("role")
@@ -220,13 +178,8 @@ def _insert_read(conn, edition_id: int, as_of: str, theme: str, unit: dict) -> d
 
 
 def ingest_file(conn, path: Path, product: str = PRODUCT) -> IngestResult:
-    """Record one interpretations sibling. Idempotent by `UNIQUE(product,
-    source_run)` in the schema, so a re-run is a reported no-op rather than a
-    duplicate — and the guard holds for every caller, not just the CLI.
-
-    The whole edition is one transaction: a killed ingest leaves the state from
-    before it started, never half an edition.
-    """
+    """Record one interpretations file, in one transaction. Re-ingesting the
+    same run is a no-op (UNIQUE in the schema)."""
     path = Path(path)
     doc = load_interpretations(path, product)
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
