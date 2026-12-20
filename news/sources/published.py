@@ -48,10 +48,11 @@ from urllib.parse import urljoin, urlsplit
 
 import requests
 
+from news.sources.contact import HEADERS
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 VINTAGE_PATH = PROJECT_ROOT / "data" / "nowcast_vintages.jsonl"
 
-HEADERS = {"User-Agent": "NewsPipeline/1.0 (contact-removed)"}
 TIMEOUT = (5, 30)                     # (connect, read)
 MAX_RESPONSE_BYTES = 40_000_000       # the Cleveland chart JSON alone is ~7.5MB
 # Wall clock for one source. The read timeout resets per chunk and cannot bound a

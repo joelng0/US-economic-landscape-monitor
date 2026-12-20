@@ -15,7 +15,8 @@ import requests
 from datetime import date, datetime, timezone
 from bs4 import BeautifulSoup
 
-HEADERS = {"User-Agent": "NewsPipeline/1.0 (contact-removed)"}
+from news.sources.contact import HEADERS
+
 API_URL = "https://en.wikipedia.org/w/api.php"
 
 # Wikipedia's per-day anchors look like "2026_July_9".

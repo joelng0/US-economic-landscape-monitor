@@ -17,10 +17,11 @@ import feedparser
 import requests
 import yaml
 
+from news.sources.contact import HEADERS
+
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 FEEDS_PATH = PROJECT_ROOT / "news" / "config" / "cbank_sources.yaml"
 
-HEADERS = {"User-Agent": "NewsPipeline/1.0 (contact-removed)"}
 # (connect, read) timeout -- an unset timeout can hang a whole run on one feed.
 TIMEOUT = (5, 15)
 

@@ -69,6 +69,7 @@ from urllib.robotparser import RobotFileParser
 import requests
 import trafilatura
 
+from news.sources.contact import HEADERS
 from news.sources.sanitize import sanitize
 from news.sources.source_tiers import _normalize_domain, domain_allowed, load_source_allowlist
 
@@ -77,8 +78,6 @@ log = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 CACHE_DIR = PROJECT_ROOT / "data" / "raw" / "articles"
 
-# Same identity the rest of the project presents (cbank_rss.py).
-HEADERS = {"User-Agent": "NewsPipeline/1.0 (contact-removed)"}
 USER_AGENT_TOKEN = "NewsPipeline/1.0"
 
 # --- Security constants -------------------------------------------------------
