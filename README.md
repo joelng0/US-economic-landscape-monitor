@@ -13,7 +13,7 @@ the economy shares it.
 
 ![The weekly summary page: a plain-language headline, then one tile per theme](docs/images/Summary.png)
 
-**[See the full example page (edition of 11 December 2026) →](https://joelng0.github.io/US-economic-landscape-monitor/examples/summary-2026-12-11.html)**
+**[See the full example page (edition of 20 December 2026) →](https://joelng0.github.io/US-economic-landscape-monitor/examples/summary-2026-12-20.html)**
 
 ## What it does
 
