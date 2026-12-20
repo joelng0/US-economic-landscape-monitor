@@ -475,7 +475,7 @@ cost boundary.** Anything failing that test is a function call, not a stage.
 2. **Measure** — each measure against its stated window and benchmark; the
    derived levels (real rate, V/U, the effective tariff rate, soft-minus-hard) computed; news
    deduped and clustered; each theme's evidence routed from its measures plus the
-   buckets that inform it; one snapshot out. *Built; 66 measures placed.*
+   buckets that inform it; one snapshot out. *Built; 67 measures placed.*
 3. **Interpret** — eight base themes independently, then the two derived themes
    over the base *reads*, then the synthesiser over all ten. *Built and run on a
    real model, 11/11 themes.* **The paid stage.**

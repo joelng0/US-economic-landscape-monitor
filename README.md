@@ -7,11 +7,9 @@ thresholds), has eleven AI "desks" write structured judgments that must cite
 those numbers, and records every judgment with its date, so what was claimed and
 when is a matter of record.
 
-**The central idea: news measures how loud a story is, not how important it
-is.** Markets treat *surprise* as importance, because only the unexpected moves
-prices. For understanding the economy that is the wrong test. Here importance
-means **level, persistence and breadth**: where a measure sits against its
-benchmark, how long it has been there, and how much of the economy shares it.
+**What counts as important is economic weight, not news volume:** how far a
+measure sits from its benchmark, how long it has stayed there, and how much of
+the economy shares it.
 
 ![The weekly summary page: a plain-language headline, then one tile per theme](docs/images/Summary.png)
 

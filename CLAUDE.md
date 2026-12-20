@@ -49,7 +49,7 @@ cost boundary.** Anything failing that test is a function call, not a stage.
 1. **Retrieve** — sources → the raw legs. *Complete: five legs, incl. published
    third-party estimates.*
 2. **Measure** — levels against benchmarks, triage signals, theme routing → the
-   snapshot. *Complete: 66 measures placed, every theme's routing consumed by
+   snapshot. *Complete: 67 measures placed, every theme's routing consumed by
    `processing/themes.py`.*
 3. **Interpret** — theme agents, base → derived → synthesis. *Complete and RUN
    (2026-08-12): eleven briefs, eleven generated schemas, three tiers with
